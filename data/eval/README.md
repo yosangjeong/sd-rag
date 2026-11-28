@@ -23,7 +23,7 @@ real_re, real_re_unanswerable, real_heldout, fresh_test.
 | `realestate_real_test.jsonl` | 83 | real-estate real questions (easylaw, CFPB, HUD/DOJ) | reported |
 | `realestate_real_unanswerable.jsonl` | 30 | real-estate real questions the corpus does not answer | the answer should decline |
 | `mixed_real_heldout.jsonl` | 33 | real questions collected 11-14 on topics no other set uses, both fields (+ 64 unanswerable in `mixed_real_heldout_unanswerable.json`) | reported; closest to held-out before the fresh set, not clean (see README) |
-| `mixed_gen_fresh.jsonl` | 374 | generated 2026-11-28 from all 70 documents, no article shared with any other set | scored **once**, at the final deploy, on the final code (untouched until then; the CI gate never reads it) |
+| `mixed_gen_fresh.jsonl` | 396 | generated 2026-11-28 (rebuilt 11-29) from all 70 documents, no article shared with any other set, each field in its own wording | scored **once**, at the final deploy, on the final code (untouched until then; the CI gate never reads it) |
 | `unseen.jsonl`, `similar.jsonl` | 35, 60 | uploaded documents outside the corpus (below) | reported |
 | `labor_real_candidates.csv`, `realestate_real_candidates.csv` | | the real questions as collected | input of the real sets |
 | `labor_real_manual_gold.json`, `realestate_real_manual_gold.json` | | gold added outside the judge | see "The real questions" |
@@ -153,6 +153,11 @@ The correctness judge's prompts and its agreement with the reference grading:
 
 ## Known limits
 
+- **Real-estate sets built with the labor wording**: `realestate_gen_dev` / `_test` were
+  generated and pooled with prompts that say "labor law" (written before real estate was
+  added); the generator skipped some real-estate passages as not labor (31 of 185), so these
+  sets lean to passages that read like employment or are easy. Kept as built (already used
+  for tuning and reporting); `mixed_gen_fresh` (2026-11-29) uses each field's own wording.
 - **Pooling**: an answer that no system retrieved stays unknown, so absolute recall
   is an upper bound; comparisons between the pooled systems are fair, a new system
   that finds unpooled answers is underrated.
@@ -197,3 +202,86 @@ The correctness judge's prompts and its agreement with the reference grading:
 | gold annotated outside the judge | 0 | 0 | 4 | 0 | 0 | 0 | 3 | 0 |
 
 A real question's language is its source's: easylaw questions are Korean, dol.gov questions English, so the real set has no cross-lingual items.
+
+## mixed_gen_fresh.jsonl (the untouched test set, 2026-11-28, rebuilt 2026-11-29)
+
+The other test sets were kept out of the choices but read and analysed after each
+measurement, so this one was made after the last retrieval change, by the same three
+stages (`sample_passages.py --set fresh`, `generate_qa.py --set fresh`,
+`finalize_qa.py --set fresh`; seed 20261128), with these differences:
+
+- passages come from all 70 documents, and **none from an article, annex or section
+  holding a gold or also span of any other set** (780 left out); pooling uses the eight
+  cheap systems only, not the served one;
+- each passage is asked, pooled and confirmed in **its own field's words** (real estate:
+  "real-estate law", a tenant, landlord, buyer or broker asking; labor: the original text,
+  unchanged), and act-to-rule pairs follow any ministry's rule (국토교통부령 too);
+- an item whose pooled also-span lands on a tuning item's answer (labor_gen_dev,
+  realestate_gen_dev, labor_real_dev) is dropped (none this time); all the rest is test.
+
+640 passages -> 406 passed generation and the check -> 396 after cleaning.
+
+| | items |
+|---|---|
+| field | labor 275, real estate 121 (31%; 32% of the passages); all 17 real-estate documents |
+| question -> answer language | ko->ko 140, en->ko 94, en->en 90, ko->en 72 |
+| answer file type | PDF 194 (ko 61, en 133), scan 74 (ko 45, en 29), HWPX 58, DOCX 51, two formats 19 |
+| kind | fact 340, table 37, multi 19 |
+| style | question 218, situation 92, keywords 86 |
+| documents | 67 of 70 |
+
+Rebuilt on 2026-11-29, before anything was scored on it: the first build (11-28) used the
+generation and pooling prompts written for labor only, and the generator skipped 38% of
+the real-estate passages (54 of them as "not labor law") against 19% of labor's; now 23%
+against 20%. English PDF is drawn deeper than the other cells (target 180): most English
+passages left after the exclusion are boilerplate the generator skips. No scanned table is
+in it: all 15 scanned tables are in annexes that a tuning item already answers from, so
+scanned tables are reported from the earlier test sets only. Rules for scoring it:
+`docs/decisions.md`, "A fresh test set".
+
+## unseen.jsonl (documents the system never saw)
+
+35 questions over 8 public documents unrelated to the corpus, uploaded through the upload
+path as the user `unseen-eval` (`eval/unseen.py`). The documents are not committed;
+`unseen_docs.json` lists each one's source URL and license (korea.kr press releases:
+KOGL type 1, attribution to 대한민국 정책브리핑 www.korea.kr; NIST CSF 2.0 and IRS
+Publication 15: US government works). `kr-marine-park-scan` is the korea.kr PDF rendered
+to images with a slight skew and noise (a simulated scan, no text layer). Gold spans are
+offsets in the uploaded documents' parsed text (doc ids `u-<id>`).
+
+## similar.jsonl (many look-alike uploads)
+
+60 questions over the 35 latest press releases of 고용노동부 on korea.kr (KOGL type 1,
+attribution to 대한민국 정책브리핑 www.korea.kr), uploaded as the user `similar-eval`
+(`eval/unseen.py --suite similar`); `similar_docs.json` lists each release's URL. Same
+generator, check and gold format as unseen.jsonl, 2 questions per document.
+
+## labor_real_dev.jsonl (real questions for tuning)
+
+31 answerable questions (and 2 the corpus does not answer, `labor_real_dev_unanswerable.json`)
+from six easylaw 백문백답 topics no other set uses (근로시간 단축제도, 시간선택제 근로자,
+여성근로자, 유연근무제, 고객응대근로자, 건설일용근로자), collected 2026-11-14. Gold spans
+were chosen by Claude Code reading the candidate articles (BM25 candidates and the
+statutes named in law), each quote checked to occur verbatim in the article; no LLM
+judge. The set exists because the generated dev sets react to retrieval changes unlike
+real questions (a heavier dense weight helped dev and hurt both real sets), so tuning
+decisions need a real-question dev set; it is not a test set.
+
+## mixed_real_heldout.jsonl (held-out real questions)
+
+33 answerable questions and 64 the corpus does not answer (`mixed_real_heldout_unanswerable.json`),
+collected 2026-11-14 after that day's retrieval changes; used twice since (the second time
+for doc2query), and 9 of the 33 answerable ones share a gold passage with a tuning-set item
+(elh-009/013/016/023/070 with realestate_real_test, elh-067/068 with elr-040, elh-072 with labor_real_dev,
+enh-004 with realestate_gen_test r0040): easylaw topics no other set uses (부동산 경매, 이사, 전세사기 피해자 지원, 배달앱종사자, 가사근로자, 고령자
+고용, 요양보호사, and labor and lease questions of business and welfare topics; qids
+`elh-`) and the HUD/DOJ Joint Statement on reasonable accommodations, 2004 (`enh-`,
+public domain). Gold chosen by Claude Code reading the statutes, quotes checked
+verbatim; pooled once (`repool.py --sets mixed_real_heldout`, 9 spans). Not for tuning.
+
+## Pooled also-spans (2026-11-14)
+
+`eval/repool.py` judged the top 5 of the four systems the README reports for every
+item of dev, realestate_gen_dev, test, real, realestate_gen_test and realestate_real_test, with the prompts and models of
+finalize_qa.py, and added 210 confirmed spans to `also` (163 items). Each added span is
+listed in the item's `meta.also_repooled`; the sets before pooling are in git history.

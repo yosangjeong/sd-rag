@@ -84,6 +84,22 @@ EVIDENCE_RULE = {
     "multi": "Give a list with two strings: first the part of passage 1, then the part of passage 2.",
 }  # fmt: skip
 
+# the fresh set (2026-11-29) asks each passage in its own field's words: written for labor
+# only, the prompt made the generator skip real-estate passages as "not labor law" (54 of
+# 199 in the first fresh draw). The labor wording is the text above, unchanged (so the
+# labor and real-estate sets, built with it, still rebuild from the cache as they were).
+FIELD_WORDS = {
+    "labor": ("Korean and US labor law", "a worker, employer or HR person"),
+    "realestate": ("Korean and US real-estate law (leases, housing, brokerage, land transactions, mortgages)",
+                   "a tenant, landlord, home buyer or seller, broker or homeowner"),
+}  # fmt: skip
+
+
+def gen_system(field: str) -> str:
+    law, asker = FIELD_WORDS[field]
+    return GEN_SYSTEM.replace("Korean and US labor law", law).replace("a worker, employer or HR person", asker)
+
+
 CHECK_SYSTEM = """You review test questions for a legal search engine. Given a question and the passage(s) it was written from, judge strictly.
 - "answerable": "yes" if the passage(s) fully answer the question, "partial" if only in part, "no" otherwise.
 - "ambiguous": true if the question is unclear, or could just as well be about something else, or depends on context the asker did not give.
@@ -110,7 +126,7 @@ def passage_block(p: dict) -> str:
 
 
 def generate(llm, p: dict) -> dict:
-    system = GEN_SYSTEM.format(
+    system = gen_system(p.get("field", "labor")).format(
         q_lang=LANG_NAME[p["q_lang"]],
         style=STYLES[p["style"]],
         country_rule=country_rule(p["q_lang"], p["answer_lang"]),
@@ -204,6 +220,12 @@ def main() -> None:
 
     texts = doc_texts()
     passages = [json.loads(x) for x in passages_path.read_text("utf-8").splitlines() if x]
+    if args.set == "fresh":  # each passage in its own field's words (gen_system)
+        from sample_passages import set_docs
+
+        realestate_docs = set_docs("realestate")
+        for p in passages:
+            p["field"] = "realestate" if p["parts"][0]["doc_id"] in realestate_docs else "labor"
     rng = random.Random(SEED)
     for p in passages:  # style is drawn here, not at sampling, so it can be re-weighted
         p["style"] = rng.choices(list(STYLE_WEIGHTS), weights=list(STYLE_WEIGHTS.values()))[0]

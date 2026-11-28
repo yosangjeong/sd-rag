@@ -36,7 +36,7 @@ from pathlib import Path
 from evalset import CACHE, DATA, EMBED_CACHE, Gold, Item, doc_texts, locate, overlaps, save_items
 from generate_qa import CHECK_MODEL, paths
 from opensearchpy import OpenSearch
-from sample_passages import SEED, TARGETS
+from sample_passages import SEED, TARGETS, set_docs
 
 from sdrag.common.config import settings
 from sdrag.common.llm import BedrockChat, CachedChat, parse_json
@@ -134,7 +134,12 @@ def to_gold(texts, cand: dict, quote: str) -> Gold | None:
     return Gold(cand["doc_id"], s, e, text[s:e])
 
 
-def judge_generated(llm, texts, item: Item, cands: list[dict]) -> tuple[list[Gold], dict]:
+def field_prompt(prompt: str, field: str) -> str:
+    """A judge prompt in the field's words (the fresh set; the labor text is unchanged)."""
+    return prompt if field == "labor" else prompt.replace("Korean and US labor law", "Korean and US real-estate law")
+
+
+def judge_generated(llm, texts, item: Item, cands: list[dict], field: str = "labor") -> tuple[list[Gold], dict]:
     new = [c for c in cands if not any(overlaps(c, g) for g in item.gold)]
     if not new:
         return [], {"n_candidates": 0}
@@ -144,7 +149,7 @@ def judge_generated(llm, texts, item: Item, cands: list[dict]) -> tuple[list[Gol
         f"Reference answer: {item.meta.get('check_answer') or item.meta.get('answer')}\n\n"
         f"Candidates:\n\n{candidates_block(new)}"
     )
-    c = llm.complete(POOL_SYSTEM, user, max_tokens=1200)
+    c = llm.complete(field_prompt(POOL_SYSTEM, field), user, max_tokens=1200)
     out = parse_json(c.text)
     found = []
     for x in (out or {}).get("also", []) if isinstance(out, dict) else []:
@@ -279,11 +284,16 @@ def main() -> None:
 
     confirmer = CachedChat(BedrockChat(CONFIRM_MODEL, settings.aws_region), CACHE / "llm")
 
+    # the fresh set judges each item in its own field's words (generate_qa.gen_system)
+    realestate_docs = set_docs("realestate") if args.set == "fresh" else set()
+
     def do_generated(it: Item):
+        field = "realestate" if any(g.doc_id in realestate_docs for g in it.gold) else "labor"
         cands = pool(searchers, it.question, POOL_DEPTH["generated"])
-        also, info = judge_generated(judge, texts, it, cands)
+        also, info = judge_generated(judge, texts, it, cands, field)
         answer = it.meta.get("check_answer") or it.meta.get("answer", "")
-        it.also = [g for g in also if confirm(confirmer, it.question, answer, g, texts)]
+        system = field_prompt(CONFIRM_SYSTEM, field)
+        it.also = [g for g in also if confirm(confirmer, it.question, answer, g, texts, system)]
         return {
             "qid": it.qid,
             "also": len(it.also),

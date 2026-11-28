@@ -132,9 +132,12 @@ def table_passages(d: DocText, rows_per: int = 4) -> list[dict]:
 
 RE_CITE = re.compile(r"법\s*제(\d+)조(의\d+)?")
 RE_DELEGATE = re.compile(r"대통령령|고용노동부령")
+# any ministry's rule (국토교통부령 for the real-estate acts), used for the fresh set only:
+# the labor and real-estate sets were drawn with the line above
+RE_DELEGATE_ANY = re.compile(r"대통령령|총리령|\S+부령")
 
 
-def multi_pairs(texts: dict[str, DocText]) -> list[dict]:
+def multi_pairs(texts: dict[str, DocText], delegate: re.Pattern = RE_DELEGATE) -> list[dict]:
     """(act article that delegates, decree/rule passage that cites it)."""
     pairs = []
     for d in texts.values():
@@ -149,11 +152,11 @@ def multi_pairs(texts: dict[str, DocText]) -> list[dict]:
         for p in text_passages(d):
             for c in RE_CITE.finditer(d.text, p["start"], p["end"]):
                 art = articles.get((c.group(1), c.group(2) or ""))
-                if art and RE_DELEGATE.search(law.text, art[0], art[1]):
+                if art and delegate.search(law.text, art[0], art[1]):
                     s, e, h = art
                     law_p = next(
                         (x for x in text_passages(law) if x["start"] >= s and x["end"] <= e
-                         and RE_DELEGATE.search(law.text, x["start"], x["end"])),
+                         and delegate.search(law.text, x["start"], x["end"])),
                         None,
                     )  # fmt: skip
                     if law_p:
@@ -219,7 +222,8 @@ def main() -> None:
     by_cell: dict[tuple, list[DocText]] = defaultdict(list)
     for d in texts.values():
         by_cell[(d.lang, d.file_type)].append(d)
-    pairs = [p for p in multi_pairs(texts) if all(free(x) for x in p["parts"])]
+    delegate = RE_DELEGATE_ANY if args.set == "fresh" else RE_DELEGATE
+    pairs = [p for p in multi_pairs(texts, delegate) if all(free(x) for x in p["parts"])]
     rng.shuffle(pairs)
 
     out = []
