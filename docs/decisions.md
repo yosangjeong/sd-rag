@@ -1419,7 +1419,8 @@ one is in an annex a tuning item answers from). About $2 of model calls in all; 
 the current parser's text.
 
 Rules set before it is scored: it is scored **once**, at the final deploy, on the final
-code, for every system in the ablation table, then re-pooled with the served system's top
+code, for every system in the ablation table and the served agent mode
+(`agent+pool+rerank+jur`, added 2026-11-29 before any scoring; the labor test set gets it too), then re-pooled with the served system's top
 5 like the other sets (`eval/repool.py`). Its numbers are reported as they come, next to
 the earlier sets; nothing is changed after reading them. The eval gate never reads it.
 
