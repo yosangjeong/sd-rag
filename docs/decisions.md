@@ -1440,9 +1440,21 @@ ministry's rule. Result: **396 items**, real estate 121 (31%), skips 23% against
 
 Rules set before it is scored: it is scored **once**, at the final deploy, on the final
 code, for every system in the ablation table and the served agent mode
-(`agent+pool+rerank+jur`, added 2026-11-29 before any scoring; the labor test set gets it too), then re-pooled with the served system's top
-5 like the other sets (`eval/repool.py`). Its numbers are reported as they come, next to
-the earlier sets; nothing is changed after reading them. The eval gate never reads it.
+(`agent+pool+rerank+jur`, added 2026-11-29 before any scoring), then re-pooled with all of
+those systems' top 5 (`eval/repool.py`). Its numbers are reported as they come; nothing is
+changed after reading them. The eval gate never reads it.
+
+**Every reported number moves to it** (2026-11-29, before any scoring): the earlier test
+sets were read and analysed, so the README's tables (headline, ablation, language, file
+type and field slices, latency and cost, agent, answer accuracy) are all re-measured once
+on the fresh set, which gets a real-question part too: questions from the same public FAQ
+sources that no set has used, gold by the same pooling and judge, all test. The earlier sets
+are kept (not deleted) under a "development record" section with what was learned from
+them; the decisions above keep their dev-set evidence. Real-question part, collected the same day: `mixed_real_fresh.jsonl`, 79 answerable
+(labor 42, real estate 37; Korean only 14, as few unused easylaw topics touch the corpus)
+and 21 unanswerable, from 102 FAQ titles no set had used (`eval/fresh_real.py`). No re-tuning: the dev sets stay as
+they are (a real-estate real-question dev set was not made; tuning used the generated dev
+sets of both fields and the labor real questions).
 
 The CI eval gate had never run: it ran on pull requests only, and the commits go
 straight to main. It now also runs on a push to main that touches parsing, chunking or

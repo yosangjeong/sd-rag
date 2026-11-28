@@ -87,10 +87,11 @@ REF_FIXES = json.loads((DATA / "eval" / "reference_fixes.json").read_text("utf-8
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--n", type=int, default=100)
+    parser.add_argument("--n", type=int, help="items to sample (labor: 100 unless given; others: all)")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--version", required=True, help="folder name under results/answers/")
-    parser.add_argument("--set", choices=("labor", "realestate", "mixed_real_heldout"), default="labor")
+    parser.add_argument("--set", choices=("labor", "realestate", "mixed_real_heldout", "fresh"), default="labor",
+                        help="fresh: the untouched test set (mixed_gen_fresh + its real-question part)")  # fmt: skip
     parser.add_argument(
         "--n-test", type=int, help="test items to run (default --n; 0: unanswerable only)"
     )
@@ -100,11 +101,19 @@ def main() -> None:
     args = parser.parse_args()
     texts = doc_texts()
     if args.set == "labor":
-        test = sample(load_items(DATA / "eval" / "labor_gen_test.jsonl"), texts, args.n)
+        test = sample(load_items(DATA / "eval" / "labor_gen_test.jsonl"), texts, args.n or 100)
         unanswerable = load_items(DATA / "eval" / "labor_real_unanswerable.jsonl")
     elif args.set == "realestate":
-        test = sample(load_items(DATA / "eval" / "realestate_gen_test.jsonl"), texts, args.n)
+        test = sample(load_items(DATA / "eval" / "realestate_gen_test.jsonl"), texts, args.n or 100)
         unanswerable = load_items(DATA / "eval" / "realestate_real_unanswerable.jsonl")
+    elif args.set == "fresh":  # every reported answer number (2026-11-29): the untouched set
+        test = load_items(DATA / "eval" / "mixed_gen_fresh.jsonl")
+        real = DATA / "eval" / "mixed_real_fresh.jsonl"  # its real-question part, once collected
+        test += load_items(real) if real.exists() else []
+        if args.n is not None:  # a sample spread over language and file type
+            test = sample(test, texts, args.n)
+        none = DATA / "eval" / "mixed_real_fresh_unanswerable.jsonl"
+        unanswerable = load_items(none) if none.exists() else []
     else:  # the held-out real questions (2026-11-14): labor and real estate together
         test = load_items(DATA / "eval" / "mixed_real_heldout.jsonl")
         unanswerable = [
@@ -178,6 +187,7 @@ def main() -> None:
         "labor": ("labor_gen_test_sample", "labor_real_unanswerable"),
         "realestate": ("realestate_gen_test", "realestate_real_unanswerable"),
         "mixed_real_heldout": ("mixed_real_heldout", "mixed_real_heldout_unanswerable"),
+        "fresh": ("mixed_fresh", "mixed_fresh_unanswerable"),
     }[args.set]
 
     def kept(name: str) -> list[dict] | None:
@@ -207,7 +217,7 @@ def main() -> None:
         ),
         "",
         (
-            f"{'Test' if args.set == 'labor' else 'Real-estate test'} sample: {len(rows)} items "
+            f"{ {'labor': 'Labor test sample', 'realestate': 'Real-estate test', 'fresh': 'Fresh test set'}.get(args.set, 'Held-out real questions') }: {len(rows)} items "
             f"spread over language and file type; unanswerable: {len(un)} real questions the "
             f"corpus does not answer. Judge: {JUDGE_MODEL} (prompts in eval/answers.py)."
         ),
