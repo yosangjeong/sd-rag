@@ -4,14 +4,14 @@
 |---|---|---|
 | `retrieval-53docs/{dev,test,real}/` | the retrieval systems compared on the first corpus (53 labor documents); every choice was made on dev | `eval/run_retrieval.py` |
 | `retrieval-70docs/{labor_gen_test,labor_real_test,realestate_gen_test,realestate_real_test,labor_gen_dev,realestate_gen_dev}/` | the same sets and the real-estate set after the 17 real-estate documents were added (70 documents), including the served system with the jurisdiction filter (`+jur`) | `eval/run_retrieval.py` (default output) |
-| `retrieval-70docs/labor_real_dev/`, `mixed_real_heldout/` | real questions for tuning decisions (31) and the held-out real questions collected after the last change, measured once (97) | `eval/run_retrieval.py` |
+| `retrieval-70docs/labor_real_dev/`, `mixed_real_heldout/` | real questions for tuning decisions (31) and the held-out real questions collected on 11-14 (33 answerable + 64 not; used twice, see the main README) | `eval/run_retrieval.py` |
 | `unseen/`, `similar/` | documents unrelated to the corpus uploaded as a user (35 questions), and 35 look-alike press releases of one ministry (60 questions) | `eval/unseen.py` (`--suite similar`) |
 | `repool.json` | candidates judged and gold spans added per set by the pooling | `eval/repool.py` |
 | `injection.md`, `injection.jsonl` | uploaded documents with planted instructions, asked in basic and agent mode | `eval/injection.py` |
 | `ann-recall.md` | the HNSW index's recall against exact search | `eval/ann_recall.py` |
 | `ocr-real-scan.md`, `ocr-real-scan.json` | OCR on 9 printed pages scanned with a phone (CER 2.8%, before the `<br>` clean-up of 11-27; 1.1% after it: `ocr-textract.md`) | `eval/real_scan.py` |
 | `answers/yesno-check.json` | every stored yes/no answer re-asked after the yes/no rule, old and new side by side | `eval/yesno.py` |
-| `answers/<version>/` | answer quality per prompt or pipeline version: `labor_gen_test_sample.jsonl`, `unanswerable.jsonl`, `summary.md` | `eval/answers.py --version ...` |
+| `answers/<version>/` | answer quality per prompt or pipeline version: `labor_gen_test_sample.jsonl`, `labor_real_unanswerable.jsonl`, `summary-labor.md` (and the `realestate_*` / `summary-realestate.md` files for the versions measured on real estate) | `eval/answers.py --version ...` |
 | `answers/rejudge.md`, `answers/judge-agreement.md` | every version re-graded with judge v2; the judge against a reference grading (Claude Code) | `eval/rejudge.py`, Claude Code |
 | `item-check.jsonl` | the item check's verdict on every graded item | `eval/check_items.py` |
 | `upload/` | upload throughput, local and on AWS | `eval/upload_bench.py` |

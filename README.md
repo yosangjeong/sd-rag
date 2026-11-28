@@ -9,9 +9,10 @@
 >   가능, 일반 1개는 불가).
 > - **써 보기**: 예시 질문 클릭 → 답의 `[n]`을 누르면 원문이 열립니다 → 영어로 한국 법을 묻기(교차 언어)
 >   → 파일 여러 개 올리고 "이 문서에 질문" → 에이전트 모드 → 다른 계정으로 로그인해 격리 확인.
-> - **핵심 숫자** (아래 표): 서비스 검색 hit@10 / MRR, 노동 시험 0.96 / 0.90, 실제 질문 0.98 / 0.90
->   (일반 hybrid 0.78 / 0.54). 11/14에 따로 모은 실제 질문 97개: 0.91 / 0.81 (두 번 쓰였고
->   일부는 개발셋과 정답 조문이 겹침, 본문 참조). 답변 정확도 (자동 채점, 하한, 11/14 답변 버전) 노동 87%, 부동산 89%. 파일 하나 기준 같은 20문항에서 Claude·ChatGPT와 같은 수준.
+> - **핵심 숫자** (아래 표): 서비스 검색 hit@10 / MRR, 노동 생성 시험 0.96 / 0.90, 노동 실제 질문 0.98 / 0.90,
+>   부동산 생성 시험 0.99 / 0.94, 부동산 실제 질문 0.95 / 0.93 (일반 hybrid는 노동 생성 시험에서 0.78 / 0.54).
+>   11/14에 따로 모은 실제 질문 97개: 0.91 / 0.81 (두 번 쓰였고 일부는 다른 셋과 정답 조문이 겹침, 본문 참조).
+>   마지막 변경 뒤에 만든 새 시험셋(`mixed_gen_fresh`)은 최종 배포 때 한 번만 잽니다. 답변 정확도 (자동 채점, 하한, 11/14 답변 버전) 노동 87%, 부동산 89%. 파일 하나 기준 같은 20문항에서 Claude·ChatGPT와 같은 수준.
 > - **어디를 읽나**: 설계·보안·한계 `docs/design.md` → 결정과 근거(측정 포함) `docs/decisions.md` →
 >   평가 방법·채점 모델과 프롬프트 `data/eval/README.md` → 문항별 결과 `data/eval/results/`.
 >   로그 조회 방법은 `docs/operations.md`.
@@ -26,14 +27,15 @@ The focus is retrieval accuracy (`data/eval/`). Choices were made on the dev set
 test sets below were kept apart from them, but they are not untouched: their results were
 read and their errors analysed after each measurement, a few decisions were checked on
 them too, and the answer versions were compared on a fixed sample of the labor test set
-(`docs/decisions.md`). A set made after the last retrieval change, 374 questions over articles no other set uses, is
+(`docs/decisions.md`). A set made after the last retrieval change, 396 questions over articles no other set uses, is
 scored once on the final deploy (`data/eval/mixed_gen_fresh.jsonl`, rules in `docs/decisions.md`).
 Until then, the closest to held-out is the set of real questions collected on 11-14 after the
 retrieval changes of that day (below: hit@10 0.91, MRR 0.81). It is not clean: it was used
 twice (the second time to reject doc2query), 5 of its questions were re-run after the 11/27
-OCR clean-up, retrieval changed after it (11-16 to 11-28), and 9 of its 33 answerable
-questions have a gold passage that a tuning-set question also has (served 1.00 / 1.00 on
-those 9, 0.875 / 0.74 on the other 24). hit@10 / MRR of
+OCR clean-up, retrieval changed after it (11-16 to 11-28), and 11 of its 33 answerable
+questions share a gold passage with an item of another set: 1 with a tuning set
+(`labor_real_dev`), 10 with test sets (mostly `realestate_real_test`); served 1.00 / 0.94 on
+those 11, 0.86 / 0.75 on the other 22 (corrected 2026-11-29: it said 9, all "tuning"). hit@10 / MRR of
 the served system against plain hybrid search (gold spans pooled from every reported
 system's top 5, TREC-style, `eval/repool.py`):
 
@@ -50,12 +52,15 @@ hybrid 0.63 / 0.54 (`eval/unseen.py`). Among 35 look-alike press releases of one
 (60 questions) it put the right release first 59 times (hybrid 48), MRR 0.88 against 0.65.
 
 On 97 real questions collected on 11-14 (easylaw topics no other set uses, the HUD/DOJ
-accommodations statement; used twice, and 9 share a gold passage with tuning questions, above): on the 33 the
+accommodations statement; used twice, and 11 share a gold passage with another set's item, 1 of them a tuning item, above): on the 33 the
 corpus answers, hit@10 0.91, MRR 0.81, against hybrid 0.73 / 0.53; of the 64 it cannot
 answer, 78% were declined.
 
 Answers (automatic judge, a lower bound; answer version v11 of 11-14, before the later
-answer-prompt changes: scope rule, dates and digits, yes/no; re-measured at the final deploy):
+answer-prompt changes: scope rule, dates and digits, yes/no; re-measured at the final deploy;
+labor: a fixed sample of 100 of `labor_gen_test` plus its 27 unanswerable questions, real
+estate: all 82 of `realestate_gen_test` plus its 30; the later changes v12-v18 were checked
+on 50 labor items and the 27 to save cost, so real estate was last measured at v11):
 87% correct on labor, 89% on real estate (judge v3,
 which also reads the cited sources; the stricter v2 gave 78% / 77%); 96% / 98% cite the gold
 passage; questions the corpus cannot answer declined 67% / 90%; on the 27 unanswerable labor
@@ -79,7 +84,8 @@ trusted, and every choice behind these numbers: `docs/decisions.md`.
 
 ### Ablations (the brief's comparisons)
 
-Labor test set (338 generated questions, choices made on dev; pooled gold), retrieval only.
+Labor test set (338 generated questions, choices made on dev; pooled gold), retrieval only;
+the same systems on `realestate_gen_test` are in its `summary.md` (served 0.99 / 0.94, hybrid 0.85 / 0.58).
 Latency p50 and LLM cost per query (query embeddings, about $0.00001, not counted):
 
 | Chunking | Search | hit@1 | hit@10 | MRR | nDCG@10 | p50 | $/query |
@@ -99,7 +105,13 @@ two rows differ in size as well as in where they cut. The gold spans added by re
 (`eval/repool.py`) came from four systems (served now and before, hybrid, agent), not from
 the fixed windows, which favors the pooled systems slightly; the first pool included them.
 
-Agent against the basic (served) search, real-estate sets (the agent was measured there):
+Agent against the basic (served) search, real-estate sets. The agent costs two to three
+times as much a question, so it was compared on the two smaller real-estate test sets first;
+the final deploy scores the served agent mode on `labor_gen_test` and `mixed_gen_fresh` too
+(`docs/decisions.md`, "A fresh test set"). The "agent on the wide pool" rows come from a run on
+2026-11-16 whose per-question files were not kept (the other rows' are in
+`data/eval/results/retrieval-70docs/`); the final re-measure saves them. The basic rows are the
+re-pooled result files (decisions.md's 11-16 table predates the re-pooling, hence 0.928 / 0.964 there):
 
 | Set | System | hit@1 | hit@10 | MRR | p50 | $/query |
 |---|---|---|---|---|---|---|
@@ -111,7 +123,7 @@ Agent against the basic (served) search, real-estate sets (the agent was measure
 | | **agent on the wide pool** (served agent mode) | 0.90 | **0.99** | 0.93 | 12.4 s | 0.032 |
 
 The agent mode now starts from the basic mode's candidate pool and adds what its own
-searches find (`agent/search.with_pool`): it finds more on real questions, ranks about the
+searches find (`agent/search.add_agent_hits`): it finds more on real questions, ranks about the
 same, at twice the time, so the basic mode is the default (`docs/decisions.md`, Overnight 2026-11-16).
 
 The agent is kept as a mode, not the default: it costs more and ranks no better.
@@ -129,6 +141,20 @@ The agent is kept as a mode, not the default: it costs more and ranks no better.
 | DOCX | 57 | 0.82 / 0.60 | 1.00 / 0.90 |
 | scanned PDF (OCR) | 54 | 0.72 / 0.44 | 0.93 / 0.83 |
 | answer in a table | 36 | 0.75 / 0.43 | 0.94 / 0.88 |
+
+Real-estate test set (`realestate_gen_test`, 82; small cells, so read them as a check, not a measurement):
+
+| Slice | n | hybrid | served |
+|---|---|---|---|
+| Korean question -> Korean document | 41 | 0.98 / 0.72 | 1.00 / 0.93 |
+| Korean -> English | 8 | 0.75 / 0.16 | 1.00 / 1.00 |
+| English -> English | 18 | 0.89 / 0.68 | 1.00 / 1.00 |
+| English -> Korean | 15 | 0.53 / 0.32 | 0.93 / 0.89 |
+| text PDF | 32 | 0.84 / 0.60 | 1.00 / 0.98 |
+| HWPX | 17 | 0.82 / 0.59 | 0.94 / 0.91 |
+| DOCX | 13 | 0.92 / 0.56 | 1.00 / 0.84 |
+| scanned PDF (OCR) | 17 | 0.82 / 0.52 | 1.00 / 0.97 |
+| answer in a table | 10 | 0.80 / 0.50 | 0.90 / 0.81 |
 
 Every set and slice: `data/eval/results/retrieval-70docs/<set>/summary.md`.
 
@@ -175,7 +201,7 @@ question -> which country's law (KR / US / none): the other country's statutes a
 |---|---|---|
 | Parsing | pypdf + pdfplumber (tables, columns), HWPX/DOCX XML | measured against HWPX ground truth |
 | OCR | Qwen3-VL 235B on Bedrock, checked by Amazon Textract | CER 0.4-2.3% Korean on synthetic office-quality scans (2.8% body text on the poor profile); 1.1% on a real iPhone scan (2.8% before the `<br>` it writes in table cells was cleaned) |
-| Chunks | one per article / section, split at paragraph > item > line | ahead of fixed windows with vectors and in the served system (hit@10 0.94 vs 0.92); level with BM25 alone; citations name one article |
+| Chunks | one per article / section, split at paragraph > item > line | ahead of fixed windows with vectors (dense hit@10 0.79 vs 0.76 labor, 0.88 vs 0.85 real estate) and with reranking (0.93 vs 0.92, 0.99 vs 0.96); level with BM25 alone; citations name one article |
 | Embeddings | Titan Text Embeddings v2 | far ahead across languages |
 | Search | OpenSearch (nori + English analyzers, HNSW) | hybrid BM25 + dense |
 | Cross-lingual | query translation, candidates added | test ko->en hit@10 0.47 (hybrid) -> 0.94 (served) |
