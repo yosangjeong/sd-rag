@@ -58,3 +58,4 @@ def test_dollar_signs_conversions_back_bare_amounts_and_ranges():
     # an amount the question gives without a unit may be repeated with one
     assert unsupported("2억원까지 보호됩니다", ["보증금"], "보증금 2억에 계약했는데") == []
     assert unsupported("2~5일", ["5일 이내"]) == ["2일"]  # the lower bound is checked too
+

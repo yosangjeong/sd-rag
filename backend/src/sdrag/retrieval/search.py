@@ -38,6 +38,10 @@ SOURCE = ["chunk_id", "doc_id", "owner", "title", "heading", "lang", "file_type"
 
 @dataclass
 class Hit:
+    """One search result: a chunk, its score in the list it came from, and `source`, the
+    stored OpenSearch document (`_source`: text, heading, doc_id, owner, offsets). Not to be
+    confused with the answer's sources (agent/answer.py), which are Hits passed on."""
+
     chunk_id: str
     score: float
     source: dict = field(repr=False)
@@ -189,7 +193,8 @@ class Searcher:
              defs: int = 3,
              doc_ids=None, translation: str | None = None,
              statute_terms: str | None = None, fused: bool = False) -> list[Hit]:  # fmt: skip
-        """A wider candidate list for the reranker than bilingual_union, in five parts, each
+        """Build the reranker's candidate pool (about 70 chunks, 78 at most). The name is kept
+        because it is also the evaluation system's name (`wide+rerank+jur`). In five parts, each
         adding only chunks not in the list yet, in this order:
 
         1. Hybrid: the question's top `size`, then up to `extra` new ones from the top
@@ -235,32 +240,33 @@ class Searcher:
         keyword = [expand(q) for q in queries] + ([terms] if terms else [])
         vectors = self.embedder.embed(texts)
         with ThreadPoolExecutor(8) as pool:
-            bm25s = [pool.submit(self.bm25, k, 50, None, doc_ids) for k in keyword]
-            denses = [pool.submit(self.dense, t, 50, None, doc_ids, v)
-                      for t, v in zip(texts, vectors, strict=True)]  # fmt: skip
-            defs_f = pool.submit(self.definitions, keyword, doc_ids)
-            bs, ds = [f.result() for f in bm25s], [f.result() for f in denses]
+            bm25_jobs = [pool.submit(self.bm25, k, 50, None, doc_ids) for k in keyword]
+            dense_jobs = [pool.submit(self.dense, t, 50, None, doc_ids, v)
+                          for t, v in zip(texts, vectors, strict=True)]  # fmt: skip
+            definitions_job = pool.submit(self.definitions, keyword, doc_ids)
+            bm25_lists = [f.result() for f in bm25_jobs]
+            dense_lists = [f.result() for f in dense_jobs]
         # (hybrid, bm25, dense) per query: the question, its translation, the terms query
-        lists = [(rrf(b, d, size=size), b, d) for b, d in zip(bs, ds, strict=True)]
+        lists = [(rrf(b, d, size=size), b, d) for b, d in zip(bm25_lists, dense_lists, strict=True)]
         out: dict[str, Hit] = {}
 
         def add(hits, n):
             for h in [h for h in hits if h.chunk_id not in out][:n]:
                 out[h.chunk_id] = h
 
-        for i, (h, _, _) in enumerate(lists):  # part 1: every hybrid list first
-            add(h, size if i == 0 else extra)
+        for i, (hybrid_list, _, _) in enumerate(lists):  # part 1: every hybrid list first
+            add(hybrid_list, size if i == 0 else extra)
         for _, b, d in lists:  # part 2: then each single list
             add(b, each)
             add(d, each)
         ranked = [x for _, b, d in lists for x in (b, d)]  # every single list, for `fused`
         if terms:
             queries.append(terms)
-        r_hits = self.references(keyword, list(out.values()), doc_ids)
-        d_hits = defs_f.result()
-        add(r_hits, refs)
-        add(d_hits, defs)
-        ranked += [r_hits, d_hits]
+        reference_hits = self.references(keyword, list(out.values()), doc_ids)
+        definition_hits = definitions_job.result()
+        add(reference_hits, refs)
+        add(definition_hits, defs)
+        ranked += [reference_hits, definition_hits]
         # for the reranker's passage windows: the queries as asked (the statute words BM25
         # appends are synonyms; the terms query carries such words itself)
         self.last_queries = queries

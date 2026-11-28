@@ -337,12 +337,12 @@ def measure() -> None:
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=("prepare", "ingest", "generate", "measure"))
-    ap.add_argument("--suite", choices=tuple(SUITES), default="unseen")
-    a = ap.parse_args()
-    globals().update(SUITES[a.suite])
-    if a.stage == "prepare" and a.suite == "similar":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("stage", choices=("prepare", "ingest", "generate", "measure"))
+    parser.add_argument("--suite", choices=tuple(SUITES), default="unseen")
+    args = parser.parse_args()
+    globals().update(SUITES[args.suite])
+    if args.stage == "prepare" and args.suite == "similar":
         prepare_similar()
     else:
-        {"prepare": prepare, "ingest": ingest, "generate": generate, "measure": measure}[a.stage]()
+        {"prepare": prepare, "ingest": ingest, "generate": generate, "measure": measure}[args.stage]()

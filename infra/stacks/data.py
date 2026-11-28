@@ -118,7 +118,7 @@ class DataStack(Stack):
         # scripts/after_deploy.sh waits for nori on this domain by name
         CfnOutput(self, "SearchDomainName", value=self.search.domain_name)
 
-        self.table = ddb.TableV2(
+        self.records_table = ddb.TableV2(
             self,
             "Records",
             partition_key=ddb.Attribute(name="pk", type=ddb.AttributeType.STRING),
@@ -127,7 +127,7 @@ class DataStack(Stack):
             removal_policy=RemovalPolicy.DESTROY,
         )
 
-        self.bucket = s3.Bucket(
+        self.files_bucket = s3.Bucket(
             self,
             "Files",
             block_public_access=s3.BlockPublicAccess.BLOCK_ALL,

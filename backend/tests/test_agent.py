@@ -170,12 +170,12 @@ def test_cited_sources_are_numbered_from_one_in_order_of_first_citation():
 
 
 def test_reranker_window_picks_the_part_the_question_is_about():
-    from sdrag.retrieval.rerank import _terms, window
+    from sdrag.retrieval.rerank import _terms, passage_window
 
     text = "가" * 1500 + " 난임치료휴가는 최초 4일 유급 " + "나" * 300
-    piece = window(text, _terms("난임치료휴가 유급 며칠"), size=400, extra=100, step=50)
+    piece = passage_window(text, _terms("난임치료휴가 유급 며칠"), size=400, extra=100, step=50)
     assert piece.startswith("가" * 400) and "난임치료휴가" in piece
-    assert window("짧은 조문", _terms("아무거나"), size=400) == "짧은 조문"
+    assert passage_window("짧은 조문", _terms("아무거나"), size=400) == "짧은 조문"
 
 
 def test_korean_amounts_get_digits_for_english_answers_only():

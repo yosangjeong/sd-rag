@@ -26,7 +26,7 @@ def _run(receives: int, result: dict | None):
     m = {"Body": '{"user": "u1", "doc_id": "d1", "filename": "a.pdf", "key": "k"}',
          "ReceiptHandle": "r", "Attributes": {"ApproximateReceiveCount": str(receives)}}  # fmt: skip
     with mock.patch.object(w, "process", return_value=result) as process, \
-         mock.patch.object(w, "protect"):  # fmt: skip
+         mock.patch.object(w, "set_task_protection"):  # fmt: skip
         w.handle(m, sqs, s3, deps)
     doc = next(d for d in store.documents("u1") if d["id"] == "d1")
     doc["removed"] = [c.kwargs["body"]["query"] for c in deps.client.delete_by_query.call_args_list]

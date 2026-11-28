@@ -78,7 +78,7 @@ class AppStack(Stack):
         # is not in the repository
         origin_secret = Fn.select(2, Fn.split("/", self.stack_id))
 
-        site = s3.Bucket(
+        site_bucket = s3.Bucket(
             self,
             "Site",
             block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
@@ -94,8 +94,8 @@ class AppStack(Stack):
             "SDRAG_AWS_REGION": self.region,
             "SDRAG_AUTH_MODE": "cognito",
             "SDRAG_OPENSEARCH_URL": f"https://{data.search.domain_endpoint}",
-            "SDRAG_TABLE": data.table.table_name,
-            "SDRAG_UPLOAD_BUCKET": data.bucket.bucket_name,
+            "SDRAG_TABLE": data.records_table.table_name,
+            "SDRAG_UPLOAD_BUCKET": data.files_bucket.bucket_name,
             "SDRAG_UPLOAD_QUEUE_URL": data.queue.queue_url,
             "SDRAG_COGNITO_USER_POOL_ID": data.user_pool.user_pool_id,
         }
@@ -211,7 +211,7 @@ class AppStack(Stack):
             environment=env,
             logging=ecs.LogDrivers.aws_logs(stream_prefix="ingest", log_group=worker_logs),
         )
-        data.bucket.grant_read_write(self.ingest_task.task_role, "corpus/*")
+        data.files_bucket.grant_read_write(self.ingest_task.task_role, "corpus/*")
 
         # a worker marks itself protected from scale-in while it holds a job (worker/main.py)
         worker.task_definition.task_role.add_to_principal_policy(
@@ -268,10 +268,10 @@ class AppStack(Stack):
             role.add_to_principal_policy(bedrock)
             data.search.grant_read_write(role)
         for role in roles[:2]:  # the corpus ingest task keeps no per-user records
-            data.table.grant_read_write_data(role)
-        data.bucket.grant_put(api.task_definition.task_role, "uploads/*")
+            data.records_table.grant_read_write_data(role)
+        data.files_bucket.grant_put(api.task_definition.task_role, "uploads/*")
         data.queue.grant_send_messages(api.task_definition.task_role)
-        data.bucket.grant_read(worker.task_definition.task_role, "uploads/*")
+        data.files_bucket.grant_read(worker.task_definition.task_role, "uploads/*")
         # the OCR check (ingest/ocr.py CheckedOcr) reads scanned pages with Textract too;
         # the API only queues uploads, so it does not OCR in AWS. Textract has no
         # resource-level permissions: "*" is the only resource it accepts.
@@ -300,12 +300,12 @@ class AppStack(Stack):
                 ),
             ),
         )
-        dist = cf.Distribution(
+        distribution = cf.Distribution(
             self,
             "Web",
             default_root_object="index.html",
             default_behavior=cf.BehaviorOptions(
-                origin=origins.S3BucketOrigin.with_origin_access_control(site),
+                origin=origins.S3BucketOrigin.with_origin_access_control(site_bucket),
                 viewer_protocol_policy=cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
                 response_headers_policy=headers,
             ),
@@ -325,7 +325,7 @@ class AppStack(Stack):
                 )
             },
         )
-        url = f"https://{dist.distribution_domain_name}"
+        url = f"https://{distribution.distribution_domain_name}"
 
         client = cognito.UserPoolClient(
             self,
@@ -364,10 +364,10 @@ class AppStack(Stack):
         )
         dist_files = s3deploy.Source.asset(str(ROOT / "frontend" / "dist"))
         # the hashed assets (default caching); a deploy prunes the old ones
-        assets = s3deploy.BucketDeployment(
+        site_files = s3deploy.BucketDeployment(
             self,
             "SiteFiles",
-            destination_bucket=site,
+            destination_bucket=site_bucket,
             sources=[dist_files],
             exclude=["index.html", "config.json"],  # SiteEntry's: neither uploaded nor pruned
             log_group=deploy_logs,
@@ -375,11 +375,11 @@ class AppStack(Stack):
         # index.html and config.json name the current assets and Cognito client: a browser
         # must not keep them, or after a deploy it asks for asset names already pruned (404).
         # Written after the assets, then the CloudFront cache is invalidated.
-        entry = s3deploy.BucketDeployment(
+        site_entry = s3deploy.BucketDeployment(
             self,
             "SiteEntry",
-            destination_bucket=site,
-            distribution=dist,
+            destination_bucket=site_bucket,
+            distribution=distribution,
             cache_control=[s3deploy.CacheControl.no_cache()],
             exclude=["*"],
             include=["index.html", "config.json"],
@@ -397,7 +397,7 @@ class AppStack(Stack):
                 ),
             ],
         )
-        entry.node.add_dependency(assets)
+        site_entry.node.add_dependency(site_files)
 
         CfnOutput(self, "Url", value=url)
         CfnOutput(self, "UserPoolId", value=data.user_pool.user_pool_id)
@@ -405,4 +405,4 @@ class AppStack(Stack):
         CfnOutput(self, "WorkerLogGroup", value=worker_logs.log_group_name)
         CfnOutput(self, "ClusterName", value=cluster.cluster_name)
         CfnOutput(self, "IngestTaskDef", value=self.ingest_task.task_definition_arn)
-        CfnOutput(self, "Bucket", value=data.bucket.bucket_name)
+        CfnOutput(self, "Bucket", value=data.files_bucket.bucket_name)

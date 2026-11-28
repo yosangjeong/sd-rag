@@ -43,7 +43,7 @@ from sdrag.common.llm import BedrockChat, CachedChat, parse_json
 from sdrag.retrieval.embed import CachedEmbedder, TitanEmbedder
 from sdrag.retrieval.search import Searcher
 
-POOL_SYSTEMS = [(m, i) for i in ("chunks-structure", "chunks-fixed")
+POOL_RETRIEVERS = [(m, i) for i in ("chunks-structure", "chunks-fixed")
                 for m in ("bm25", "dense", "hybrid", "per_language")]  # fmt: skip
 POOL_DEPTH = {"generated": 5, "real": 10, "real_retry": 25}
 DEV_SHARE = 0.2
@@ -257,23 +257,23 @@ def sha256(path: Path) -> str:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--workers", type=int, default=6)
-    ap.add_argument("--set", default="labor",
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--set", default="labor",
                     help="labor (with the real questions), realestate, or fresh (test only)")  # fmt: skip
-    a = ap.parse_args()
-    passages_path, generated_path = paths(a.set)
+    args = parser.parse_args()
+    passages_path, generated_path = paths(args.set)
     texts = doc_texts()
     passages = {json.loads(x)["pid"]: json.loads(x)
                 for x in passages_path.read_text("utf-8").splitlines() if x}  # fmt: skip
     generated = [json.loads(x) for x in generated_path.read_text("utf-8").splitlines() if x]
     print("filling cells:")
-    items = fill(generated, passages, TARGETS[a.set])
+    items = fill(generated, passages, TARGETS[args.set])
 
     client = OpenSearch(hosts=[settings.opensearch_url], timeout=60)
     emb = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
     emb = CachedEmbedder(emb, EMBED_CACHE)
-    searchers = [(Searcher(client, idx, emb), mode) for mode, idx in POOL_SYSTEMS]
+    searchers = [(Searcher(client, idx, emb), mode) for mode, idx in POOL_RETRIEVERS]
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), CACHE / "llm")
     log = []
 
@@ -291,7 +291,7 @@ def main() -> None:
             **info,
         }
 
-    with ThreadPoolExecutor(a.workers) as ex:
+    with ThreadPoolExecutor(args.workers) as ex:
         log += list(ex.map(do_generated, items))
     print("pooling: also-spans confirmed", sum(x["also"] for x in log),
           "rejected", sum(x["also_unconfirmed"] for x in log))  # fmt: skip
@@ -300,11 +300,11 @@ def main() -> None:
     print(f"cleaning: {len(items)} kept, dropped {dict(dropped)}, "
           f"OCR-fixed {sum(1 for i in items if 'edited' in i.meta)}")  # fmt: skip
 
-    if a.set != "labor":  # an added set: generated items only, written next to the others
+    if args.set != "labor":  # an added set: generated items only, written next to the others
         # the fresh set is all test: nothing is tuned on it (sample_passages.SETS); its
         # passages avoid every other set's articles, but pooling can add an also-span
         # there: an item that so shares an answer with a tuning item is dropped
-        if a.set == "fresh":
+        if args.set == "fresh":
             from evalset import load_items
 
             tuning = [h for n in ("labor_gen_dev.jsonl", "realestate_gen_dev.jsonl", "labor_real_dev.jsonl")
@@ -313,15 +313,15 @@ def main() -> None:
                       if any(overlaps(vars(g), h) for g in [*it.gold, *it.also] for h in tuning)]  # fmt: skip
             items = [it for it in items if it not in shared]
             print(f"dropped, answer shared with a tuning item: {[it.qid for it in shared]}")
-        dev, test = split(items, texts) if a.set != "fresh" else ([], items)
-        names = (f"{a.set}_gen_dev.jsonl", f"{a.set}_gen_test.jsonl") if dev else ("mixed_gen_fresh.jsonl",)
+        dev, test = split(items, texts) if args.set != "fresh" else ([], items)
+        names = (f"{args.set}_gen_dev.jsonl", f"{args.set}_gen_test.jsonl") if dev else ("mixed_gen_fresh.jsonl",)
         if dev:
             save_items(OUT / names[0], dev)
         save_items(OUT / names[-1], test)
         sums = {ln.split()[1]: ln for ln in (OUT / "SHA256SUMS").read_text().splitlines() if ln}
         sums |= {n: f"{sha256(OUT / n)}  {n}" for n in names}
         (OUT / "SHA256SUMS").write_text("".join(v + "\n" for v in sums.values()))
-        print(f"{a.set}: dev {len(dev)}, test {len(test)}")
+        print(f"{args.set}: dev {len(dev)}, test {len(test)}")
         print("test", Counter((i.q_lang, "+".join(sorted(i.answer_langs(texts)))) for i in test),
               Counter("+".join(sorted(i.file_types(texts))) for i in test), Counter(i.kind for i in test))  # fmt: skip
         return
@@ -340,7 +340,7 @@ def main() -> None:
             also = [g for g in also if confirm(confirmer, r["question"], best.quote, g, texts)]
         return r, best, also, info
 
-    with ThreadPoolExecutor(a.workers) as ex:
+    with ThreadPoolExecutor(args.workers) as ex:
         real_out = list(ex.map(do_real, real_rows))
     manual = json.loads((OUT / "labor_real_manual_gold.json").read_text("utf-8"))["gold"]
     real, unanswerable = [], []

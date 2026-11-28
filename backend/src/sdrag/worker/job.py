@@ -67,16 +67,22 @@ def _shown(e: Exception) -> str:
     return f"처리 중 오류 ({type(e).__name__})"
 
 
-def _remove_chunks(deps, doc: str, keep: list[str] | None = None) -> None:
-    """Delete a document's chunks from the index, except the ids in `keep`."""
-    query: dict = {"term": {"doc_id": doc}}
+def _remove_chunks(deps, index_doc_id: str, keep: list[str] | None = None) -> None:
+    """Delete a document's chunks from the index, except the ids in `keep`. `index_doc_id` is
+    the id in the index ("u-<id>" for an upload), not the store's bare document id."""
+    query: dict = {"term": {"doc_id": index_doc_id}}
     if keep:
         query = {"bool": {"filter": [query], "must_not": [{"ids": {"values": keep}}]}}
     try:
         deps.client.delete_by_query(index=deps.index, body={"query": query},
                                     refresh=True, conflicts="proceed")  # fmt: skip
     except Exception as e:  # noqa: BLE001 - the failure is already being reported
-        log("error", path="ingest-cleanup", doc_id=doc, error=f"{type(e).__name__}: {e}"[:300])
+        log(
+            "error",
+            path="ingest-cleanup",
+            doc_id=index_doc_id,
+            error=f"{type(e).__name__}: {e}"[:300],
+        )
 
 
 def detect_lang(text: str) -> str:

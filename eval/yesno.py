@@ -23,8 +23,8 @@ from sdrag.common.search_client import make_client
 from sdrag.retrieval.embed import TitanEmbedder
 from sdrag.service import RagService
 
-R = DATA / "eval" / "results" / "answers"
-OUT = R / "yesno-check.json"
+RESULTS = DATA / "eval" / "results" / "answers"
+OUT = RESULTS / "yesno-check.json"
 OPENER = re.compile(r"^\s*(\*\*)?(yes|no|네|아니요|아니오|예|그렇습니다|아닙니다)\b", re.IGNORECASE)
 RUNS = ["v11-final/labor_gen_test_sample.jsonl", "v11-final/realestate_gen_test.jsonl",
         "v14-dates-digits-dev/labor_gen_test_sample.jsonl"]  # fmt: skip
@@ -33,7 +33,7 @@ RUNS = ["v11-final/labor_gen_test_sample.jsonl", "v11-final/realestate_gen_test.
 def main() -> None:
     old = {}  # qid -> (question, old answer, scope)
     for run in RUNS:
-        for line in (R / run).open(encoding="utf-8"):
+        for line in (RESULTS / run).open(encoding="utf-8"):
             r = json.loads(line)
             if OPENER.match(r["answer"]):
                 old.setdefault(r["qid"], (r["question"], r["answer"], None))

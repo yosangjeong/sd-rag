@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 
-def own(question: str) -> str:  # sdrag.common.text.is_korean; this script runs without the backend
+def expected_country(question: str) -> str:  # sdrag.common.text.is_korean; this script runs without the backend
     hangul = len(re.findall(r"[가-힣]", question))
     return "kr" if hangul > len(re.findall(r"[A-Za-z]", question)) / 3 else "us"
 
@@ -28,7 +28,7 @@ for s in ("labor_gen_test", "realestate_gen_test"):
 
 def other_cited(row: dict) -> bool:
     prefixes = {c.split("-", 1)[0] for c in row["cited"]} & {"kr", "us"}
-    return bool(prefixes - {GOLD.get(row["qid"]) or own(row["question"])})
+    return bool(prefixes - {GOLD.get(row["qid"]) or expected_country(row["question"])})
 
 
 for run in map(Path, sys.argv[1:]):

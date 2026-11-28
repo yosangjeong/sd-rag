@@ -36,23 +36,23 @@ PRESETS = {
               " parse_s, embed_s, index_s, error"
               " | filter event = 'ingest' | sort @timestamp desc | limit 100",
     "request": "fields @timestamp, event, mode, tool, input.query, input.method, results.0.doc_id, latency_ms, error"
-               " | filter request_id = '{rid}' | sort @timestamp asc",
+               " | filter request_id = '{request_id}' | sort @timestamp asc",
 }  # fmt: skip
-RE_RID = re.compile(r"^[0-9a-f]{6,32}$")
+RE_REQUEST_ID = re.compile(r"^[0-9a-f]{6,32}$")
 
 
-def query(preset: str, minutes: int = 60, rid: str = "") -> list[dict]:
+def query(preset: str, minutes: int = 60, request_id: str = "") -> list[dict]:
     if preset not in PRESETS:
         raise ValueError("unknown preset")
-    if preset == "request" and not RE_RID.match(rid):
+    if preset == "request" and not RE_REQUEST_ID.match(request_id):
         raise ValueError("request id must be hex")
     minutes = max(1, min(minutes, 7 * 24 * 60))
     if not settings.log_groups:
-        return _local(preset, minutes, rid)
+        return _local(preset, minutes, request_id)
     logs = boto3.client("logs", region_name=settings.aws_region)
     end = int(time.time())
     q = logs.start_query(logGroupNames=settings.log_groups.split(","), startTime=end - 60 * minutes,
-                         endTime=end, queryString=PRESETS[preset].format(rid=rid), limit=200)  # fmt: skip
+                         endTime=end, queryString=PRESETS[preset].format(request_id=request_id), limit=200)  # fmt: skip
     for _ in range(60):  # Insights queries finish in seconds at this volume
         r = logs.get_query_results(queryId=q["queryId"])
         if r["status"] in ("Complete", "Failed", "Cancelled", "Timeout"):
@@ -66,7 +66,7 @@ def query(preset: str, minutes: int = 60, rid: str = "") -> list[dict]:
     ]
 
 
-def _local(preset: str, minutes: int, rid: str) -> list[dict]:
+def _local(preset: str, minutes: int, request_id: str) -> list[dict]:
     """The presets over the local log file (the API's stdout redirected to it)."""
     path = Path(settings.local_log_file)
     since = time.time() - 60 * minutes
@@ -82,7 +82,7 @@ def _local(preset: str, minutes: int, rid: str) -> list[dict]:
     pick = {"recent": lambda r: r["event"] in ("request", "question", "answer", "error"),
             "errors": lambda r: r["event"] == "error" or r.get("status", 0) >= 500,
             "audit": lambda r: r["event"] == "audit", "ingest": lambda r: r["event"] == "ingest",
-            "request": lambda r: r.get("request_id") == rid}  # fmt: skip
+            "request": lambda r: r.get("request_id") == request_id}  # fmt: skip
     if preset in pick:
         out = [r for r in recs if pick[preset](r)]
         return out if preset == "request" else out[::-1][:100]

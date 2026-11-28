@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from sdrag.agent.answer import Answer, answer
-from sdrag.agent.search import SearchAgent, with_pool
+from sdrag.agent.search import SearchAgent, add_agent_hits
 from sdrag.common import versions
 from sdrag.common.logs import log
 from sdrag.common.prices import cost_usd
@@ -34,8 +34,8 @@ from sdrag.retrieval.rerank import LlmReranker, LlmTranslator, condense
 from sdrag.retrieval.search import COUNTRIES, Hit, Searcher
 
 ANSWER_SOURCES = 6  # 8 tried on 2026-11-17: declined 74% -> 59% on unanswerable questions
-RERANK_DEPTH = 20  # the question's own hybrid top in the pool (Searcher.wide size); the reranker reads the whole pool
-TRANSLATION_EXTRA = 10
+QUESTION_TOP = 20  # the question's own hybrid top in the pool (Searcher.wide size); the reranker reads the whole pool
+EXTRA_PER_QUERY = 10
 
 
 def _overlap(a: str, b: str) -> int:
@@ -81,7 +81,7 @@ def with_versions(client, index: str, owners: list[str], sources: list[Hit],
     return out
 
 
-def _optional(future, step: str, request_id: str):
+def _result_or_none(future, step: str, request_id: str):
     """The result of an optional step, or None (logged) if it failed."""
     if future is None:
         return None
@@ -98,7 +98,7 @@ def is_other_country(doc: dict, country: str) -> bool:
     return doc["owner"] == PUBLIC and prefix in COUNTRIES and prefix != country
 
 
-class RequestChat:
+class PerRequestChat:
     """The shared chat client with token counters of its own, so concurrent requests
     each log their own usage."""
 
@@ -148,7 +148,7 @@ class RagService:
         emit = on_event or (lambda e: None)
         emit({"type": "stage", "stage": "searching"})
         t0 = time.perf_counter()
-        chat = RequestChat(self.chat)
+        chat = PerRequestChat(self.chat)
         try:
             standalone = condense(chat, history or [], question)
         except Exception as e:  # noqa: BLE001 - like the optional steps below: search the question as asked
@@ -168,18 +168,18 @@ class RagService:
         translator = LlmTranslator(chat)
         with ThreadPoolExecutor(3) as pool:
             country_f = pool.submit(jurisdiction, chat, question) if not scope else None
-            # both modes: the agent starts from the same wide pool (agent/search.with_pool)
+            # both modes: the agent starts from the same wide pool (agent/search.add_agent_hits)
             translation_f = pool.submit(translator.to_other_language, question)
             terms_f = pool.submit(translator.to_statute_terms, question)
             # each of these only widens or narrows the search: if one fails, the request
             # goes on without it (no country filter, no translation, no terms query)
-            country = _optional(country_f, "jurisdiction", request_id)
+            country = _result_or_none(country_f, "jurisdiction", request_id)
             # "" (not None) for a failed one: Searcher.wide would ask again for None
-            t = _optional(translation_f, "translation", request_id)
-            translation = t[0] if t else ""
-            terms = _optional(terms_f, "statute_terms", request_id)
+            translated = _result_or_none(translation_f, "translation", request_id)
+            translation = translated[0] if translated else ""
+            terms = _result_or_none(terms_f, "statute_terms", request_id)
             statute_terms = terms or ""
-        s = Searcher(self.client, self.index, self.embedder, translator,
+        searcher = Searcher(self.client, self.index, self.embedder, translator,
                      owners=[user_id, PUBLIC], scope=scope or None, country=country)  # fmt: skip
         steps: list[dict] = []
         if mode == "agent":
@@ -188,10 +188,10 @@ class RagService:
                 docs = [d for d in docs if d["id"] in scope]
             if country:  # the agent's document list matches what it can search
                 docs = [d for d in docs if not is_other_country(d, country)]
-            wide = s.wide(question, size=RERANK_DEPTH, extra=TRANSLATION_EXTRA,
+            wide = searcher.wide(question, size=QUESTION_TOP, extra=EXTRA_PER_QUERY,
                           translation=translation, statute_terms=statute_terms)  # fmt: skip
-            try:  # the agent's own searches are added to s.last_queries for the reranker
-                res = SearchAgent(chat.client, chat.model_id, s, docs).run(question)
+            try:  # the agent's own searches are added to searcher.last_queries for the reranker
+                res = SearchAgent(chat.client, chat.model_id, searcher, docs).run(question)
             except Exception as e:  # noqa: BLE001 - the agent only adds to the wide pool: keep that
                 log(
                     "degraded",
@@ -203,18 +203,18 @@ class RagService:
             if res is not None:
                 chat.input_tokens += res.input_tokens  # the agent calls Converse directly
                 chat.output_tokens += res.output_tokens
-                hits, steps = with_pool(wide, res.hits[:RERANK_DEPTH]), res.steps
+                hits, steps = add_agent_hits(wide, res.hits[:QUESTION_TOP]), res.steps
             else:
                 hits = wide
             for st in steps:
                 log("tool_call", request_id=request_id, tool=st["tool"], input=st["input"])
         else:
             # the wider pool (search.Searcher.wide): served retrieval since 2026-11-13
-            hits = s.wide(question, size=RERANK_DEPTH, extra=TRANSLATION_EXTRA,
+            hits = searcher.wide(question, size=QUESTION_TOP, extra=EXTRA_PER_QUERY,
                           translation=translation, statute_terms=statute_terms)  # fmt: skip
         try:
             emit({"type": "stage", "stage": "ranking"})
-            hits = LlmReranker(chat).rerank(question, hits, s.last_queries or None)
+            hits = LlmReranker(chat).rerank(question, hits, searcher.last_queries or None)
         except Exception as e:  # noqa: BLE001 - the first-stage order is the fallback
             log(
                 "degraded",
@@ -237,13 +237,13 @@ class RagService:
             ans = answer(self.answer_chat, question, sources)
             chat.input_tokens += ans.input_tokens
             chat.output_tokens += ans.output_tokens
-        ms = 1000 * (time.perf_counter() - t0)
+        latency_ms = 1000 * (time.perf_counter() - t0)
         # the response itself (masked, cut) and an estimated cost, besides the tokens
         cost = cost_usd(self.chat.model_id, chat.input_tokens, chat.output_tokens)
-        log("answer", request_id=request_id, mode=mode, latency_ms=round(ms),
+        log("answer", request_id=request_id, mode=mode, latency_ms=round(latency_ms),
             answer=ans.text[:2000], cost_usd_est=cost,
             llm_input_tokens=chat.input_tokens, llm_output_tokens=chat.output_tokens,
             cited=[c.chunk_id for c in ans.citations], rewritten_for=ans.rewritten_for,
             unchecked_figures=ans.unchecked_figures)  # fmt: skip
-        return Reply(ans, mode, ms, chat.input_tokens, chat.output_tokens, steps,
+        return Reply(ans, mode, latency_ms, chat.input_tokens, chat.output_tokens, steps,
                      [h.chunk_id for h in hits], standalone)  # fmt: skip

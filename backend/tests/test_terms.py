@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "eval"))
 
 from evalset import CACHE
 
-from sdrag.retrieval.terms import EN, KO, STATUTE_WORD, expand
+from sdrag.retrieval.terms import EN, KO, STATUTE_WORD_MIN_USES, expand
 
 
 def test_expand_appends_statute_terms_once():
@@ -28,6 +28,6 @@ def test_listed_words_are_rare_in_the_statutes():
     ko, en = _corpus("kr-"), _corpus("us-").lower()
     if not ko or not en:
         pytest.skip("parsed corpus cache not present (eval/evalset.py doc_texts)")
-    common = [k for k in KO if ko.count(k) >= STATUTE_WORD]
-    common += [k for k in EN if len(re.findall(rf"\b{re.escape(k)}", en)) >= STATUTE_WORD]
+    common = [k for k in KO if ko.count(k) >= STATUTE_WORD_MIN_USES]
+    common += [k for k in EN if len(re.findall(rf"\b{re.escape(k)}", en)) >= STATUTE_WORD_MIN_USES]
     assert common == []

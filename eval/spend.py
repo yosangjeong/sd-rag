@@ -39,10 +39,10 @@ def spend(since: dt.datetime, region: str = "ap-southeast-2") -> dict[str, float
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--since", required=True, help="ISO time, UTC")
-    a = ap.parse_args()
-    since = dt.datetime.fromisoformat(a.since)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--since", required=True, help="ISO time, UTC")
+    args = parser.parse_args()
+    since = dt.datetime.fromisoformat(args.since)
     s = spend(since)
     for m, v in sorted(s.items(), key=lambda x: -x[1]):
         if v > 0.005:

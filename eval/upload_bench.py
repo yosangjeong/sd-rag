@@ -36,21 +36,21 @@ PER_ACCOUNT = 100  # the API's daily limit per user (api/main.py MAX_DAY_FILES)
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--api", default="http://127.0.0.1:8001")
-    ap.add_argument(
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--api", default="http://127.0.0.1:8001")
+    parser.add_argument(
         "--user", action="append", help="local dev user (repeat); default upload-bench-N"
     )
-    ap.add_argument("--token", action="append", help="Cognito ID token, one per account (repeat)")
-    ap.add_argument("--out", type=Path)
-    a = ap.parse_args()
+    parser.add_argument("--token", action="append", help="Cognito ID token, one per account (repeat)")
+    parser.add_argument("--out", type=Path)
+    args = parser.parse_args()
     docs = load_corpus(DATA)
     files = [("files", (f"{d.id}{d.path.suffix}", d.path.read_bytes())) for d in docs]
     size = sum(len(f[1][1]) for f in files)
-    if a.token:
-        accounts = [{"Authorization": f"Bearer {t}"} for t in a.token]
+    if args.token:
+        accounts = [{"Authorization": f"Bearer {t}"} for t in args.token]
     else:
-        users = a.user or [
+        users = args.user or [
             f"upload-bench-{i + 1}" for i in range(math.ceil(len(files) / PER_ACCOUNT))
         ]
         accounts = [{"X-Dev-User": u} for u in users]
@@ -60,7 +60,7 @@ def main() -> None:
             f"{len(files)} files need {math.ceil(len(files) / PER_ACCOUNT)} accounts, got {n}"
         )
     parts = [files[i::n] for i in range(n)]  # even split, at most PER_ACCOUNT each
-    clients = [httpx.Client(base_url=a.api, headers=h, timeout=600) for h in accounts]
+    clients = [httpx.Client(base_url=args.api, headers=h, timeout=600) for h in accounts]
     try:
         t0 = time.time()
 
@@ -106,8 +106,8 @@ def main() -> None:
         "ocr_pages": sum(int(d.get("ocr_pages", 0)) for d in done),
     }  # fmt: skip
     print(json.dumps(result, indent=1, ensure_ascii=False))
-    if a.out:
-        a.out.write_text(json.dumps(result, indent=1, ensure_ascii=False))
+    if args.out:
+        args.out.write_text(json.dumps(result, indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":

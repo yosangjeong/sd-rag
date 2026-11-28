@@ -24,7 +24,7 @@ network = NetworkStack(app, "SdRag-Network", env=env)
 rehearsal = app.node.try_get_context("rehearsal") == "true"
 data = DataStack(app, "SdRag-Data", network=network, env=env, termination_protection=not rehearsal)
 AppStack(app, "SdRag-App", network=network, data=data, env=env)
-CiCdStack(app, "SdRag-CiCd", bucket_name=data.bucket.bucket_name, env=env)
+CiCdStack(app, "SdRag-CiCd", bucket_name=data.files_bucket.bucket_name, env=env)
 
 cdk.Tags.of(app).add("project", "sd-rag")
 

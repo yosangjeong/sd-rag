@@ -12,7 +12,7 @@ from collections import defaultdict
 
 from evalset import DATA, doc_texts, load_items
 
-R = DATA / "eval" / "results" / "answers"
+RESULTS = DATA / "eval" / "results" / "answers"
 SETS = (("labor_gen_test_sample", "labor", "labor_gen_test.jsonl"),
         ("realestate_gen_test", "realestate", "realestate_gen_test.jsonl"))  # fmt: skip
 
@@ -23,7 +23,7 @@ def main(version: str) -> None:
             "questions whose gold spans documents of more than one file type.")
     lines = [f"# Answer accuracy by slice (`{version}`)", "", note, ""]
     for name, label, items_file in SETS:
-        path = R / version / f"{name}.jsonl"
+        path = RESULTS / version / f"{name}.jsonl"
         if not path.exists():
             continue
         items = {i.qid: i for i in load_items(DATA / "eval" / items_file)}
@@ -42,7 +42,7 @@ def main(version: str) -> None:
                       "|---|---|---|---|"]  # fmt: skip
             lines += [f"| {k} | {n} | {c / n:.0%} | {c2 / n:.0%} |" for k, (n, c, c2) in sorted(agg.items())]
             lines.append("")
-    out = R / version / "slices.md"
+    out = RESULTS / version / "slices.md"
     out.write_text("\n".join(lines), "utf-8")
     print("\n".join(lines))
 

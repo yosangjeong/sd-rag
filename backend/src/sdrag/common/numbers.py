@@ -33,10 +33,10 @@ _ONES = {
     "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
     "seventy": 70, "eighty": 80, "ninety": 90,
 }  # fmt: skip
-_SCALES = {"hundred": 100, "thousand": 1000, "million": 10**6, "billion": 10**9}
+_WORD_SCALES = {"hundred": 100, "thousand": 1000, "million": 10**6, "billion": 10**9}
 _HALVES = {"one-half": 0.5, "onehalf": 0.5, "half": 0.5, "one-third": 1 / 3, "two-thirds": 2 / 3,
            "one-quarter": 0.25, "one-fourth": 0.25, "three-fourths": 0.75}  # fmt: skip
-_WORD = "|".join(sorted([*_ONES, *_SCALES], key=len, reverse=True))
+_WORD = "|".join(sorted([*_ONES, *_WORD_SCALES], key=len, reverse=True))
 # a run of number words: "two thousand two hundred and forty", "twenty-six", "one and one-half"
 RE_WORDS = re.compile(
     rf"\b(?:{_WORD})(?:(?:[\s-]+|\s+and\s+)(?:one-half|onehalf|{_WORD}))*\b",
@@ -74,7 +74,7 @@ RE_KO_AMOUNT = re.compile(
     r"\d[\d,]*(?:\.\d+)?\s*[억천백만](?:\s*(?:\d[\d,]*\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*)?"
     r"(?=\s*(?:원|명|인|개|건|회|세대|가구))"
 )
-_SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "천": 1e3, "만": 1e4, "백만": 1e6,
+_AMOUNT_MULTIPLIERS = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "천": 1e3, "만": 1e4, "백만": 1e6,
           "천만": 1e7, "억": 1e8}  # fmt: skip
 RE_SCALED = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion|천만|백만|만|억|천)(?=\s*(?:원|won|달러|dollars?))",
                        re.IGNORECASE)  # fmt: skip
@@ -130,9 +130,9 @@ def _words(s: str) -> float | None:
         elif tok in _ONES:
             cur += _ONES[tok]
             seen = True
-        elif tok in _SCALES:
-            cur = max(cur, 1) * _SCALES[tok]
-            if _SCALES[tok] >= 1000:
+        elif tok in _WORD_SCALES:
+            cur = max(cur, 1) * _WORD_SCALES[tok]
+            if _WORD_SCALES[tok] >= 1000:
                 total, cur = total + cur, 0
             seen = True
     return total + cur + frac if seen else (frac or None)
@@ -178,9 +178,13 @@ def source_values(text: str) -> tuple[set[float], set[float]]:
     for m in RE_KO_BARE.finditer(rest):
         vals.add(round(korean_amount(m.group()), 6))
     for m in RE_SCALED.finditer(rest):  # 50만원 -> 500000, 1.5 million won -> 1500000
-        vals.add(round(_num(m.group(1)) * _SCALE[m.group(2).lower()], 6))
+        vals.add(round(_num(m.group(1)) * _AMOUNT_MULTIPLIERS[m.group(2).lower()], 6))
     for m in RE_DOLLAR.finditer(rest):  # "$1.5 million", read as in an answer (figures)
-        vals.add(round(_num(m.group(1)) * (_SCALE[m.group(2).lower()] if m.group(2) else 1), 6))
+        vals.add(
+            round(
+                _num(m.group(1)) * (_AMOUNT_MULTIPLIERS[m.group(2).lower()] if m.group(2) else 1), 6
+            )
+        )
     for m in RE_RATIO.finditer(rest):
         v = _num(m.group(1))
         ratios.add(
@@ -214,7 +218,7 @@ def figures(text: str) -> list[tuple[str, list[float], bool]]:
         out.append((raw, [round(korean_amount(m.group()), 6)], False))
     rest = RE_KO_AMOUNT.sub(" ", rest)
     for m in RE_DOLLAR.finditer(rest):
-        v = _num(m.group(1)) * (_SCALE[m.group(2).lower()] if m.group(2) else 1)
+        v = _num(m.group(1)) * (_AMOUNT_MULTIPLIERS[m.group(2).lower()] if m.group(2) else 1)
         out.append((m.group().strip(), [round(v, 6)], False))
     rest = RE_DOLLAR.sub(" ", rest)
     # a range's lower bound carries the unit of its upper one: "3~5일" is 3 days too
@@ -229,7 +233,7 @@ def figures(text: str) -> list[tuple[str, list[float], bool]]:
         unit = re.sub(r"\s", "", m.group("unit"))
         scale = (m.groupdict().get("scale") or "").strip().lower()
         if scale:
-            v *= _SCALE[scale]
+            v *= _AMOUNT_MULTIPLIERS[scale]
         elif v == 1 and _kind(unit):
             continue  # "1일 8시간", "1년마다", "per day": a rate, not a period
         if unit.lower() in ("%", "퍼센트") or unit.lower().startswith("per"):

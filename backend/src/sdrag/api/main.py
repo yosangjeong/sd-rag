@@ -61,24 +61,24 @@ MAX_NAME_BYTES = 200  # the file name is a path and an S3 key part (255 bytes on
 
 
 @lru_cache(maxsize=1)
-def deps() -> SimpleNamespace:
+def get_deps() -> SimpleNamespace:
     """Clients built once per process (they are thread-safe and keep connections)."""
     client = make_client(settings.opensearch_url, settings.aws_region, 30)  # CloudFront allows 60
     embedder = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
     # a request has 60 s at CloudFront: one model call gets 30 s and 3 attempts
     chat = BedrockChat(settings.llm_model, settings.aws_region, read_timeout=30, attempts=3)
     store = DynamoStore(settings.table, settings.aws_region) if settings.table else MemoryStore()
-    d = SimpleNamespace(client=client, embedder=embedder, chat=chat, store=store,
+    deps = SimpleNamespace(client=client, embedder=embedder, chat=chat, store=store,
                         index=settings.index, ocr=build_ocr(settings.ocr_model, settings.aws_region, settings.ocr_check),
                         service=RagService(client, settings.index, embedder, chat))  # fmt: skip
     if settings.upload_queue_url:
         from sdrag.worker.sqs import SqsQueue
 
-        d.queue = SqsQueue(settings.upload_queue_url, settings.upload_bucket, settings.aws_region,
+        deps.queue = SqsQueue(settings.upload_queue_url, settings.upload_bucket, settings.aws_region,
                            settings.worker_cluster, settings.worker_service)  # fmt: skip
     else:
-        d.queue = LocalQueue(d)
-    return d
+        deps.queue = LocalQueue(deps)
+    return deps
 
 
 @asynccontextmanager
@@ -86,7 +86,7 @@ async def lifespan(app: FastAPI):
     # a search outage must not keep the API (health checks, sign-in, logs) from starting:
     # the error is logged and searches fail until the index is reachable
     try:
-        create_index(deps().client, settings.index, settings.embed_dims)  # no-op if it exists
+        create_index(get_deps().client, settings.index, settings.embed_dims)  # no-op if it exists
     except Exception as e:  # noqa: BLE001
         log("error", path="startup", error=f"create_index: {type(e).__name__}: {e}")
     yield
@@ -102,18 +102,18 @@ if settings.env == "local":  # the Vite dev server; in AWS the page and /api/* s
 async def request_log(request: Request, call_next):
     # always our own id: a client's, even well-formed, could join another request's
     # trail in the evaluators' log view (ids are shown in responses)
-    rid = uuid.uuid4().hex[:12]
-    request.state.rid = rid
+    request_id = uuid.uuid4().hex[:12]
+    request.state.request_id = request_id
     t = time.perf_counter()
     try:
         response = await call_next(request)
     except Exception as e:
-        log("error", request_id=rid, path=request.url.path, error=f"{type(e).__name__}: {e}")
+        log("error", request_id=request_id, path=request.url.path, error=f"{type(e).__name__}: {e}")
         raise
     if request.url.path != "/health":  # the load balancer's checks, every 15 s per target
-        log("request", request_id=rid, method=request.method, path=request.url.path,
+        log("request", request_id=request_id, method=request.method, path=request.url.path,
             status=response.status_code, latency_ms=round(1000 * (time.perf_counter() - t)))  # fmt: skip
-    response.headers["x-request-id"] = rid
+    response.headers["x-request-id"] = request_id
     return response
 
 
@@ -130,22 +130,22 @@ class ChatIn(BaseModel):
     documents: list[str] = Field(default_factory=list, max_length=50)  # search only these
 
 
-def _history(d, user: str, body: ChatIn) -> list[dict]:
+def _history(deps, user: str, body: ChatIn) -> list[dict]:
     if not body.conversation_id:
         return []
-    conv = d.store.conversation(user, body.conversation_id)
+    conv = deps.store.conversation(user, body.conversation_id)
     if not conv:
         raise HTTPException(404, "conversation not found")
     return [{"role": m["role"], "text": m["text"]} for m in conv["messages"]]
 
 
-def _finish(d, user: str, body: ChatIn, rid: str, reply) -> dict:
+def _finish(deps, user: str, body: ChatIn, request_id: str, reply) -> dict:
     """Audit, store both turns, and the response body (both chat endpoints)."""
     citations = [vars(c) for c in reply.answer.citations]
-    log("audit", action="search", request_id=rid, user=user_hash(user),
+    log("audit", action="search", request_id=request_id, user=user_hash(user),
         documents=sorted({c["doc_id"] for c in citations}))  # fmt: skip
     now = time.time()
-    conv = d.store.add_message(
+    conv = deps.store.add_message(
         user, body.conversation_id, {"role": "user", "text": body.message, "ts": now}
     )
     msg = {"role": "assistant", "text": reply.answer.text, "citations": citations,
@@ -154,7 +154,7 @@ def _finish(d, user: str, body: ChatIn, rid: str, reply) -> dict:
            # the chips the page shows under an answer, kept for a reopened conversation
            "latency_ms": round(reply.latency_ms),
            "searched": reply.question if reply.question not in ("", body.message) else None}  # fmt: skip
-    d.store.add_message(user, conv, msg)
+    deps.store.add_message(user, conv, msg)
     return {"conversation_id": conv, "answer": reply.answer.text, "citations": citations,
             "unchecked_figures": reply.answer.unchecked_figures,
             "mode": reply.mode, "latency_ms": round(reply.latency_ms), "steps": reply.steps,
@@ -164,12 +164,12 @@ def _finish(d, user: str, body: ChatIn, rid: str, reply) -> dict:
 
 @app.post("/api/chat")
 def chat(body: ChatIn, request: Request, user: str = Depends(current_user)) -> dict:
-    d, rid = deps(), request.state.rid
-    history = _history(d, user, body)
-    log("question", request_id=rid, user=user_hash(user), mode=body.mode, question=body.message,
+    deps, request_id = get_deps(), request.state.request_id
+    history = _history(deps, user, body)
+    log("question", request_id=request_id, user=user_hash(user), mode=body.mode, question=body.message,
         scope=body.documents)  # fmt: skip
-    reply = d.service.ask(user, body.message, body.mode, rid, history, body.documents)
-    return _finish(d, user, body, rid, reply)
+    reply = deps.service.ask(user, body.message, body.mode, request_id, history, body.documents)
+    return _finish(deps, user, body, request_id, reply)
 
 
 @app.post("/api/chat/stream")
@@ -182,26 +182,28 @@ def chat_stream(body: ChatIn, request: Request, user: str = Depends(current_user
     page shows the deltas, then replaces them with the final text. A line goes out at
     least every 10 seconds, so CloudFront's 60 s wait between bytes is not reached by
     the searches either."""
-    d, rid = deps(), request.state.rid
-    history = _history(d, user, body)  # a 404 here is still a plain HTTP error
-    log("question", request_id=rid, user=user_hash(user), mode=body.mode, question=body.message,
+    deps, request_id = get_deps(), request.state.request_id
+    history = _history(deps, user, body)  # a 404 here is still a plain HTTP error
+    log("question", request_id=request_id, user=user_hash(user), mode=body.mode, question=body.message,
         scope=body.documents, stream=True)  # fmt: skip
     events: queue.Queue = queue.Queue()
     done = object()
 
     def run() -> None:
         try:
-            reply = d.service.ask(user, body.message, body.mode, rid, history, body.documents,
+            reply = deps.service.ask(user, body.message, body.mode, request_id, history, body.documents,
                                   on_event=events.put)  # fmt: skip
-            events.put({"type": "done"} | _finish(d, user, body, rid, reply))
+            events.put({"type": "done"} | _finish(deps, user, body, request_id, reply))
         except Exception as e:  # noqa: BLE001 - reported in the stream, logged here
             log(
                 "error",
-                request_id=rid,
+                request_id=request_id,
                 path="/api/chat/stream",
                 error=f"{type(e).__name__}: {e}"[:500],
             )
-            events.put({"type": "error", "error": "답변을 만들지 못했습니다", "request_id": rid})
+            events.put(
+                {"type": "error", "error": "답변을 만들지 못했습니다", "request_id": request_id}
+            )
         finally:
             events.put(done)
 
@@ -224,12 +226,12 @@ def chat_stream(body: ChatIn, request: Request, user: str = Depends(current_user
 
 @app.get("/api/conversations")
 def conversations(user: str = Depends(current_user)) -> list[dict]:
-    return sorted(deps().store.conversations(user), key=lambda c: -float(c["updated"]))
+    return sorted(get_deps().store.conversations(user), key=lambda c: -float(c["updated"]))
 
 
 @app.get("/api/conversations/{conv_id}")
 def conversation(conv_id: str, user: str = Depends(current_user)) -> dict:
-    c = deps().store.conversation(user, conv_id) if len(conv_id) <= 64 else None
+    c = get_deps().store.conversation(user, conv_id) if len(conv_id) <= 64 else None
     if not c:
         raise HTTPException(404, "conversation not found")
     return c
@@ -272,7 +274,7 @@ def _safe_name(raw: str) -> str:
     return (stem + suffix) or "file"
 
 
-def _accept(d, user: str, f: UploadFile, name: str, have: dict, request: Request) -> dict:
+def _accept(deps, user: str, f: UploadFile, name: str, have: dict, request: Request) -> dict:
     """Check, store and queue one uploaded file: {"id", "file"} or {"file", "reason"}."""
     if Path(name).suffix.lower() not in ALLOWED:
         return {"file": name, "reason": "only PDF, DOCX and HWPX"}
@@ -290,18 +292,23 @@ def _accept(d, user: str, f: UploadFile, name: str, have: dict, request: Request
         reason = ("not a PDF file" if name.lower().endswith(".pdf")
                   else "not a DOCX/HWPX file (an old .hwp/.doc renamed? save it as HWPX, DOCX or PDF)")  # fmt: skip
         return {"file": name, "reason": reason}
-    d.store.put_document(user, {"id": doc_id, "file": name, "bytes": size, "sha256": sha,
+    deps.store.put_document(user, {"id": doc_id, "file": name, "bytes": size, "sha256": sha,
                                 "status": "queued", "queued": time.time()})  # fmt: skip
     have[sha] = name  # the same file twice in one batch
     try:
-        d.queue.send(user, doc_id, local, name)
+        deps.queue.send(user, doc_id, local, name)
     except Exception as e:  # noqa: BLE001 - S3 or SQS refused it: no message, no worker
         # a record left "queued" would never move and would block sending the file again
-        d.store.update_document(user, doc_id, status="failed",
+        deps.store.update_document(user, doc_id, status="failed",
                                 error="접수하지 못했습니다 (잠시 뒤 다시 올려 주세요)")  # fmt: skip
         del have[sha]
         local.unlink(missing_ok=True)
-        log("error", request_id=request.state.rid, path="enqueue", error=f"{type(e).__name__}: {e}")
+        log(
+            "error",
+            request_id=request.state.request_id,
+            path="enqueue",
+            error=f"{type(e).__name__}: {e}",
+        )
         return {"file": name, "reason": "could not be queued, try again"}
     return {"id": doc_id, "file": name}
 
@@ -312,8 +319,8 @@ def _accept(d, user: str, f: UploadFile, name: str, have: dict, request: Request
 def upload(files: list[UploadFile], request: Request, user: str = Depends(current_user)) -> dict:
     if not files or len(files) > MAX_FILES:
         raise HTTPException(400, f"send 1 to {MAX_FILES} files")
-    d, accepted, rejected = deps(), [], []
-    mine = d.store.documents(user)
+    deps, accepted, rejected = get_deps(), [], []
+    mine = deps.store.documents(user)
     # the same content uploaded again (not a failed one) would be indexed twice
     have = {x["sha256"]: x.get("file", "") for x in mine
             if x.get("sha256") and x.get("status") != "failed"}  # fmt: skip
@@ -324,9 +331,9 @@ def upload(files: list[UploadFile], request: Request, user: str = Depends(curren
             rejected.append({"file": name, "reason": f"daily limit of {MAX_DAY_FILES} files"})
             continue
         try:
-            r = _accept(d, user, f, name, have, request)
+            r = _accept(deps, user, f, name, have, request)
         except Exception as e:  # noqa: BLE001 - one file's failure must not fail the batch
-            log("error", request_id=request.state.rid, path="upload",
+            log("error", request_id=request.state.request_id, path="upload",
                 error=f"{type(e).__name__}: {e}"[:300])  # fmt: skip
             r = {"file": name, "reason": "could not be saved, try again"}
         if "id" in r:
@@ -340,19 +347,22 @@ def upload(files: list[UploadFile], request: Request, user: str = Depends(curren
         # queue alarm (4-5 minutes)
         waiting = sum(1 for x in mine if x.get("status") in ("queued", "processing", "retrying"))
         try:
-            d.queue.wake(waiting + len(accepted))
+            deps.queue.wake(waiting + len(accepted))
         except Exception as e:  # noqa: BLE001 - the queue alarm still scales the worker
             log(
-                "error", request_id=request.state.rid, path="wake", error=f"{type(e).__name__}: {e}"
+                "error",
+                request_id=request.state.request_id,
+                path="wake",
+                error=f"{type(e).__name__}: {e}",
             )
-    log("upload", request_id=request.state.rid, user=user_hash(user),
+    log("upload", request_id=request.state.request_id, user=user_hash(user),
         accepted=len(accepted), rejected=len(rejected))  # fmt: skip
     return {"accepted": accepted, "rejected": rejected}
 
 
 @app.get("/api/documents")
 def documents(user: str = Depends(current_user)) -> list[dict]:
-    return sorted(deps().store.documents(user), key=lambda x: -float(x.get("queued", 0)))
+    return sorted(get_deps().store.documents(user), key=lambda x: -float(x.get("queued", 0)))
 
 
 @app.get("/api/logs/{preset}")
@@ -365,7 +375,13 @@ def logs(preset: str, request: Request, minutes: int = 60, request_id: str = "",
         raise HTTPException(400, str(e)) from e
     except RuntimeError as e:  # the query failed or timed out: shown as an error, not "none"
         raise HTTPException(502, str(e)) from e
-    log("audit", action="logs", request_id=request.state.rid, user=user_hash(user), preset=preset)
+    log(
+        "audit",
+        action="logs",
+        request_id=request.state.request_id,
+        user=user_hash(user),
+        preset=preset,
+    )
     return rows
 
 
@@ -384,21 +400,21 @@ def me(request: Request, user: str = Depends(current_user)) -> dict:
 @app.get("/api/library")
 def library(user: str = Depends(current_user)) -> list[dict]:
     """Documents the user can search: the public corpus and their own uploads."""
-    d = deps()
-    docs = list_documents(d.client, d.index, [user, PUBLIC])
+    deps = get_deps()
+    docs = list_documents(deps.client, deps.index, [user, PUBLIC])
     return [x | {"mine": x["id"].startswith("u-")} for x in docs]
 
 
 @app.get("/api/source/{chunk_id}")
 def source(chunk_id: str, request: Request, user: str = Depends(current_user)) -> dict:
-    d = deps()
-    r = d.client.search(index=d.index, body={"size": 1, "query": {"bool": {"filter": [
+    deps = get_deps()
+    r = deps.client.search(index=deps.index, body={"size": 1, "query": {"bool": {"filter": [
         {"term": {"chunk_id": chunk_id}}, {"terms": {"owner": [user, PUBLIC]}}]}},
         "_source": {"excludes": ["embedding", "search_text"]}})  # fmt: skip
     hits = r["hits"]["hits"]
     if not hits:
         raise HTTPException(404, "source not found")  # also when it belongs to someone else
     s = hits[0]["_source"]
-    log("audit", action="view", request_id=request.state.rid, user=user_hash(user),
+    log("audit", action="view", request_id=request.state.request_id, user=user_hash(user),
         document=s["doc_id"], chunk=chunk_id)  # fmt: skip
     return s

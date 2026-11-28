@@ -36,12 +36,12 @@ MAX_TRIES = 3  # jobs run at most this often; the queue's maxReceiveCount is one
 # forever while the message sits in the DLQ)
 
 
-def protect(on: bool) -> None:
+def set_task_protection(enabled: bool) -> None:
     """Ask ECS not to stop this task while it holds a job (no-op outside ECS)."""
     agent = os.environ.get("ECS_AGENT_URI")
     if not agent:
         return
-    body = {"ProtectionEnabled": on} | ({"ExpiresInMinutes": 120} if on else {})
+    body = {"ProtectionEnabled": enabled} | ({"ExpiresInMinutes": 120} if enabled else {})
     req = urllib.request.Request(f"{agent}/task-protection/v1/state", data=json.dumps(body).encode(),
                                  method="PUT", headers={"Content-Type": "application/json"})  # fmt: skip
     try:
@@ -75,10 +75,10 @@ def main() -> None:
                 handle(m, sqs, s3, deps)
             except Exception as e:  # noqa: BLE001 - one message must not stop the worker
                 log("error", path="worker", error=f"{type(e).__name__}: {e}"[:500])
-                _later(sqs, m["ReceiptHandle"], 60)
+                _retry_in(sqs, m["ReceiptHandle"], 60)
 
 
-def _later(sqs, receipt: str, seconds: int) -> None:
+def _retry_in(sqs, receipt: str, seconds: int) -> None:
     """Make the message visible again in `seconds` (the queue's DLQ counts the tries)."""
     try:
         sqs.change_message_visibility(QueueUrl=settings.upload_queue_url, ReceiptHandle=receipt,
@@ -99,7 +99,7 @@ class Heartbeat:
 
     def _run(self) -> None:
         while not self.stop.wait(self.every):
-            _later(self.sqs, self.receipt, self.extend)
+            _retry_in(self.sqs, self.receipt, self.extend)
 
     def __enter__(self):
         self.thread.start()
@@ -131,7 +131,7 @@ def handle(m: dict, sqs, s3, deps) -> None:
         sqs.delete_message(QueueUrl=settings.upload_queue_url, ReceiptHandle=receipt)
         return
     last_try = receives >= MAX_TRIES
-    protect(True)
+    set_task_protection(True)
     try:
         with tempfile.TemporaryDirectory() as tmp, Heartbeat(sqs, receipt):
             path = Path(tmp) / Path(job["filename"]).name
@@ -151,11 +151,11 @@ def handle(m: dict, sqs, s3, deps) -> None:
             _give_up(deps, job, (result.get("error") or "처리하지 못했습니다") + " (재시도 끝)")
             sqs.delete_message(QueueUrl=settings.upload_queue_url, ReceiptHandle=receipt)
         elif result["status"] == "retrying":  # visible again in a minute
-            _later(sqs, receipt, 60)
+            _retry_in(sqs, receipt, 60)
         else:
             sqs.delete_message(QueueUrl=settings.upload_queue_url, ReceiptHandle=receipt)
     finally:
-        protect(False)
+        set_task_protection(False)
 
 
 if __name__ == "__main__":

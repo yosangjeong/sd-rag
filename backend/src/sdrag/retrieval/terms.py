@@ -7,7 +7,7 @@ the statute's terms to the query for BM25; the question itself is kept, and the
 vector search embeds the question unchanged.
 
 A word is listed only if the statutes themselves rarely use it (under
-`STATUTE_WORD` times in that country's corpus, checked by tests/test_terms.py): where
+`STATUTE_WORD_MIN_USES` times in that country's corpus, checked by tests/test_terms.py): where
 the statutes use the everyday word too (퇴직금, 산재보험, 연차, landlord, tenant),
 adding the formal term only blurred the query (measured on the evaluation sets: 산재 ->
 "산업재해 업무상 재해" pushed the right article down in three real questions).
@@ -21,7 +21,7 @@ those names were missed (docs/decisions.md, "Statute terms").
 
 import re
 
-STATUTE_WORD = 10
+STATUTE_WORD_MIN_USES = 10
 
 # everyday or administrative Korean -> statute terms (주택임대차보호법, 근로기준법, ...)
 KO = {
@@ -100,7 +100,8 @@ _EN = [(re.compile(rf"\b{re.escape(k)}", re.IGNORECASE), v) for k, v in EN.items
 
 
 def expand(query: str) -> str:
-    """The query with the statute terms of the everyday words it contains appended."""
+    """Query expansion: the query with the statute terms of the everyday words it contains
+    appended (집주인 -> + 임대인), for BM25 only."""
     add: list[str] = []
     for word, terms in KO.items():
         if word in query:

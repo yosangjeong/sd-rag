@@ -50,7 +50,7 @@ class LlmReranker:
     def rerank(self, question: str, hits: list[Hit], queries: list[str] | None = None) -> list[Hit]:
         """queries: the texts the passages were searched with (the question, its
         translation, ...); a passage longer than MAX_PASSAGE_CHARS is cut to the window
-        that shares most with them (`window`)."""
+        that shares most with them (`passage_window`)."""
         if len(hits) < 2:
             return hits
         terms = _terms(" ".join(queries or [question]))
@@ -58,7 +58,7 @@ class LlmReranker:
         for n, h in enumerate(hits, 1):
             s = h.source
             head = f"{s.get('title', '')} > {s.get('heading') or ''}".rstrip(" >")
-            text = neutralize_tags(window(s.get("text", ""), terms))
+            text = neutralize_tags(passage_window(s.get("text", ""), terms))
             blocks.append(f'<passage n="{n}" title="{attr(head)}">\n{text}\n</passage>')
         user = f"Question: {question}\n\nPassages:\n\n" + "\n\n".join(blocks)
         reply = self.chat.complete(RERANK_SYSTEM, user, max_tokens=self.max_tokens)
@@ -93,7 +93,7 @@ def _terms(text: str) -> set[str]:
     return words | {w[i : i + 2] for w in re.findall(r"[가-힣]+", text) for i in range(len(w) - 1)}
 
 
-def window(text: str, terms: set[str], size: int = MAX_PASSAGE_CHARS, extra: int = TAIL_CHARS,
+def passage_window(text: str, terms: set[str], size: int = MAX_PASSAGE_CHARS, extra: int = TAIL_CHARS,
            step: int = 100) -> str:  # fmt: skip
     """The first `size` characters of `text`, and, when a later part shares more terms
     with the query than any part of those, that part too (`extra` characters). The
@@ -157,7 +157,8 @@ EARLIER_CHARS = 200
 
 
 def condense(chat, history: list[dict], question: str) -> str:
-    """The follow-up question made standalone, for retrieval and the answer.
+    """The follow-up question made standalone, for retrieval and the answer (the usual RAG
+    step "condense question", i.e. conversational query rewriting).
 
     Retrieval sees one query, so "그럼 5인 미만은?" after a question on dismissal
     notice has to become "5인 미만 사업장도 해고 예고를 해야 하나요?" first. History

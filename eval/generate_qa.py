@@ -195,12 +195,12 @@ def build(p: dict, gen: dict, chk: dict | None, texts) -> tuple[dict | None, str
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--limit", type=int, help="first N passages only (a trial run)")
-    ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--set", default="labor")
-    a = ap.parse_args()
-    passages_path, out_path = paths(a.set)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--limit", type=int, help="first N passages only (a trial run)")
+    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--set", default="labor")
+    args = parser.parse_args()
+    passages_path, out_path = paths(args.set)
 
     texts = doc_texts()
     passages = [json.loads(x) for x in passages_path.read_text("utf-8").splitlines() if x]
@@ -209,14 +209,14 @@ def main() -> None:
         p["style"] = rng.choices(list(STYLE_WEIGHTS), weights=list(STYLE_WEIGHTS.values()))[0]
         for part in p["parts"]:
             part["title"] = texts[part["doc_id"]].title
-    passages = passages[: a.limit] if a.limit else passages
+    passages = passages[: args.limit] if args.limit else passages
 
     cache = Path(CACHE / "llm")
     gen_llm = BedrockChat(GEN_MODEL, settings.aws_region)
     chk_llm = BedrockChat(CHECK_MODEL, settings.aws_region)
     gen_c, chk_c = CachedChat(gen_llm, cache), CachedChat(chk_llm, cache)
 
-    with ThreadPoolExecutor(a.workers) as pool:
+    with ThreadPoolExecutor(args.workers) as pool:
         gens = list(pool.map(lambda p: generate(gen_c, p), passages))
 
         def chk(pg):

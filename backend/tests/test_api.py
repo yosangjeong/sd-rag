@@ -56,7 +56,7 @@ class FakeQueue:
 def api(monkeypatch):
     d = SimpleNamespace(store=MemoryStore(), service=FakeService(), client=FakeOpenSearch(),
                         index="i", queue=FakeQueue())  # fmt: skip
-    monkeypatch.setattr(main, "deps", lambda: d)
+    monkeypatch.setattr(main, "get_deps", lambda: d)
     monkeypatch.setattr(main, "create_index", lambda *a, **k: None)
     with TestClient(main.app) as c:
         yield c, d
@@ -154,7 +154,9 @@ def test_follow_ups_get_the_conversation_and_scope(api):
 
 def test_logs_are_for_evaluators_only(api, monkeypatch):
     c, _ = api
-    monkeypatch.setattr(main.logs_api, "query", lambda preset, minutes, rid: [{"preset": preset}])
+    monkeypatch.setattr(
+        main.logs_api, "query", lambda preset, minutes, request_id: [{"preset": preset}]
+    )
     assert c.get("/api/logs/recent", headers=as_user("alice")).status_code == 403
     ev = {"X-Dev-User": "eva", "X-Dev-Groups": "evaluators"}
     assert c.get("/api/logs/recent", headers=ev).json() == [{"preset": "recent"}]
@@ -257,7 +259,7 @@ def test_a_file_the_queue_refuses_is_marked_failed_and_may_be_sent_again(api, mo
     [doc] = d.store.documents("alice")
     assert doc["status"] == "failed" and doc["error"]  # not left "queued" forever
     monkeypatch.undo()
-    monkeypatch.setattr(main, "deps", lambda: d)
+    monkeypatch.setattr(main, "get_deps", lambda: d)
     assert c.post("/api/documents", files=[pdf], headers=as_user("alice")).json()["accepted"]
 
 

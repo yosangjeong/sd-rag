@@ -144,8 +144,8 @@ def multi_pairs(texts: dict[str, DocText]) -> list[dict]:
         law = texts[f"{m.group(1)}-law"]
         articles = {}
         for s, e, h in text_units(law):
-            if a := re.match(r"제(\d+)조(의\d+)?\(", h):
-                articles[(a.group(1), a.group(2) or "")] = (s, e, h)
+            if article := re.match(r"제(\d+)조(의\d+)?\(", h):
+                articles[(article.group(1), article.group(2) or "")] = (s, e, h)
         for p in text_passages(d):
             for c in RE_CITE.finditer(d.text, p["start"], p["end"]):
                 art = articles.get((c.group(1), c.group(2) or ""))
@@ -201,21 +201,21 @@ def set_docs(name: str) -> set[str]:
 def main() -> None:
     import argparse
 
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--set", choices=SETS, default="labor")
-    a = ap.parse_args()
-    rng = random.Random(SEEDS.get(a.set, SEED))
-    keep = set_docs(a.set)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--set", choices=SETS, default="labor")
+    args = parser.parse_args()
+    rng = random.Random(SEEDS.get(args.set, SEED))
+    keep = set_docs(args.set)
     texts = {k: v for k, v in doc_texts().items() if k in keep}
-    targets = TARGETS[a.set]
-    prefix = {"labor": "p", "realestate": "r", "fresh": "f"}[a.set]
-    taken = used_units(texts) if a.set == "fresh" else set()
+    targets = TARGETS[args.set]
+    prefix = {"labor": "p", "realestate": "r", "fresh": "f"}[args.set]
+    taken = used_units(texts) if args.set == "fresh" else set()
 
     def free(p: dict) -> bool:
         return (p["doc_id"], p["heading"]) not in taken
 
     print(f"articles left out (in an earlier set): {len(taken)}")
-    OUT = out_path(a.set)
+    OUT = out_path(args.set)
     by_cell: dict[tuple, list[DocText]] = defaultdict(list)
     for d in texts.values():
         by_cell[(d.lang, d.file_type)].append(d)

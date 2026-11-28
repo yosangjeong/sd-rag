@@ -44,10 +44,10 @@ class NoCall(OcrEngine):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--cache", type=Path, default=OCR_CACHE)
-    a = ap.parse_args()
-    ocr = CachedOcr(NoCall(settings.ocr_model), a.cache)  # the key holds the model id
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cache", type=Path, default=OCR_CACHE)
+    args = parser.parse_args()
+    ocr = CachedOcr(NoCall(settings.ocr_model), args.cache)  # the key holds the model id
     rows, missing = [], []
     for d in load_corpus(DATA):
         if d.file_type != "scan":

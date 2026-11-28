@@ -5,11 +5,11 @@ import { api } from "./api";
 import { signOut } from "./auth";
 import Answer, { Sources } from "./Answer";
 import Logs from "./Logs";
-import { Badge, version } from "./versions";
+import { VersionBadge, splitVersionLabel } from "./versions";
 
-function where(c) {
+function citationLabel(c) {
   const page = c.page_start ? ` p.${c.page_start}${c.page_end && c.page_end !== c.page_start ? `-${c.page_end}` : ""}` : "";
-  return `${c.title} › ${version(c.heading).base}${page}`;
+  return `${c.title} › ${splitVersionLabel(c.heading).base}${page}`;
 }
 
 // starting points on the empty page: both languages, both fields, one cross-lingual
@@ -29,13 +29,13 @@ const STAGE = {
   rewriting: () => "숫자를 출처와 맞춰 다시 쓰는 중",
 };
 
-const STATUS = { queued: "대기", processing: "처리 중", retrying: "재시도 대기", done: "완료", failed: "실패" };
-const ACTIVE = ["queued", "processing", "retrying"];
+const UPLOAD_STATUS_KO = { queued: "대기", processing: "처리 중", retrying: "재시도 대기", done: "완료", failed: "실패" };
+const ACTIVE_STATUSES = ["queued", "processing", "retrying"];
 
 // the API's reasons for refusing a file (backend/src/sdrag/api/main.py upload()), in
 // Korean; an unknown reason is shown as sent
 const MAX_FILES = 100;
-function reasonKo(reason) {
+function uploadRejectionKo(reason) {
   const r = String(reason || "");
   let m;
   if (r === "only PDF, DOCX and HWPX") return "PDF · DOCX · HWPX만 올릴 수 있습니다";
@@ -52,11 +52,11 @@ function reasonKo(reason) {
 
 function Uploads({ onAsk }) {
   const [docs, setDocs] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const input = useRef();
-  const [open, setOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
   const refresh = () => api.documents().then(setDocs).catch(() => {});
-  const working = docs.some((d) => ACTIVE.includes(d.status));
+  const working = docs.some((d) => ACTIVE_STATUSES.includes(d.status));
   useEffect(() => {
     refresh();
     // poll fast while files are being processed, slowly otherwise
@@ -64,7 +64,7 @@ function Uploads({ onAsk }) {
     return () => clearInterval(t);
   }, [working]);
   const send = async (files) => {
-    if (!files.length || busy) return;
+    if (!files.length || uploading) return;
     // the API takes 1 to 100 files per request
     if (files.length > MAX_FILES) {
       alert(`한 번에 ${MAX_FILES}개까지 올릴 수 있습니다 (${files.length}개 선택됨)`);
@@ -76,7 +76,7 @@ function Uploads({ onAsk }) {
     files = files.filter((f) => f.size <= 50 * 2 ** 20);
     if (big.length) alert(big.map((f) => `${f.name}: 50 MB 초과`).join("\n"));
     if (!files.length) { input.current.value = ""; return; }
-    setBusy(true);
+    setUploading(true);
     try {
       // in requests of 10: one request of 100 large files could outlast CloudFront's 60 s
       const rejected = [];
@@ -85,12 +85,12 @@ function Uploads({ onAsk }) {
         rejected.push(...r.rejected);
         refresh();
       }
-      if (rejected.length) alert(rejected.map((x) => `${x.file}: ${reasonKo(x.reason)}`).join("\n"));
-      setOpen(true); // show the list so the progress is visible
+      if (rejected.length) alert(rejected.map((x) => `${x.file}: ${uploadRejectionKo(x.reason)}`).join("\n"));
+      setListOpen(true); // show the list so the progress is visible
     } catch (err) {
       alert(`업로드 실패: ${err.message}`);
     } finally {
-      setBusy(false);
+      setUploading(false);
       input.current.value = "";
       refresh();
     }
@@ -98,22 +98,22 @@ function Uploads({ onAsk }) {
   const done = docs.filter((d) => d.status === "done").length;
   return (
     <section className="uploads">
-      <label className={`button upload${busy ? " busy" : ""}`} aria-disabled={busy}>
-        {busy ? "올리는 중…" : "문서 올리기"}
+      <label className={`button upload${uploading ? " uploading" : ""}`} aria-disabled={uploading}>
+        {uploading ? "올리는 중…" : "문서 올리기"}
         <small>PDF · DOCX · HWPX, 여러 개 가능</small>
-        <input ref={input} type="file" multiple accept=".pdf,.docx,.hwpx" hidden disabled={busy}
+        <input ref={input} type="file" multiple accept=".pdf,.docx,.hwpx" hidden disabled={uploading}
                onChange={(e) => send([...e.target.files])} />
       </label>
       {docs.length > 0 && (
-        <details open={open} onToggle={(e) => setOpen(e.target.open)}>
+        <details open={listOpen} onToggle={(e) => setListOpen(e.target.open)}>
           <summary>내 문서 {done}/{docs.length} 처리됨{working ? " · 처리 중…" : ""}</summary>
           <ul>
             {docs.map((d) => (
               <li key={d.id} className={d.status}>
                 <span className="file">{d.file}</span>
                 <small>
-                  {STATUS[d.status] || d.status}
-                  {ACTIVE.includes(d.status) && d.stage ? ` · ${d.stage}` : ""}
+                  {UPLOAD_STATUS_KO[d.status] || d.status}
+                  {ACTIVE_STATUSES.includes(d.status) && d.stage ? ` · ${d.stage}` : ""}
                   {d.chunks ? ` · ${d.chunks}조각` : ""}
                   {d.status === "failed" && d.error ? ` · ${d.error}` : ""}
                 </small>
@@ -135,11 +135,11 @@ export default function App({ user }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [mode, setMode] = useState("basic");
-  const [pending, setPending] = useState(false);
-  const [draft, setDraft] = useState(null); // {stage, text} while an answer streams in
+  const [asking, setAsking] = useState(false);
+  const [streamingAnswer, setStreamingAnswer] = useState(null); // {stage, text} while an answer streams in
   const [source, setSource] = useState(null);
   const [library, setLibrary] = useState([]);
-  const [scope, setScope] = useState(""); // "": every document; otherwise one document id
+  const [scopeDocId, setScopeDocId] = useState(""); // "": every document; otherwise one document id
   const [evaluator, setEvaluator] = useState(false);
   const [view, setView] = useState("chat"); // chat | logs
 
@@ -155,10 +155,10 @@ export default function App({ user }) {
   const latest = useRef(null); // the conversation clicked last: a slower earlier load is dropped
   // bumped whenever the shown conversation changes (open, new, "이 문서에 질문"): an answer
   // that arrives after the user moved on is not added to the conversation now on screen
-  const shown = useRef(0);
-  const leave = () => { shown.current += 1; setDraft(null); };
-  const open = async (id) => {
-    leave();
+  const conversationEpoch = useRef(0);
+  const leaveConversation = () => { conversationEpoch.current += 1; setStreamingAnswer(null); };
+  const openConversation = async (id) => {
+    leaveConversation();
     latest.current = id;
     setConvId(id);
     setSource(null);
@@ -172,28 +172,28 @@ export default function App({ user }) {
   const ask = async (e, preset) => {
     e?.preventDefault();
     const q = (preset ?? text).trim();
-    if (!q || pending) return;
+    if (!q || asking) return;
     setText("");
     setMessages((m) => [...m, { role: "user", text: q }]);
-    setPending(true);
-    setDraft({ stage: "searching", text: "" });
-    const asked = shown.current; // the conversation this question belongs to
-    const here = () => shown.current === asked;
+    setAsking(true);
+    setStreamingAnswer({ stage: "searching", text: "" });
+    const asked = conversationEpoch.current; // the conversation this question belongs to
+    const isSameConversation = () => conversationEpoch.current === asked;
     const onEvent = (e) => {
-      if (!here()) return; // another conversation is on screen: no draft there
-      if (e.type === "stage") setDraft((d) => ({ ...d, stage: e.stage }));
-      else if (e.type === "delta") setDraft((d) => ({ ...d, text: d.text + e.text }));
-      else if (e.type === "rewrite") setDraft({ stage: "rewriting", text: "" });
+      if (!isSameConversation()) return; // another conversation is on screen: no streaming answer there
+      if (e.type === "stage") setStreamingAnswer((d) => ({ ...d, stage: e.stage }));
+      else if (e.type === "delta") setStreamingAnswer((d) => ({ ...d, text: d.text + e.text }));
+      else if (e.type === "rewrite") setStreamingAnswer({ stage: "rewriting", text: "" });
     };
     try {
       let r;
       try {
-        r = await api.chatStream(q, convId, mode, scope ? [scope] : [], onEvent);
+        r = await api.chatStream(q, convId, mode, scopeDocId ? [scopeDocId] : [], onEvent);
       } catch (err) {
         if (!String(err.message).startsWith("404") && !String(err.message).startsWith("405")) throw err;
-        r = await api.chat(q, convId, mode, scope ? [scope] : []); // an API without streaming
+        r = await api.chat(q, convId, mode, scopeDocId ? [scopeDocId] : []); // an API without streaming
       }
-      if (!here()) { loadConvs(); return; } // the server saved the turn in its own conversation
+      if (!isSameConversation()) { loadConvs(); return; } // the server saved the turn in its own conversation
       latest.current = r.conversation_id;
       setConvId(r.conversation_id);
       setMessages((m) => [...m, { role: "assistant", text: r.answer, citations: r.citations, mode: r.mode,
@@ -202,11 +202,11 @@ export default function App({ user }) {
                                   searched: r.searched !== q ? r.searched : null }]);
       loadConvs();
     } catch (err) {
-      if (here()) setMessages((m) => [...m, { role: "assistant", text: `오류: ${err.message}`, citations: [] }]);
+      if (isSameConversation()) setMessages((m) => [...m, { role: "assistant", text: `오류: ${err.message}`, citations: [] }]);
       else loadConvs();
     } finally {
-      setPending(false);
-      if (here()) setDraft(null);
+      setAsking(false);
+      if (isSameConversation()) setStreamingAnswer(null);
     }
   };
   const openSource = async (c) => {
@@ -232,16 +232,16 @@ export default function App({ user }) {
             {view === "logs" ? "← 채팅으로" : "로그 보기 (평가자)"}
           </button>
         )}
-        <Uploads onAsk={(id) => { leave(); latest.current = null; setScope(id); setConvId(null); setMessages([]); setSource(null);
+        <Uploads onAsk={(id) => { leaveConversation(); latest.current = null; setScopeDocId(id); setConvId(null); setMessages([]); setSource(null);
                                   api.library().then(setLibrary).catch(() => {});
                                   setTimeout(() => document.querySelector(".ask input")?.focus(), 0); }} />
-        <button className="button ghost" onClick={() => { leave(); latest.current = null; setConvId(null); setMessages([]); setSource(null); }}>
+        <button className="button ghost" onClick={() => { leaveConversation(); latest.current = null; setConvId(null); setMessages([]); setSource(null); }}>
           + 새 대화
         </button>
         {convs.length > 0 && <div className="section-label">대화</div>}
         <ul className="convs">
           {convs.map((c) => (
-            <li key={c.id} className={c.id === convId ? "active" : ""} onClick={() => open(c.id)}>{c.title}</li>
+            <li key={c.id} className={c.id === convId ? "active" : ""} onClick={() => openConversation(c.id)}>{c.title}</li>
           ))}
         </ul>
       </aside>
@@ -265,14 +265,14 @@ export default function App({ user }) {
             <div key={i} className={`msg ${m.role}`}>
               {m.role === "assistant" ? (
                 <>
-                  <Answer text={m.text} citations={m.citations || []} onOpen={openSource} label={where} />
+                  <Answer text={m.text} citations={m.citations || []} onOpen={openSource} label={citationLabel} />
                   {(m.unchecked_figures || []).length > 0 && (
                     <p className="figure-warn" role="note">
                       출처에서 확인되지 않은 숫자가 있습니다: <b>{m.unchecked_figures.join(", ")}</b>. 원문을 확인해 주세요.
                     </p>
                   )}
                   {(m.citations || []).length > 0 && (
-                    <Sources citations={m.citations} onOpen={openSource} label={where} />
+                    <Sources citations={m.citations} onOpen={openSource} label={citationLabel} />
                   )}
                   <div className="meta">
                     {m.mode === "agent" && <span className="chip">에이전트 · 검색 {(m.steps || []).filter((s) => s.tool === "search").length}회</span>}
@@ -285,12 +285,12 @@ export default function App({ user }) {
               )}
             </div>
           ))}
-          {pending && draft && (
+          {asking && streamingAnswer && (
             <div className="msg assistant">
-              {draft?.text ? <p className="draft">{draft.text}</p> : null}
+              {streamingAnswer?.text ? <p className="draft">{streamingAnswer.text}</p> : null}
               <p className="thinking">
                 <span className="dots"><i /><i /><i /></span>
-                {STAGE[draft?.stage]?.(mode) || "근거를 찾고 답을 쓰는 중"}
+                {STAGE[streamingAnswer?.stage]?.(mode) || "근거를 찾고 답을 쓰는 중"}
               </p>
             </div>
           )}
@@ -302,7 +302,7 @@ export default function App({ user }) {
             <button type="button" className={mode === "agent" ? "on" : ""} onClick={() => setMode("agent")}
                     title="에이전트가 질의를 바꿔 가며 여러 번 검색: 느리지만 어려운 질문에 유리">에이전트</button>
           </div>
-          <select value={scope} onChange={(e) => setScope(e.target.value)} title="검색 범위" className="scope">
+          <select value={scopeDocId} onChange={(e) => setScopeDocId(e.target.value)} title="검색 범위" className="scope">
             <option value="">모든 문서</option>
             <optgroup label="내 문서">
               {library.filter((d) => d.mine).map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
@@ -312,7 +312,7 @@ export default function App({ user }) {
             </optgroup>
           </select>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="질문을 입력하세요" maxLength={2000} />
-          <button className="button send" disabled={pending || !text.trim()} aria-label="보내기">보내기</button>
+          <button className="button send" disabled={asking || !text.trim()} aria-label="보내기">보내기</button>
         </form>
       </main>
       )}
@@ -322,8 +322,8 @@ export default function App({ user }) {
           <header>
             <div>
               <div className="source-title">{source.title}</div>
-              <div className="source-where">{version(source.heading).base}{source.page_start ? ` · p.${source.page_start}` : ""}</div>
-              <Badge heading={source.heading} />
+              <div className="source-citationLabel">{splitVersionLabel(source.heading).base}{source.page_start ? ` · p.${source.page_start}` : ""}</div>
+              <VersionBadge heading={source.heading} />
             </div>
             <button className="link" onClick={() => setSource(null)} aria-label="닫기">닫기</button>
           </header>

@@ -85,26 +85,26 @@ REF_FIXES = json.loads((DATA / "eval" / "reference_fixes.json").read_text("utf-8
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--n", type=int, default=100)
-    ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--version", required=True, help="folder name under results/answers/")
-    ap.add_argument("--set", choices=("labor", "realestate", "mixed_real_heldout"), default="labor")
-    ap.add_argument(
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--n", type=int, default=100)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--version", required=True, help="folder name under results/answers/")
+    parser.add_argument("--set", choices=("labor", "realestate", "mixed_real_heldout"), default="labor")
+    parser.add_argument(
         "--n-test", type=int, help="test items to run (default --n; 0: unanswerable only)"
     )
-    ap.add_argument("--answer-model", help="a different model for the answer step only")
-    ap.add_argument("--reuse", action="store_true",
+    parser.add_argument("--answer-model", help="a different model for the answer step only")
+    parser.add_argument("--reuse", action="store_true",
                     help="keep the version's existing result files, run only what is missing")  # fmt: skip
-    a = ap.parse_args()
+    args = parser.parse_args()
     texts = doc_texts()
-    if a.set == "labor":
-        test = sample(load_items(DATA / "eval" / "labor_gen_test.jsonl"), texts, a.n)
+    if args.set == "labor":
+        test = sample(load_items(DATA / "eval" / "labor_gen_test.jsonl"), texts, args.n)
         unanswerable = load_items(DATA / "eval" / "labor_real_unanswerable.jsonl")
         correct_system = correct_prompt("labor")
         correct_v3 = correct_prompt("labor", 3)
-    elif a.set == "realestate":
-        test = sample(load_items(DATA / "eval" / "realestate_gen_test.jsonl"), texts, a.n)
+    elif args.set == "realestate":
+        test = sample(load_items(DATA / "eval" / "realestate_gen_test.jsonl"), texts, args.n)
         unanswerable = load_items(DATA / "eval" / "realestate_real_unanswerable.jsonl")
         correct_system = correct_prompt("realestate")
         correct_v3 = correct_prompt("realestate", 3)
@@ -117,12 +117,12 @@ def main() -> None:
         ]  # fmt: skip
         correct_system = correct_prompt("labor")
         correct_v3 = correct_prompt("labor", 3)
-    if a.n_test is not None:
-        test = test[: a.n_test]
+    if args.n_test is not None:
+        test = test[: args.n_test]
 
     client = make_client(settings.opensearch_url, settings.aws_region)
     emb = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
-    answer_chat = BedrockChat(a.answer_model, settings.aws_region) if a.answer_model else None
+    answer_chat = BedrockChat(args.answer_model, settings.aws_region) if args.answer_model else None
     service = RagService(client, settings.index, emb,
                          BedrockChat(settings.llm_model, settings.aws_region), answer_chat)  # fmt: skip
     jllm = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)
@@ -170,21 +170,21 @@ def main() -> None:
         )
         return row
 
-    OUT = RESULTS / a.version
+    OUT = RESULTS / args.version
     OUT.mkdir(parents=True, exist_ok=True)
     names = {
         "labor": ("labor_gen_test_sample", "labor_real_unanswerable"),
         "realestate": ("realestate_gen_test", "realestate_real_unanswerable"),
         "mixed_real_heldout": ("mixed_real_heldout", "mixed_real_heldout_unanswerable"),
-    }[a.set]
+    }[args.set]
 
     def kept(name: str) -> list[dict] | None:
         path = OUT / f"{name}.jsonl"
-        if a.reuse and path.exists():
+        if args.reuse and path.exists():
             return [json.loads(x) for x in path.read_text("utf-8").splitlines() if x]
         return None
 
-    with ThreadPoolExecutor(a.workers) as ex:
+    with ThreadPoolExecutor(args.workers) as ex:
         rows = kept(names[0]) or list(ex.map(lambda it: run(it, True), test))
         un = kept(names[1]) or list(ex.map(lambda it: run(it, False), unanswerable))
     for name, rs in zip(names, (rows, un), strict=True):
@@ -201,11 +201,11 @@ def main() -> None:
     lines = [
         (
             "# Answer quality (served pipeline: wide pool + rerank + "
-            f"{a.answer_model or 'GLM-4.7'} answers)"
+            f"{args.answer_model or 'GLM-4.7'} answers)"
         ),
         "",
         (
-            f"{'Test' if a.set == 'labor' else 'Real-estate test'} sample: {len(rows)} items "
+            f"{'Test' if args.set == 'labor' else 'Real-estate test'} sample: {len(rows)} items "
             f"spread over language and file type; unanswerable: {len(un)} real questions the "
             f"corpus does not answer. Judge: {JUDGE_MODEL} (prompts in eval/answers.py)."
         ),
@@ -219,7 +219,7 @@ def main() -> None:
         f"| unanswerable: declined | {share(un, 'decline')} |",
         f"| latency p50 | {statistics.median(r['latency_ms'] for r in rows + un) / 1000:.1f} s |",
     ]
-    summary = f"summary-{a.set}.md"
+    summary = f"summary-{args.set}.md"
     (OUT / summary).write_text("\n".join(lines) + "\n", "utf-8")
     print("\n".join(lines))
 

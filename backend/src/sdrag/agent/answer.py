@@ -86,14 +86,14 @@ def version_status(heading: str, today: dt.date) -> tuple[str, str]:
     two weeks the current law."""
     base, kind, day = versions.parse(heading)
     if kind == "amended":
-        st = (f"in force today (since {day})" if today >= day
+        status = (f"in force today (since {day})" if today >= day
               else f"not in force today (amended version, takes effect {day})")  # fmt: skip
     elif kind == "before":
-        st = (f"in force today (until {day - dt.timedelta(days=1)}; an amended version takes effect {day})"
+        status = (f"in force today (until {day - dt.timedelta(days=1)}; an amended version takes effect {day})"
               if today < day else f"not in force today (replaced on {day})")  # fmt: skip
     else:
-        st = ""
-    return base, st
+        status = ""
+    return base, status
 
 
 # a Korean amount of money with a scale word: "150만원", "6억9천만원", "1억 5천만 원"
@@ -129,9 +129,9 @@ def source_block(hits: list[Hit], today: dt.date | None = None, english: bool = 
         text = neutralize_tags(s.get("text", "")[:MAX_SOURCE_CHARS])
         if english:
             text = with_digits(text)
-        st = f' status="{status}"' if status else ""
+        status_attr = f' status="{status}"' if status else ""
         out.append(
-            f'<source n="{n}" title="{attr(s.get("title", ""))}" where="{attr(where)}"{st}>'
+            f'<source n="{n}" title="{attr(s.get("title", ""))}" where="{attr(where)}"{status_attr}>'
             f"\n{text}\n</source>"
         )
     return "\n\n".join(out)

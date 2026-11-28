@@ -30,7 +30,7 @@ from finalize_qa import (
     JUDGE_MODEL,
     OUT,
     POOL_DEPTH,
-    POOL_SYSTEMS,
+    POOL_RETRIEVERS,
     REAL_SYSTEM,
     confirm,
     judge_real,
@@ -55,7 +55,7 @@ def main() -> None:
     client = OpenSearch(hosts=[settings.opensearch_url], timeout=60)
     emb = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
     emb = CachedEmbedder(emb, EMBED_CACHE)
-    searchers = [(Searcher(client, idx, emb), mode) for mode, idx in POOL_SYSTEMS]
+    searchers = [(Searcher(client, idx, emb), mode) for mode, idx in POOL_RETRIEVERS]
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), CACHE / "llm")
     confirmer = CachedChat(BedrockChat(CONFIRM_MODEL, settings.aws_region), CACHE / "llm")
     with (OUT / "realestate_real_candidates.csv").open(encoding="utf-8") as f:

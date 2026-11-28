@@ -56,18 +56,18 @@ def candidates(set_name: str, qid: str, item, depth: int, rows_by_file: dict) ->
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--depth", type=int, default=5)
-    ap.add_argument(
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--depth", type=int, default=5)
+    parser.add_argument(
         "--systems",
         nargs="*",
         default=REPORTED,
         help="result-file prefixes to pool (default: the systems the README reports)",
     )
-    ap.add_argument("--sets", nargs="*", default=list(SETS), help="sets to pool (default: all six)")
-    ap.add_argument("--dry-run", action="store_true", help="count the candidates only")
-    ap.add_argument("--workers", type=int, default=6)
-    a = ap.parse_args()
+    parser.add_argument("--sets", nargs="*", default=list(SETS), help="sets to pool (default: all six)")
+    parser.add_argument("--dry-run", action="store_true", help="count the candidates only")
+    parser.add_argument("--workers", type=int, default=6)
+    args = parser.parse_args()
     client = OpenSearch(hosts=[settings.opensearch_url], timeout=60)
     texts = doc_texts()
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)
@@ -80,11 +80,11 @@ def main() -> None:
         return hits[0]["_source"] | {"chunk_id": cid} if hits else None  # re-chunked since
 
     log = {}
-    for name in a.sets:
+    for name in args.sets:
         path = DATA / "eval" / f"{name}.jsonl"
         items = load_items(path)
         files = sorted((RESULTS / name).glob("*.jsonl"))  # all are re-scored below
-        pooled = [p for p in files if p.name.split("~")[0].removesuffix(".jsonl") in a.systems]
+        pooled = [p for p in files if p.name.split("~")[0].removesuffix(".jsonl") in args.systems]
         rows_by_file = {
             p.name: {
                 json.loads(x)["qid"]: json.loads(x) for x in p.read_text("utf-8").splitlines() if x
@@ -92,13 +92,13 @@ def main() -> None:
             for p in pooled
         }
         todo = [
-            (it, candidates(name, it.qid, it, a.depth, rows_by_file)) for it in items if it.gold
+            (it, candidates(name, it.qid, it, args.depth, rows_by_file)) for it in items if it.gold
         ]
         n = sum(len(c) for _, c in todo)
         print(
             f"{name}: {len(items)} items, {len(pooled)} systems pooled, {n} candidates", flush=True
         )
-        if a.dry_run:
+        if args.dry_run:
             continue
 
         def judge_one(job):
@@ -115,7 +115,7 @@ def main() -> None:
             found, _ = judge_generated(judge, texts, probe, cands)
             return it, [g for g in found if confirm(confirmer, it.question, ref, g, texts)]
 
-        with ThreadPoolExecutor(a.workers) as ex:
+        with ThreadPoolExecutor(args.workers) as ex:
             results = list(ex.map(judge_one, todo))
         added = with_new = 0
         for it, new in results:
@@ -140,10 +140,10 @@ def main() -> None:
                 if it and it.gold:
                     r["scores"] = asdict(score(r["retrieved"], it.gold, it.also))
             p.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
-    if not a.dry_run:
+    if not args.dry_run:
         sums_path = DATA / "eval" / "SHA256SUMS"  # the sets changed: their checksums too
         sums = {ln.split()[1]: ln for ln in sums_path.read_text().splitlines() if ln}
-        sums |= {f"{n}.jsonl": f"{sha256(DATA / 'eval' / f'{n}.jsonl')}  {n}.jsonl" for n in a.sets}
+        sums |= {f"{n}.jsonl": f"{sha256(DATA / 'eval' / f'{n}.jsonl')}  {n}.jsonl" for n in args.sets}
         sums_path.write_text("".join(v + "\n" for v in sums.values()))
         out = DATA / "eval" / "results" / "repool.json"  # keeps the other sets' entries
         earlier = json.loads(out.read_text("utf-8")) if out.exists() else {}

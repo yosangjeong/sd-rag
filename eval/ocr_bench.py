@@ -185,15 +185,15 @@ def report(engines: list[str]) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--engines", default=",".join(BEDROCK))
-    ap.add_argument("--score-only", action="store_true")
-    a = ap.parse_args()
-    engines = a.engines.split(",")
+    parser.add_argument("--engines", default=",".join(BEDROCK))
+    parser.add_argument("--score-only", action="store_true")
+    args = parser.parse_args()
+    engines = args.engines.split(",")
     build()
-    if not a.score_only:
+    if not args.score_only:
         for engine in engines:
             print(f"transcribing with {engine}")
             transcribe(engine)

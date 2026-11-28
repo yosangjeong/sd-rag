@@ -65,13 +65,13 @@ class CiCdStack(Stack):
             )
         )
 
-        evaluate = iam.Role(
+        eval_role = iam.Role(
             self,
             "EvalRole",
             assumed_by=principal([f"repo:{REPO}:pull_request", f"repo:{REPO}:ref:refs/heads/main"]),
             max_session_duration=Duration.hours(1),
         )
-        evaluate.add_to_policy(
+        eval_role.add_to_policy(
             iam.PolicyStatement(
                 actions=["bedrock:InvokeModel"],
                 # the same models as the service roles (app.py), so a model change
@@ -81,14 +81,14 @@ class CiCdStack(Stack):
         )
         # the index step OCRs with the Textract check on (backend config ocr_check=True);
         # Textract accepts only "*" as the resource
-        evaluate.add_to_policy(
+        eval_role.add_to_policy(
             iam.PolicyStatement(actions=["textract:AnalyzeDocument"], resources=["*"])
         )
-        evaluate.add_to_policy(
+        eval_role.add_to_policy(
             iam.PolicyStatement(
                 actions=["s3:GetObject", "s3:ListBucket"],
                 resources=[f"arn:aws:s3:::{bucket_name}", f"arn:aws:s3:::{bucket_name}/corpus/*"],
             )
         )
         CfnOutput(self, "DeployRoleArn", value=deploy.role_arn)
-        CfnOutput(self, "EvalRoleArn", value=evaluate.role_arn)
+        CfnOutput(self, "EvalRoleArn", value=eval_role.role_arn)

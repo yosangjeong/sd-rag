@@ -15,13 +15,13 @@ const PRESETS = {
 export default function Logs() {
   const [preset, setPreset] = useState("recent");
   const [minutes, setMinutes] = useState(60);
-  const [rid, setRid] = useState("");
+  const [requestId, setRequestId] = useState("");
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const run = async () => {
     setError("");
     try {
-      setRows(await api.logs(preset, minutes, rid));
+      setRows(await api.logs(preset, minutes, requestId));
     } catch (e) {
       setError(e.message);
     }
@@ -39,7 +39,7 @@ export default function Logs() {
           <option value={10080}>최근 7일</option>
         </select>
         {preset === "request" && (
-          <input value={rid} onChange={(e) => setRid(e.target.value.trim())} placeholder="x-request-id" />
+          <input value={requestId} onChange={(e) => setRequestId(e.target.value.trim())} placeholder="x-request-id" />
         )}
         <button className="button" onClick={run}>조회</button>
       </div>

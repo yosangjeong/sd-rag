@@ -39,13 +39,13 @@ def show(hits) -> str:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--index", default="chunks-structure")
-    a = ap.parse_args()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--index", default="chunks-structure")
+    args = parser.parse_args()
     emb = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
     if settings.embed_cache_dir:
         emb = CachedEmbedder(emb, Path(settings.embed_cache_dir))
-    s = Searcher(OpenSearch(hosts=[settings.opensearch_url]), a.index, emb)
+    s = Searcher(OpenSearch(hosts=[settings.opensearch_url]), args.index, emb)
     for q in QUESTIONS:
         print(f"\nQ: {q}")
         for mode in ("bm25", "dense", "hybrid", "per_language"):

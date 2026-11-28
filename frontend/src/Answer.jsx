@@ -1,4 +1,4 @@
-import { Badge } from "./versions";
+import { VersionBadge } from "./versions";
 
 // The answer text: the small Markdown subset the model writes (paragraphs, **bold**,
 // "1." and "-"/"*" lists, "#" headings) plus "[n]" citation buttons. Built as React
@@ -80,7 +80,7 @@ export function Sources({ citations, onOpen, label }) {
             <button className="source-card" onClick={() => onOpen(g.items[0])}>
               <span className="nums">{g.items.map((c) => c.n).join(" · ")}</span>
               <span className="where">{g.label}</span>
-              <Badge heading={g.heading} />
+              <VersionBadge heading={g.heading} />
             </button>
           </li>
         ))}
