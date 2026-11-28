@@ -82,7 +82,7 @@ def main(models: list[str], budget: int = 1200) -> None:
 
     rows = list(csv.DictReader(CSV.open(encoding="utf-8")))
     items = {
-        i.qid: i for s in ("test.jsonl", "test_re.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
     }
     sources = sources_for(rows, items)
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)
@@ -93,7 +93,7 @@ def main(models: list[str], budget: int = 1200) -> None:
         chat = Recording(CachedChat(raw, LLM_CACHE))
 
         def one(r, chat=chat):
-            field = "real-estate" if r["qid"].startswith("r") else "labor"
+            field = "realestate" if r["qid"].startswith("r") else "labor"
             a = answer(chat, r["question"], sources[r["qid"]], max_tokens=budget, today=TODAY)
             if not a.text.strip():
                 # the judge graded empty answers "correct" (it read the reference as the
@@ -117,7 +117,7 @@ def main(models: list[str], budget: int = 1200) -> None:
 
 
 def report(model: str, r: dict) -> None:
-    for field in ("labor", "real-estate", None):
+    for field in ("labor", "realestate", None):
         sel = [g for g in r["grades"] if field is None or g["field"] == field]
         c, n = Counter(g["grade"] for g in sel), len(sel)
         print(f"{model:40} {field or 'all':12} n={n:2}  correct {c['correct'] / n:4.0%}  "

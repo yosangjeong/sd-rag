@@ -29,7 +29,7 @@ The decisions they support are in `docs/decisions.md`.
 | `repool.py` | adds the reported systems' top results to the gold spans after judging them (TREC-style pooling; `--sets` to pool some sets) |
 | `rejudge_v3.py` | re-grades one stored answer run with judge v3 (cited sources and the run's date) |
 | `check_items.py` | checks every graded item's reference answer and question (third model family) |
-| `real_re.py` | the real-estate real questions: gold by the same pooling as the labor ones |
+| `realestate_real.py` | the real-estate real questions: gold by the same pooling as the labor ones |
 | `ocr_corpus.py` | OCR accuracy on every scanned corpus page (cached results, no calls) |
 | `single_file.py` | the brief's one-file comparison with Claude and ChatGPT (`ours-now`: served code path scoped to the file; `grade-full [--wide] [--skip-fix q]`: the 20 compared rows with checked references) |
 | `answer_slices.py` | answer accuracy of a stored run by question language and file type (no model calls) |
@@ -37,7 +37,7 @@ The decisions they support are in `docs/decisions.md`.
 | `real_scan.py` | OCR on 9 printed pages scanned with a phone (plan in data/raw/bench/real-scan/) |
 | `answer_models.py` | answer models compared on the same sources (single-file questions, judge v2) |
 | `upload_bench.py` | upload throughput through the API |
-| `gate.py` | CI: fail when dev retrieval falls below `data/eval/baseline-dev.json` |
+| `gate.py` | CI: fail when dev retrieval falls below `data/eval/baseline-labor_gen_dev.json` |
 | `search_smoke.py` | a few questions through every retrieval mode (local index works) |
 | `spend.py` | Bedrock spend since a time, from CloudWatch token metrics |
 

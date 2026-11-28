@@ -8,13 +8,13 @@ other) would be scored as wrong. Found spans are added as ``also`` (see
 evalset.Scores). The pool only holds what some system found; an answer no system
 retrieves stays unknown, a known limit of pooling.
 
-Real questions (data/eval/real_questions_candidates.csv: easylaw.go.kr, dol.gov) have
+Real questions (data/eval/labor_real_candidates.csv: easylaw.go.kr, dol.gov) have
 no gold yet: the same pool is judged without a reference answer; the candidates the
 judge says answer the question become the gold (the best one) and ``also``
 (the rest). A few the judge missed although the corpus answers them were annotated
-outside the judge, by Claude Code searching the statutes (``real_manual_gold.json``,
+outside the judge, by Claude Code searching the statutes (``labor_real_manual_gold.json``,
 marked ``meta.manual``). Questions nothing in the corpus answers are kept apart
-(``real_unanswerable.jsonl``) for testing that the agent says it does not know.
+(``labor_real_unanswerable.jsonl``) for testing that the agent says it does not know.
 
 Split: 20% of each (answer language, file type) cell of the generated items goes to
 the dev set (tuning), 80% to the test set (reported once). The real set is test only.
@@ -70,7 +70,7 @@ Return only JSON: {{"best": {{"n": <number>, "quote": "..."}} | null, "also": [{
 JURISDICTION = {
     "el": ("easylaw.go.kr, the Korean government's guide to everyday law", "Korean law"),
     "dol": ("dol.gov, the US Department of Labor's website", "US federal law"),
-    # the real-estate real questions (eval/real_re.py)
+    # the real-estate real questions (eval/realestate_real.py)
     "elr": ("easylaw.go.kr, the Korean government's guide to everyday law", "Korean law"),
     "cfpb": (
         "consumerfinance.gov, the US Consumer Financial Protection Bureau's website",
@@ -260,7 +260,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--set", default="labor",
-                    help="labor (with the real questions), re, or fresh (test only)")  # fmt: skip
+                    help="labor (with the real questions), realestate, or fresh (test only)")  # fmt: skip
     a = ap.parse_args()
     passages_path, generated_path = paths(a.set)
     texts = doc_texts()
@@ -307,14 +307,14 @@ def main() -> None:
         if a.set == "fresh":
             from evalset import load_items
 
-            tuning = [h for n in ("dev.jsonl", "dev_re.jsonl", "real_dev.jsonl")
+            tuning = [h for n in ("labor_gen_dev.jsonl", "realestate_gen_dev.jsonl", "labor_real_dev.jsonl")
                       for it in load_items(OUT / n) for h in [*it.gold, *it.also]]  # fmt: skip
             shared = [it for it in items
                       if any(overlaps(vars(g), h) for g in [*it.gold, *it.also] for h in tuning)]  # fmt: skip
             items = [it for it in items if it not in shared]
             print(f"dropped, answer shared with a tuning item: {[it.qid for it in shared]}")
         dev, test = split(items, texts) if a.set != "fresh" else ([], items)
-        names = (f"dev_{a.set}.jsonl", f"test_{a.set}.jsonl") if dev else ("fresh_test.jsonl",)
+        names = (f"{a.set}_gen_dev.jsonl", f"{a.set}_gen_test.jsonl") if dev else ("mixed_gen_fresh.jsonl",)
         if dev:
             save_items(OUT / names[0], dev)
         save_items(OUT / names[-1], test)
@@ -326,7 +326,7 @@ def main() -> None:
               Counter("+".join(sorted(i.file_types(texts))) for i in test), Counter(i.kind for i in test))  # fmt: skip
         return
 
-    with (DATA / "eval" / "real_questions_candidates.csv").open(encoding="utf-8") as f:
+    with (DATA / "eval" / "labor_real_candidates.csv").open(encoding="utf-8") as f:
         real_rows = list(csv.DictReader(f))
 
     def do_real(r):
@@ -342,7 +342,7 @@ def main() -> None:
 
     with ThreadPoolExecutor(a.workers) as ex:
         real_out = list(ex.map(do_real, real_rows))
-    manual = json.loads((OUT / "real_manual_gold.json").read_text("utf-8"))["gold"]
+    manual = json.loads((OUT / "labor_real_manual_gold.json").read_text("utf-8"))["gold"]
     real, unanswerable = [], []
     for r, best, also, info in real_out:
         if best is None and r["qid"] in manual:
@@ -357,15 +357,15 @@ def main() -> None:
         log.append({"qid": r["qid"], **info})
 
     dev, test = split(items, texts)
-    save_items(OUT / "dev.jsonl", dev)
-    save_items(OUT / "test.jsonl", test)
-    save_items(OUT / "real.jsonl", real)
-    save_items(OUT / "real_unanswerable.jsonl", unanswerable)
+    save_items(OUT / "labor_gen_dev.jsonl", dev)
+    save_items(OUT / "labor_gen_test.jsonl", test)
+    save_items(OUT / "labor_real_test.jsonl", real)
+    save_items(OUT / "labor_real_unanswerable.jsonl", unanswerable)
     (CACHE / "qa" / "finalize_log.jsonl").write_text(
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in log), "utf-8"
     )
     sums = "".join(f"{sha256(OUT / n)}  {n}\n" for n in
-                   ("dev.jsonl", "test.jsonl", "real.jsonl", "real_unanswerable.jsonl"))  # fmt: skip
+                   ("labor_gen_dev.jsonl", "labor_gen_test.jsonl", "labor_real_test.jsonl", "labor_real_unanswerable.jsonl"))  # fmt: skip
     (OUT / "SHA256SUMS").write_text(sums)
     print(f"dev {len(dev)}, test {len(test)}, real {len(real)} (+{len(unanswerable)} unanswerable)")
     for name, xs in (("test", test), ("real", real)):

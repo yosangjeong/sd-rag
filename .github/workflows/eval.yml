@@ -18,8 +18,8 @@ on:
       - "data/manifest.csv"
       - "data/corpus/**"
       - "eval/**"
-      - "data/eval/dev*.jsonl"
-      - "data/eval/baseline-dev*.json"
+      - "data/eval/*_dev.jsonl"
+      - "data/eval/baseline-*.json"
   pull_request:
     # also the settings (model ids, OCR check) and pinned dependencies the scored system
     # runs with, and the dev sets and baselines eval/gate.py compares against
@@ -31,8 +31,8 @@ on:
       - "data/manifest.csv"
       - "data/corpus/**"
       - "eval/**"
-      - "data/eval/dev*.jsonl"
-      - "data/eval/baseline-dev*.json"
+      - "data/eval/*_dev.jsonl"
+      - "data/eval/baseline-*.json"
   workflow_dispatch:
 permissions:
   contents: read
@@ -66,9 +66,9 @@ jobs:
       - name: Score the dev sets (served system) and compare with the baselines
         working-directory: backend
         run: |
-          for s in dev dev_re; do
+          for s in labor_gen_dev realestate_gen_dev; do
             uv run python ../eval/run_retrieval.py --set ../data/eval/$s.jsonl --out ../ci-eval/$s \
               --systems wide+rerank+jur@chunks-structure
           done
-          uv run python ../eval/gate.py ../ci-eval/dev/summary.json ../data/eval/baseline-dev.json
-          uv run python ../eval/gate.py ../ci-eval/dev_re/summary.json ../data/eval/baseline-dev_re.json
+          uv run python ../eval/gate.py ../ci-eval/labor_gen_dev/summary.json ../data/eval/baseline-labor_gen_dev.json
+          uv run python ../eval/gate.py ../ci-eval/realestate_gen_dev/summary.json ../data/eval/baseline-realestate_gen_dev.json

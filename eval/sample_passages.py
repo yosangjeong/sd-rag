@@ -34,13 +34,13 @@ from evalset import CACHE, DocText, doc_texts
 from sdrag.ingest.chunk import split_span
 
 SEED = 20261112
-# three sets, by the documents their answers come from: "labor" (the original corpus,
-# frozen 2026-11-12), "re" (real-estate statutes added later, manifest tag realestate),
+# three batches, by the documents their answers come from: "labor" (the original corpus,
+# frozen 2026-11-12), "realestate" (statutes added later, manifest tag realestate),
 # and "fresh" (2026-11-28, all 70 documents): a test set made after the last retrieval
 # change and scored once, on the final system, its passages drawn from articles no
 # other set's gold or also span is in (the earlier test sets were read and analysed,
 # and the 11-14 real questions share gold passages with tuning items)
-SETS = ("labor", "re", "fresh")
+SETS = ("labor", "realestate", "fresh")
 SEEDS = {"fresh": 20261128}
 
 
@@ -54,13 +54,13 @@ def out_path(name: str):
 # Korean answers come in four formats; English ones are PDFs and one synthetic scan
 # (the 1938 Federal Register is a real scan, but govinfo ships it with a text layer, so
 # it is parsed, and reported, as a PDF)
-TARGET = {
+TARGET_LABOR = {
     ("ko", "pdf"): 60, ("ko", "hwpx"): 60, ("ko", "docx"): 60, ("ko", "scan"): 45,
     ("en", "pdf"): 160, ("en", "scan"): 15,
 }  # fmt: skip
 # share of each cell asked in the other language
 # the real-estate set: 116 items, 3 Korean formats + scan, English PDF + scan
-TARGET_RE = {
+TARGET_REALESTATE = {
     ("ko", "pdf"): 18, ("ko", "hwpx"): 22, ("ko", "docx"): 22, ("ko", "scan"): 12,
     ("en", "pdf"): 30, ("en", "scan"): 12,
 }  # fmt: skip
@@ -71,7 +71,7 @@ TARGET_FRESH = {
     ("ko", "pdf"): 50, ("ko", "hwpx"): 50, ("ko", "docx"): 50, ("ko", "scan"): 40,
     ("en", "pdf"): 180, ("en", "scan"): 30,
 }  # fmt: skip
-TARGETS = {"labor": TARGET, "re": TARGET_RE, "fresh": TARGET_FRESH}
+TARGETS = {"labor": TARGET_LABOR, "realestate": TARGET_REALESTATE, "fresh": TARGET_FRESH}
 RESERVE = 1.6
 CROSS = {"ko": 0.33, "en": 0.45}
 TABLE_SHARE, MULTI_SHARE = 0.15, 0.12
@@ -169,7 +169,7 @@ def used_units(texts: dict[str, DocText]) -> set[tuple[str, str | None]]:
 
     spans = []
     for path in sorted((DATA / "eval").glob("*.jsonl")):
-        if path.name == "fresh_test.jsonl":  # its own output, once written
+        if path.name == "mixed_gen_fresh.jsonl":  # its own output, once written
             continue
         try:
             items = load_items(path)
@@ -193,9 +193,9 @@ def set_docs(name: str) -> set[str]:
 
     from sdrag.ingest.corpus import load_corpus
 
-    re_docs = {d.id for d in load_corpus(DATA) if "realestate" in d.tags}
+    realestate = {d.id for d in load_corpus(DATA) if "realestate" in d.tags}
     all_docs = {d.id for d in load_corpus(DATA)}
-    return {"re": re_docs, "labor": all_docs - re_docs}.get(name, all_docs)
+    return {"realestate": realestate, "labor": all_docs - realestate}.get(name, all_docs)
 
 
 def main() -> None:
@@ -208,7 +208,7 @@ def main() -> None:
     keep = set_docs(a.set)
     texts = {k: v for k, v in doc_texts().items() if k in keep}
     targets = TARGETS[a.set]
-    prefix = {"labor": "p", "re": "r", "fresh": "f"}[a.set]
+    prefix = {"labor": "p", "realestate": "r", "fresh": "f"}[a.set]
     taken = used_units(texts) if a.set == "fresh" else set()
 
     def free(p: dict) -> bool:

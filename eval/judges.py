@@ -45,14 +45,17 @@ The passage is the authority: where the reference answer and the passage disagre
 Return only JSON: {{"key_fact": "<a few words>", "grade": "correct" | "partial" | "wrong" | "no_answer", "why": "<one sentence>"}}"""
 
 
+# a field (ingest/layout.FIELDS) as the judge prompts name it
+FIELD_LAW = {"labor": "labor law", "realestate": "real-estate law"}
+
+
 def correct_prompt(field: str = "labor", version: int = 2) -> str:
-    """field: "labor" or "real-estate" (the set the item comes from)."""
+    """field: "labor" or "realestate" (the field the item's gold comes from)."""
+    law = FIELD_LAW[field]
     if version == 1:
-        return (
-            CORRECT_V1 if field == "labor" else CORRECT_V1.replace("labor law", "real-estate law")
-        )
+        return CORRECT_V1.replace("labor law", law)
     text = CORRECT_V3 if version == 3 else CORRECT_V2
-    return text.format(field="labor law" if field == "labor" else "real-estate law")
+    return text.format(field=law)
 
 
 def correct_user(question: str, reference: str, passage: str, candidate: str) -> str:

@@ -27,7 +27,7 @@ test sets below were kept apart from them, but they are not untouched: their res
 read and their errors analysed after each measurement, a few decisions were checked on
 them too, and the answer versions were compared on a fixed sample of the labor test set
 (`docs/decisions.md`). A set made after the last retrieval change, 374 questions over articles no other set uses, is
-scored once on the final deploy (`data/eval/fresh_test.jsonl`, rules in `docs/decisions.md`).
+scored once on the final deploy (`data/eval/mixed_gen_fresh.jsonl`, rules in `docs/decisions.md`).
 Until then, the closest to held-out is the set of real questions collected on 11-14 after the
 retrieval changes of that day (below: hit@10 0.91, MRR 0.81). It is not clean: it was used
 twice (the second time to reject doc2query), 5 of its questions were re-run after the 11/27
@@ -103,10 +103,10 @@ Agent against the basic (served) search, real-estate sets (the agent was measure
 
 | Set | System | hit@1 | hit@10 | MRR | p50 | $/query |
 |---|---|---|---|---|---|---|
-| test_re (82) | basic | 0.91 | 0.99 | 0.94 | 5.6 s | 0.012 |
+| realestate_gen_test (82) | basic | 0.91 | 0.99 | 0.94 | 5.6 s | 0.012 |
 | | agent + reranker (until 2026-11-16) | 0.87 | 0.99 | 0.92 | 5.0 s | 0.016 |
 | | **agent on the wide pool** (served agent mode) | 0.90 | 0.99 | 0.94 | 8.8 s | 0.026 |
-| real_re (83 real questions) | basic | 0.92 | 0.95 | 0.93 | 5.7 s | 0.012 |
+| realestate_real_test (83 real questions) | basic | 0.92 | 0.95 | 0.93 | 5.7 s | 0.012 |
 | | agent + reranker (until 2026-11-16) | 0.86 | 0.95 | 0.88 | 9.6 s | 0.023 |
 | | **agent on the wide pool** (served agent mode) | 0.90 | **0.99** | 0.93 | 12.4 s | 0.032 |
 
@@ -232,7 +232,7 @@ repos/<owner>/<repo>/actions/oidc/customization/sub`). Behind a TLS-inspecting p
 
 ```bash
 cd backend
-AWS_PROFILE=<profile> uv run python ../eval/run_retrieval.py --set ../data/eval/test.jsonl \
+AWS_PROFILE=<profile> uv run python ../eval/run_retrieval.py --set ../data/eval/labor_gen_test.jsonl \
   --systems hybrid@chunks-structure wide+rerank+jur@chunks-structure agent+rerank@chunks-structure
 ```
 

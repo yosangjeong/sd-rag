@@ -154,13 +154,13 @@ def write_sources() -> None:
         "",
         "## Evaluation questions",
         "",
-        "Real questions in `data/eval/real_questions_candidates.csv` (question titles only, "
+        "Real questions in `data/eval/labor_real_candidates.csv` (question titles only, "
         "no answers) are quoted from:",
         "",
         "- 출처: 법제처 찾기쉬운 생활법령정보, 백문백답 (easylaw.go.kr) - MOLEG-EASYLAW",
         "- U.S. Department of Labor, Wage and Hour Division: FMLA and FLSA FAQs (dol.gov) - US-PD-105",
         "",
-        "Real-estate real questions in `data/eval/real_re_questions_candidates.csv` (titles only):",
+        "Real-estate real questions in `data/eval/realestate_real_candidates.csv` (titles only):",
         "",
         "- 출처: 법제처 찾기쉬운 생활법령정보, 백문백답 - 부동산/임대차 (easylaw.go.kr) - MOLEG-EASYLAW",
         "- Consumer Financial Protection Bureau: RESPA FAQs and Mortgage Servicing FAQs (2021) "

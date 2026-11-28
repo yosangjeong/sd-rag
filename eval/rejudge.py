@@ -1,6 +1,6 @@
 """Re-grade the stored answers of every answer version with the current judge.
 
-The answers are kept (results/answers/<version>/test_sample.jsonl, test_re.jsonl), so
+The answers are kept (results/answers/<version>/labor_gen_test_sample.jsonl, realestate_gen_test.jsonl), so
 a new judge needs no new answers: each row gets ``correct_v2`` next to the ``correct``
 grade it had (judge v1, eval/judges.py), and results/answers/rejudge.md compares the
 versions under both judges, with and without the flagged items
@@ -27,7 +27,7 @@ from sdrag.common.llm import BedrockChat, CachedChat, parse_json
 
 RESULTS = DATA / "eval" / "results" / "answers"
 JUDGE_MODEL = "deepseek.v3.2"
-SETS = {"test_sample": "labor", "test_re": "real-estate"}
+SETS = {"labor_gen_test_sample": "labor", "realestate_gen_test": "realestate"}
 
 
 def share(rows: list[dict], key: str) -> str:
@@ -38,7 +38,7 @@ def share(rows: list[dict], key: str) -> str:
 
 def main() -> None:
     items = {
-        i.qid: i for s in ("test", "test_re") for i in load_items(DATA / "eval" / f"{s}.jsonl")
+        i.qid: i for s in ("labor_gen_test", "realestate_gen_test") for i in load_items(DATA / "eval" / f"{s}.jsonl")
     }
     flags = json.loads((DATA / "eval" / "item_flags.json").read_text("utf-8"))["flags"]
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)

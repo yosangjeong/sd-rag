@@ -26,7 +26,8 @@ from sdrag.service import RagService
 R = DATA / "eval" / "results" / "answers"
 OUT = R / "yesno-check.json"
 OPENER = re.compile(r"^\s*(\*\*)?(yes|no|네|아니요|아니오|예|그렇습니다|아닙니다)\b", re.IGNORECASE)
-RUNS = ["v11-final/test_sample.jsonl", "v11-final/test_re.jsonl", "v14-dates-digits-dev/test_sample.jsonl"]
+RUNS = ["v11-final/labor_gen_test_sample.jsonl", "v11-final/realestate_gen_test.jsonl",
+        "v14-dates-digits-dev/labor_gen_test_sample.jsonl"]  # fmt: skip
 
 
 def main() -> None:
@@ -38,7 +39,7 @@ def main() -> None:
                 old.setdefault(r["qid"], (r["question"], r["answer"], None))
     sf = DATA / "eval" / "single_file"
     rows = {r["qid"]: r for r in csv.DictReader((sf / "compare.csv").open(encoding="utf-8"))}
-    items = {i.qid: i for s in ("test.jsonl", "test_re.jsonl") for i in load_items(DATA / "eval" / s)}
+    items = {i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)}
     for q, a in json.loads((sf / "ours20_now.json").read_text("utf-8"))["answers"].items():
         if OPENER.match(a["answer"]):  # asked about one file: scoped, as when it was made
             old[q + "@file"] = (rows[q]["question"], a["answer"], [items[q].gold[0].doc_id])

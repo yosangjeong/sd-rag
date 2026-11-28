@@ -32,7 +32,8 @@ from opensearchpy import OpenSearch
 from sdrag.common.config import settings
 from sdrag.common.llm import BedrockChat, CachedChat
 
-SETS = ("dev", "dev_re", "test", "real", "test_re", "real_re")
+SETS = ("labor_gen_dev", "realestate_gen_dev", "labor_gen_test", "labor_real_test", "realestate_gen_test",
+        "realestate_real_test")  # fmt: skip
 RESULTS = DATA / "eval" / "results" / "retrieval-70docs"
 # the systems README.md and docs/decisions.md compare: served (now and before), the
 # hybrid baseline, the agent

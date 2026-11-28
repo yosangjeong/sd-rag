@@ -20,7 +20,7 @@ def own(question: str) -> str:  # sdrag.common.text.is_korean; this script runs 
 
 EVAL = Path(__file__).resolve().parents[1] / "data" / "eval"
 GOLD = {}
-for s in ("test", "test_re"):
+for s in ("labor_gen_test", "realestate_gen_test"):
     for line in (EVAL / f"{s}.jsonl").read_text("utf-8").splitlines():
         it = json.loads(line)
         GOLD[it["qid"]] = it["gold"][0]["doc_id"].split("-", 1)[0]
@@ -32,7 +32,8 @@ def other_cited(row: dict) -> bool:
 
 
 for run in map(Path, sys.argv[1:]):
-    for name in ("test_sample", "unanswerable", "test_re", "unanswerable_re"):
+    for name in ("labor_gen_test_sample", "labor_real_unanswerable", "realestate_gen_test",
+                 "realestate_real_unanswerable"):  # fmt: skip
         if not (run / f"{name}.jsonl").exists():
             continue
         rows = [json.loads(x) for x in (run / f"{name}.jsonl").read_text("utf-8").splitlines()]

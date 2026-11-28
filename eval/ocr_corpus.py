@@ -53,7 +53,7 @@ def main() -> None:
         if d.file_type != "scan":
             continue
         truth = json.loads(d.path.with_suffix(".truth.json").read_text("utf-8"))
-        field = "real estate" if "realestate" in d.tags else "labor"
+        field = "realestate" if "realestate" in d.tags else "labor"
         cer, rec, extra = [], [], []
         for page in sorted(truth, key=int):
             try:
@@ -89,7 +89,7 @@ def main() -> None:
         lines.append(
             f"| {field} | {doc} | {lang} | {n} | {mean(cer)} | {mean(rec)} | {mean(extra)} |"
         )
-    for field in ("labor", "real estate"):
+    for field in ("labor", "realestate"):
         sel = [r for r in rows if r[0] == field]
         lines.append(
             f"| **{field}** | all | | {sum(r[3] for r in sel)} | "

@@ -1,6 +1,6 @@
 """Re-grade a stored answer run with judge v3 (eval/judges.py): the cited sources and
 the run's date go to the judge too. Writes `correct_v3` into each row of
-results/answers/<version>/{test_sample,test_re}.jsonl and prints v2 vs v3.
+results/answers/<version>/{labor_gen_test_sample,realestate_gen_test}.jsonl and prints v2 vs v3.
 
     cd backend && AWS_PROFILE=<profile> uv run python ../eval/rejudge_v3.py v8-figure-check 2026-11-13
 """
@@ -19,7 +19,8 @@ from sdrag.common.config import settings
 from sdrag.common.llm import BedrockChat, CachedChat, parse_json
 
 RESULTS = DATA / "eval" / "results" / "answers"
-SETS = {"test_sample": ("test", "labor"), "test_re": ("test_re", "real-estate")}
+SETS = {"labor_gen_test_sample": ("labor_gen_test", "labor"),
+        "realestate_gen_test": ("realestate_gen_test", "realestate")}  # fmt: skip
 
 
 def main() -> None:

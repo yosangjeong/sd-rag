@@ -176,7 +176,7 @@ def build(p: dict, gen: dict, chk: dict | None, texts) -> tuple[dict | None, str
     if p["kind"] == "multi" and not c.get("needs_all"):
         return None, "check: multi answerable from one passage"
     item = {
-        "qid": p["pid"].replace("p", "g", 1),  # r-pids (real-estate set) stay r
+        "qid": p["pid"].replace("p", "g", 1),  # r-pids (realestate batch) stay r
         "question": q,
         "q_lang": p["q_lang"],
         "gold": gold,

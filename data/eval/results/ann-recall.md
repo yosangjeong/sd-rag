@@ -6,5 +6,5 @@ Index chunks-structure, top 10, owner filter as served; dense search only (no BM
 |---|---|---|---|---|---|
 | test | 338 | 99.9% | 98.8% | 0.784 | 0.784 |
 | real | 137 | 100.0% | 100.0% | 0.832 | 0.832 |
-| test_re | 82 | 99.9% | 98.8% | 0.866 | 0.866 |
-| real_re | 83 | 99.3% | 95.2% | 0.723 | 0.735 |
+| realestate_gen_test | 82 | 99.9% | 98.8% | 0.866 | 0.866 |
+| realestate_real_test | 83 | 99.3% | 95.2% | 0.723 | 0.735 |

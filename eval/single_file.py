@@ -101,7 +101,7 @@ def write(rows: list[dict]) -> None:
 
 
 def select() -> None:
-    write(pick("test.jsonl", N))
+    write(pick("labor_gen_test.jsonl", N))
 
 
 def select_re() -> None:
@@ -113,13 +113,13 @@ def select_re() -> None:
     rows = [r | {"file": upload_file(load_doc_id(r))} for r in rows if not r["qid"].startswith("r")]
     keep = ("ours", "ours_gold_in_sources", "claude", "chatgpt")
     new = [r | {k: filled[r["qid"]][k] for k in keep if k in filled.get(r["qid"], {})}
-           for r in pick("test_re.jsonl", N_RE)]  # fmt: skip
+           for r in pick("realestate_gen_test.jsonl", N_RE)]  # fmt: skip
     write(rows + new)
 
 
 def load_doc_id(row: dict) -> str:
     items = {
-        i.qid: i for s in ("test.jsonl", "test_re.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
     }
     return items[row["qid"]].gold[0].doc_id
 
@@ -127,7 +127,7 @@ def load_doc_id(row: dict) -> str:
 def ours() -> None:
     rows = list(csv.DictReader(CSV.open(encoding="utf-8")))
     items = {
-        i.qid: i for s in ("test.jsonl", "test_re.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
     }
     client = make_client(settings.opensearch_url, settings.aws_region)
     emb = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
@@ -159,7 +159,7 @@ def grade() -> None:
     systems = ("ours", "claude", "chatgpt")
     grades = []
     for r in rows:
-        field = "real-estate" if r["qid"].startswith("r") else "labor"
+        field = "realestate" if r["qid"].startswith("r") else "labor"
         for system in systems:
             if not r.get(system, "").strip():
                 continue
@@ -172,7 +172,7 @@ def grade() -> None:
                 row[f"v{v}"] = {"grade": out.get("grade", "unparsed"), "why": out.get("why", "")}
             grades.append(row)
     (OUT / "grades.json").write_text(json.dumps(grades, ensure_ascii=False, indent=1), "utf-8")
-    for field in ("labor", "real-estate"):
+    for field in ("labor", "realestate"):
         for system in systems:
             for v, skip in (("v1", False), ("v2", False), ("v2", True)):
                 sel = [g for g in grades if g["field"] == field and g["system"] == system
@@ -205,7 +205,7 @@ def ours_now() -> None:
     rows = {r["qid"]: r for r in csv.DictReader(CSV.open(encoding="utf-8"))}
     qids = json.loads((OUT / "subset20.json").read_text("utf-8"))["qids"]
     items = {
-        i.qid: i for s in ("test.jsonl", "test_re.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
     }
     client = make_client(settings.opensearch_url, settings.aws_region)
     emb = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
@@ -277,7 +277,7 @@ def grade_full() -> None:
     fixes = {q: f for q, f in fixes.items() if q not in skip}  # as graded before that fix
     wide = "--wide" in sys.argv
     items = {
-        i.qid: i for s in ("test.jsonl", "test_re.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
     }
     client = make_client(settings.opensearch_url, settings.aws_region)
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)
@@ -301,7 +301,7 @@ def grade_full() -> None:
 
     def one(job):  # the judge is slow some days: a few calls at a time
         q, system, user = job
-        field = "real-estate" if q.startswith("r") else "labor"
+        field = "realestate" if q.startswith("r") else "labor"
         out = parse_json(judge.complete(correct_prompt(field, 2), user, max_tokens=400).text) or {}
         print(q, system, out.get("grade"), flush=True)
         return {"qid": q, "field": field, "system": system, "fixed": q in fixes,
@@ -312,7 +312,7 @@ def grade_full() -> None:
         grades = list(ex.map(one, jobs))
     name = "grades20" + "".join(f"-skip-{q}" for q in skip) + ("-wide" if wide else "") + ".json"
     (OUT / name).write_text(json.dumps(grades, ensure_ascii=False, indent=1), "utf-8")
-    for field in ("labor", "real-estate", None):
+    for field in ("labor", "realestate", None):
         for system in systems:
             sel = [g for g in grades if g["system"] == system and field in (None, g["field"])]
             c, n = Counter(g["grade"] for g in sel), len(sel)

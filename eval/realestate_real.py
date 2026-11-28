@@ -1,7 +1,7 @@
 """Real questions for the real-estate statutes: gold by pooling, as for the labor ones.
 
 Question titles (no answers) from public FAQ pages, kept verbatim
-(data/eval/real_re_questions_candidates.csv; sources in data/eval/README.md):
+(data/eval/realestate_real_candidates.csv; sources in data/eval/README.md):
 easylaw.go.kr 백문백답 (주택임대차, 상가임대차, 공인중개사, 부동산 매매), the CFPB's
 RESPA and mortgage servicing FAQs, and the HUD / DOJ joint statement on reasonable
 modifications under the Fair Housing Act.
@@ -11,11 +11,11 @@ Same procedure and models as the labor real set (finalize_qa.py): the 8-system p
 the best answering passage is the gold, others confirmed by a third family are
 ``also``. The judge prompts say "real-estate law" where the labor ones say "labor law";
 nothing else differs, and the labor sets are not touched. Gold for questions the judge
-missed although the corpus answers them: ``real_re_manual_gold.json``. Questions nothing
-in the corpus answers go to ``real_re_unanswerable.jsonl``.
+missed although the corpus answers them: ``realestate_real_manual_gold.json``. Questions nothing
+in the corpus answers go to ``realestate_real_unanswerable.jsonl``.
 
     cd backend && AWS_PROFILE=<profile> SDRAG_EMBED_CACHE_DIR=../data/raw/cache/embed \\
-        uv run python ../eval/real_re.py
+        uv run python ../eval/realestate_real.py
 """
 
 import csv
@@ -44,10 +44,10 @@ from sdrag.common.llm import BedrockChat, CachedChat
 from sdrag.retrieval.embed import CachedEmbedder, TitanEmbedder
 from sdrag.retrieval.search import Searcher
 
-REAL_RE_SYSTEM = REAL_SYSTEM.replace("labor law", "real-estate law")
-CONFIRM_RE_SYSTEM = CONFIRM_SYSTEM.replace("labor law", "real-estate law")
+REAL_REALESTATE_SYSTEM = REAL_SYSTEM.replace("labor law", "real-estate law")
+CONFIRM_REALESTATE_SYSTEM = CONFIRM_SYSTEM.replace("labor law", "real-estate law")
 SOURCES = {"elr": "easylaw", "cfpb": "cfpb", "hud": "hud-doj"}
-NAMES = ("real_re.jsonl", "real_re_unanswerable.jsonl")
+NAMES = ("realestate_real_test.jsonl", "realestate_real_unanswerable.jsonl")
 
 
 def main() -> None:
@@ -58,25 +58,25 @@ def main() -> None:
     searchers = [(Searcher(client, idx, emb), mode) for mode, idx in POOL_SYSTEMS]
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), CACHE / "llm")
     confirmer = CachedChat(BedrockChat(CONFIRM_MODEL, settings.aws_region), CACHE / "llm")
-    with (OUT / "real_re_questions_candidates.csv").open(encoding="utf-8") as f:
+    with (OUT / "realestate_real_candidates.csv").open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
     def one(r):
         args = (judge, texts, r["qid"], r["question"])
         best, also, info = judge_real(*args, pool(searchers, r["question"], POOL_DEPTH["real"]),
-                                      system=REAL_RE_SYSTEM)  # fmt: skip
+                                      system=REAL_REALESTATE_SYSTEM)  # fmt: skip
         if best is None:  # a deeper pool before calling it unanswerable
             cands = pool(searchers, r["question"], POOL_DEPTH["real_retry"])
-            best, also, info = judge_real(*args, cands, system=REAL_RE_SYSTEM)
+            best, also, info = judge_real(*args, cands, system=REAL_REALESTATE_SYSTEM)
             info["retry"] = True
         if best:
             also = [g for g in also
-                    if confirm(confirmer, r["question"], best.quote, g, texts, CONFIRM_RE_SYSTEM)]  # fmt: skip
+                    if confirm(confirmer, r["question"], best.quote, g, texts, CONFIRM_REALESTATE_SYSTEM)]  # fmt: skip
         return r, best, also, info
 
     with ThreadPoolExecutor(6) as ex:
         out = list(ex.map(one, rows))
-    manual_path = OUT / "real_re_manual_gold.json"
+    manual_path = OUT / "realestate_real_manual_gold.json"
     manual = json.loads(manual_path.read_text("utf-8"))["gold"] if manual_path.exists() else {}
     real, unanswerable, log = [], [], []
     for r, best, also, info in out:
@@ -92,13 +92,13 @@ def main() -> None:
         log.append({"qid": r["qid"], **info})
     save_items(OUT / NAMES[0], real)
     save_items(OUT / NAMES[1], unanswerable)
-    (CACHE / "qa" / "real_re_log.jsonl").write_text(
+    (CACHE / "qa" / "realestate_real_log.jsonl").write_text(
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in log), "utf-8"
     )
     sums = {ln.split()[1]: ln for ln in (OUT / "SHA256SUMS").read_text().splitlines() if ln}
     sums |= {n: f"{sha256(OUT / n)}  {n}" for n in NAMES}
     (OUT / "SHA256SUMS").write_text("".join(v + "\n" for v in sums.values()))
-    print(f"real_re {len(real)} (+{len(unanswerable)} unanswerable)")
+    print(f"realestate_real_test {len(real)} (+{len(unanswerable)} unanswerable)")
     print("answered by language:", Counter(i.q_lang for i in real),
           "unanswerable:", Counter(i.q_lang for i in unanswerable))  # fmt: skip
     print("gold documents:", Counter(i.gold[0].doc_id for i in real).most_common())

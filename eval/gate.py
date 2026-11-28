@@ -1,7 +1,7 @@
 """CI gate: fail when retrieval on a dev set falls below the committed baseline.
 
-    python eval/gate.py <summary.json of this run> data/eval/baseline-dev.json
-    python eval/gate.py <summary.json of this run> data/eval/baseline-dev_re.json
+    python eval/gate.py <summary.json of this run> data/eval/baseline-labor_gen_dev.json
+    python eval/gate.py <summary.json of this run> data/eval/baseline-realestate_gen_dev.json
 
 The baseline holds, per system, the metrics and optionally a tolerance. One labor dev
 question is 1/85 = 0.012 of hit@10, and LLM reranking varies a little between runs,

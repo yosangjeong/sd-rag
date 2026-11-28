@@ -138,5 +138,5 @@ after the cache (cached answers stay as the model gave them). On the cleaned tex
 So on these 111 pages the check found no invented text: what looked invented was the
 engine's markup. The check stays on in the service (`SDRAG_OCR_CHECK`) as a guard against
 the failure a generative reader can have; its 5% threshold was chosen on 33 pages.
-Three gold quotes of `test.jsonl` (g0062, g0276, g0466) had copied the `<br>` tags and were
+Three gold quotes of `labor_gen_test.jsonl` (g0062, g0276, g0466) had copied the `<br>` tags and were
 cleaned the same way; every set still loads and anchors.

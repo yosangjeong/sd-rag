@@ -23,7 +23,7 @@ it includes the query embedding call to Bedrock (no embedding cache here, so eve
 system pays its own call, as a deployed service would).
 
     cd backend && AWS_PROFILE=<profile> uv run python ../eval/run_retrieval.py \\
-        --set ../data/eval/dev.jsonl --systems bm25@chunks-structure hybrid@chunks-structure
+        --set ../data/eval/labor_gen_dev.jsonl --systems bm25@chunks-structure hybrid@chunks-structure
 """
 
 import argparse

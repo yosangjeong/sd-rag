@@ -13,7 +13,8 @@ from collections import defaultdict
 from evalset import DATA, doc_texts, load_items
 
 R = DATA / "eval" / "results" / "answers"
-SETS = (("test_sample", "labor", "test.jsonl"), ("test_re", "real estate", "test_re.jsonl"))
+SETS = (("labor_gen_test_sample", "labor", "labor_gen_test.jsonl"),
+        ("realestate_gen_test", "realestate", "realestate_gen_test.jsonl"))  # fmt: skip
 
 
 def main(version: str) -> None:

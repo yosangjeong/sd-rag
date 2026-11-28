@@ -3,7 +3,7 @@ the corpus has no answer.
 
 Runs the served pipeline (service.RagService, basic mode) on a stratified sample of
 the test set and on every real question the corpus cannot answer (``--set labor``),
-or on the real-estate test set and its unanswerable real questions (``--set re``), then:
+or on the real-estate test set and its unanswerable real questions (``--set realestate``), then:
 
 - correctness (judge vs the reference answer and its passage, eval/judges.py):
   correct | partial | wrong | no_answer
@@ -89,7 +89,7 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=100)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--version", required=True, help="folder name under results/answers/")
-    ap.add_argument("--set", choices=("labor", "re", "heldout"), default="labor")
+    ap.add_argument("--set", choices=("labor", "realestate", "mixed_real_heldout"), default="labor")
     ap.add_argument(
         "--n-test", type=int, help="test items to run (default --n; 0: unanswerable only)"
     )
@@ -99,21 +99,21 @@ def main() -> None:
     a = ap.parse_args()
     texts = doc_texts()
     if a.set == "labor":
-        test = sample(load_items(DATA / "eval" / "test.jsonl"), texts, a.n)
-        unanswerable = load_items(DATA / "eval" / "real_unanswerable.jsonl")
+        test = sample(load_items(DATA / "eval" / "labor_gen_test.jsonl"), texts, a.n)
+        unanswerable = load_items(DATA / "eval" / "labor_real_unanswerable.jsonl")
         correct_system = correct_prompt("labor")
         correct_v3 = correct_prompt("labor", 3)
-    elif a.set == "re":
-        test = sample(load_items(DATA / "eval" / "test_re.jsonl"), texts, a.n)
-        unanswerable = load_items(DATA / "eval" / "real_re_unanswerable.jsonl")
-        correct_system = correct_prompt("real-estate")
-        correct_v3 = correct_prompt("real-estate", 3)
+    elif a.set == "realestate":
+        test = sample(load_items(DATA / "eval" / "realestate_gen_test.jsonl"), texts, a.n)
+        unanswerable = load_items(DATA / "eval" / "realestate_real_unanswerable.jsonl")
+        correct_system = correct_prompt("realestate")
+        correct_v3 = correct_prompt("realestate", 3)
     else:  # the held-out real questions (2026-11-14): labor and real estate together
-        test = load_items(DATA / "eval" / "real_heldout.jsonl")
+        test = load_items(DATA / "eval" / "mixed_real_heldout.jsonl")
         unanswerable = [
             Item(x["qid"], x["question"], "en" if x["qid"].startswith("enh") else "ko", [],
                  "real", "heldout", {"reason": x["reason"]})
-            for x in json.loads((DATA / "eval" / "real_heldout_unanswerable.json").read_text("utf-8"))
+            for x in json.loads((DATA / "eval" / "mixed_real_heldout_unanswerable.json").read_text("utf-8"))
         ]  # fmt: skip
         correct_system = correct_prompt("labor")
         correct_v3 = correct_prompt("labor", 3)
@@ -173,9 +173,9 @@ def main() -> None:
     OUT = RESULTS / a.version
     OUT.mkdir(parents=True, exist_ok=True)
     names = {
-        "labor": ("test_sample", "unanswerable"),
-        "re": ("test_re", "unanswerable_re"),
-        "heldout": ("heldout", "unanswerable_heldout"),
+        "labor": ("labor_gen_test_sample", "labor_real_unanswerable"),
+        "realestate": ("realestate_gen_test", "realestate_real_unanswerable"),
+        "mixed_real_heldout": ("mixed_real_heldout", "mixed_real_heldout_unanswerable"),
     }[a.set]
 
     def kept(name: str) -> list[dict] | None:
@@ -219,7 +219,7 @@ def main() -> None:
         f"| unanswerable: declined | {share(un, 'decline')} |",
         f"| latency p50 | {statistics.median(r['latency_ms'] for r in rows + un) / 1000:.1f} s |",
     ]
-    summary = {"labor": "summary.md", "re": "summary-re.md", "heldout": "summary-heldout.md"}[a.set]
+    summary = f"summary-{a.set}.md"
     (OUT / summary).write_text("\n".join(lines) + "\n", "utf-8")
     print("\n".join(lines))
 
