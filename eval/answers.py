@@ -29,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from evalset import DATA, LLM_CACHE, Item, doc_texts, load_items, overlaps
 from judges import correct_prompt, correct_user, correct_user_v3, wide_passage
+from sample_passages import set_docs
 
 from sdrag.agent.answer import KST
 from sdrag.common.config import settings
@@ -101,13 +102,9 @@ def main() -> None:
     if args.set == "labor":
         test = sample(load_items(DATA / "eval" / "labor_gen_test.jsonl"), texts, args.n)
         unanswerable = load_items(DATA / "eval" / "labor_real_unanswerable.jsonl")
-        correct_system = correct_prompt("labor")
-        correct_v3 = correct_prompt("labor", 3)
     elif args.set == "realestate":
         test = sample(load_items(DATA / "eval" / "realestate_gen_test.jsonl"), texts, args.n)
         unanswerable = load_items(DATA / "eval" / "realestate_real_unanswerable.jsonl")
-        correct_system = correct_prompt("realestate")
-        correct_v3 = correct_prompt("realestate", 3)
     else:  # the held-out real questions (2026-11-14): labor and real estate together
         test = load_items(DATA / "eval" / "mixed_real_heldout.jsonl")
         unanswerable = [
@@ -115,8 +112,13 @@ def main() -> None:
                  "real", "heldout", {"reason": x["reason"]})
             for x in json.loads((DATA / "eval" / "mixed_real_heldout_unanswerable.json").read_text("utf-8"))
         ]  # fmt: skip
-        correct_system = correct_prompt("labor")
-        correct_v3 = correct_prompt("labor", 3)
+    # the judge's prompt names the item's field, read from its gold documents: the held-out
+    # set mixes both (it used the labor prompt for all until 2026-11-29)
+    realestate_docs = set_docs("realestate")
+
+    def field_of(item) -> str:
+        return "realestate" if any(g.doc_id in realestate_docs for g in item.gold) else "labor"
+
     if args.n_test is not None:
         test = test[: args.n_test]
 
@@ -152,17 +154,17 @@ def main() -> None:
         # kept beside it so this version compares with the earlier ones
         row["today"] = today
         row["correct"] = judge(
-            jllm, correct_v3, correct_user_v3(it.question, ref, g.quote, ans.text, sources, today)
+            jllm, correct_prompt(field_of(it), 3), correct_user_v3(it.question, ref, g.quote, ans.text, sources, today)
         )
         row["correct_v2"] = judge(
-            jllm, correct_system, correct_user(it.question, ref, g.quote, ans.text)
+            jllm, correct_prompt(field_of(it)), correct_user(it.question, ref, g.quote, ans.text)
         )
         # judge v4: the v2 prompt with the gold widened to whole articles, split tables and
         # the next article (judges.wide_passage; from the final re-measure on)
         spans = [(s.start, s.end) for s in [*it.gold, *it.also] if s.doc_id == g.doc_id]
         passage = wide_passage(client, settings.index, g.doc_id, spans)
         row["correct_v4"] = judge(
-            jllm, correct_system, correct_user(it.question, ref, passage, ans.text)
+            jllm, correct_prompt(field_of(it)), correct_user(it.question, ref, passage, ans.text)
         )
         cited = "\n\n".join(f"[{n}] {s[:2000]}" for n, s in sources)
         row["grounded"] = judge(

@@ -59,3 +59,10 @@ def test_dollar_signs_conversions_back_bare_amounts_and_ranges():
     assert unsupported("2억원까지 보호됩니다", ["보증금"], "보증금 2억에 계약했는데") == []
     assert unsupported("2~5일", ["5일 이내"]) == ["2일"]  # the lower bound is checked too
 
+
+def test_areas_are_checked_too():
+    # real-estate rules state areas; a wrong one must be flagged like a wrong amount
+    src = ["주거지역은 60제곱미터 이하인 토지는 허가가 필요 없다.", "units of 1,200 square feet"]
+    assert unsupported("60㎡ 이하면 허가가 필요 없습니다 [1].", src) == []
+    assert unsupported("100제곱미터 이하면 허가가 필요 없습니다 [1].", src) == ["100제곱미터"]
+    assert unsupported("Units under 1,500 square feet qualify [2].", src) == ["1,500 square feet"]

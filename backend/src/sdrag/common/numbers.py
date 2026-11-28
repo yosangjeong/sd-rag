@@ -65,10 +65,12 @@ RE_KO_BARE = re.compile(
 # a unit that starts a longer word is not a unit: 3주택자, 2회사, 5인증, 10세대, 3건물
 _UNITS_KO = (
     r"일|개월|달|년|시간|주(?!택|식|소|민|체|요|관)|분|퍼센트|%|원|배|명(?!의|칭|시|령)|"
-    r"인(?!정|가|상|하|증|수|원)|세(?!대|금|액|법)|회(?!사|의|계|원)|건(?!강|물|설|축)"
+    r"인(?!정|가|상|하|증|수|원)|세(?!대|금|액|법)|회(?!사|의|계|원)|건(?!강|물|설|축)|"
+    r"제곱미터|㎡"  # areas (real-estate rules: 토지거래허가 thresholds, 주거 면적)
 )
 _UNITS_EN = (r"days?|months?|years?|hours?|weeks?|minutes?|percent|per\s?cent|%|won|dollars?|"
-             r"times|employees?|workers?|persons?|people|individuals?|members?")  # fmt: skip
+             r"times|employees?|workers?|persons?|people|individuals?|members?|"
+             r"square\s(?:feet|foot|meters?|metres?)|sq\.?\s?ft|acres?")  # fmt: skip
 # a Korean amount or count: "5천500만원" = 55,000,000, "6억9천만원", "5백명" = 500
 RE_KO_AMOUNT = re.compile(
     r"\d[\d,]*(?:\.\d+)?\s*[억천백만](?:\s*(?:\d[\d,]*\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*)?"
