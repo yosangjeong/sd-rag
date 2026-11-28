@@ -24,6 +24,7 @@ real_re, real_re_unanswerable, real_heldout, fresh_test.
 | `realestate_real_unanswerable.jsonl` | 30 | real-estate real questions the corpus does not answer | the answer should decline |
 | `mixed_real_heldout.jsonl` | 33 | real questions collected 11-14 on topics no other set uses, both fields (+ 64 unanswerable in `mixed_real_heldout_unanswerable.json`) | reported; closest to held-out before the fresh set, not clean (see README) |
 | `mixed_gen_fresh.jsonl` | 396 | generated 2026-11-28 (rebuilt 11-29) from all 70 documents, no article shared with any other set, each field in its own wording | scored **once**, at the final deploy, on the final code (untouched until then; the CI gate never reads it) |
+| `mixed_real_fresh.jsonl` | 79 | real questions from FAQ pages no other set used (2026-11-29), both fields, + 21 unanswerable in `mixed_real_fresh_unanswerable.jsonl`; candidates in `mixed_real_fresh_candidates.csv` | the real-question part of the untouched set: scored **once**, at the final deploy |
 | `unseen.jsonl`, `similar.jsonl` | 35, 60 | uploaded documents outside the corpus (below) | reported |
 | `labor_real_candidates.csv`, `realestate_real_candidates.csv` | | the real questions as collected | input of the real sets |
 | `labor_real_manual_gold.json`, `realestate_real_manual_gold.json` | | gold added outside the judge | see "The real questions" |
@@ -238,6 +239,28 @@ passages left after the exclusion are boilerplate the generator skips. No scanne
 in it: all 15 scanned tables are in annexes that a tuning item already answers from, so
 scanned tables are reported from the earlier test sets only. Rules for scoring it:
 `docs/decisions.md`, "A fresh test set".
+
+## mixed_real_fresh.jsonl (the untouched set's real questions, 2026-11-29)
+
+Question titles copied verbatim from public FAQ pages that no other set had used
+(`eval/fresh_real.py`; sources and URLs per row in `mixed_real_fresh_candidates.csv`):
+easylaw.go.kr 생활법령 Q&A topics not used before (근로청소년, 성희롱 피해자, 장애인 고용,
+민간임대주택사업자, 귀농인 and others; the site was redesigned, so the URLs are the new
+topic pages), the US Department of Labor (WHD minimum wage, nursing breaks, furloughs,
+complaints, FMLA revisions, OSHA), Ask CFPB mortgage-servicing questions, and two HUD/DOJ
+joint statements (accessible design and construction 2013, land use and group homes 2016).
+102 collected; none repeats an existing question. Gold by the same pooling and judge as
+`labor_real_test` and `realestate_real_test`, each question judged in its field's words; no
+gold added by hand this time; 2 dropped because their answer is a tuning item's.
+
+| | answerable | unanswerable |
+|---|---|---|
+| labor | 42 (Korean 11, English 31) | 11 |
+| real estate | 37 (Korean 3, English 34) | 10 |
+
+Korean is the small part: few easylaw topics touching the corpus were left unused. Some
+agency answers may since have been revised (a HUD statement was partly rescinded); the
+questions stand as real users' questions, and the gold is the statute text.
 
 ## unseen.jsonl (documents the system never saw)
 
