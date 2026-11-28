@@ -1497,6 +1497,16 @@ is also not a gain in the answer's six sources, while a larger pool costs every
 question more reranker input (and a larger pool has cost hit@1 before). Kept as served;
 the fresh test set is scored with it.
 
+Cross-references and definitions were looked at the same way. Of the 8 questions whose gold
+is not in the pool, 5 are decree or rule articles, 3 act articles, none a definition.
+Four of the five cite no "법 제N조": they carry an act article out under the same title
+(직업안정법 제17조 and 시행령 제13조, both "구인ㆍ구직의 개척"), so no number of references
+finds them (5, 10, 20 tried). The fifth (g0632) cites 법 제19조의2 but lost to three other
+citing chunks of that article: 10 per article (pool size unchanged) brings it in, none lost
+on the 7 sets, 303 pools changed. Not taken, for the reason above (one test-set question;
+the reranked effect of 303 changed pools unmeasured). The same-title link is listed as a
+limitation (design.md).
+
 ## Constraints that shaped the above
 
 - AWS project on the free plan, single Region ap-southeast-2, no cross-Region

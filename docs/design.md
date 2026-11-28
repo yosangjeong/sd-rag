@@ -150,6 +150,7 @@ trail of searches and source views (who, which document). Queries for evaluators
 | Availability | API on 2 tasks in 2 AZs; one OpenSearch node (a second would double the largest cost) | 3 AZs, OpenSearch replicas and dedicated masters, API autoscaling |
 | Network | tasks in public subnets (no NAT) | private subnets with NAT or VPC endpoints |
 | Domain | CloudFront default domain | own domain, ACM certificate, WAF |
+| Decree links | a decree or rule article is linked to the act article it cites ("법 제N조"); one that carries an act article out under the same title without citing it (직업안정법 제17조 / 시행령 제13조) is found only by search (4 of the 8 test-set pool misses) | link articles by title too, or from the statute database's delegation links |
 | Conversation memory | a follow-up is made standalone from the last 6 messages (600 characters each) and, before them, the user's last 20 questions (`rerank.condense`); an answer's content further back is not seen, and the answer step sees only the rewritten question | a running summary of older turns, or the relevant earlier turns retrieved, given to the rewrite |
 | Prompt injection | layered prompts and least capability | add Guardrails / an injection classifier at ingest and query time |
 | Evaluation | generated + pooled gold, real-question check | larger human-labeled set, regular re-judging |
