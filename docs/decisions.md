@@ -1478,6 +1478,25 @@ all six single lists. The whole code was then searched for the same kind of thin
 Left as is, with the reason in the code: the reranker's windows use the queries as asked,
 not with BM25's appended statute words (synonyms; the terms query carries such words).
 
+## Pool depth tried again, not changed (2026-11-28)
+
+Asked while studying: would taking 10, not 5, from each single list (and other splits)
+be better? Gold in the pool, 7 sets (777 questions), no reranker, about $0:
+
+| question hybrid / translation / terms / each single list | pool mean / max | gold missing |
+|---|---|---|
+| 20 / 10 / 10 / 5 (served) | 71 / 78 | 8 |
+| 20 / 10 / 10 / 10 | 98 / 108 | 5 (+g0485, g0563, elr-030) |
+| 10 / 10 / 10 / 10 | 83 / 98 | 6 (+g0563, elr-030) |
+| 20 / 5 / 5 / 10 | 91 / 98 | 6 (+g0485, elr-030) |
+
+None lost any gold. Every gain is on a test set (test, real_re); the tuning sets (dev,
+dev_re, real_dev) are the same under all four, so they give no ground to choose, and
+choosing from these test-set gains would be tuning on the test sets. A gain in the pool
+is also not a gain in the answer's six sources, while a larger pool costs every
+question more reranker input (and a larger pool has cost hit@1 before). Kept as served;
+the fresh test set is scored with it.
+
 ## Constraints that shaped the above
 
 - AWS project on the free plan, single Region ap-southeast-2, no cross-Region
