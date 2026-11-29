@@ -222,6 +222,14 @@ The correctness judge's prompts and its agreement with the reference grading:
 
 A real question's language is its source's: easylaw questions are Korean, dol.gov questions English, so the real set has no cross-lingual items.
 
+## Development and test sets (2026-11-29)
+
+Test sets (reported, scored once on the final system): `mixed_gen_fresh`,
+`mixed_gen_fresh_supplement`, `mixed_real_fresh` (+ `_unanswerable`). Development sets
+(tuning, analysis): the `_dev` files and, since their results were read and analysed,
+the earlier `_test` files and `mixed_real_heldout` (names kept so references resolve).
+A person grades 25 fresh-set answers blind to the judge after scoring (`eval/human_check.py`).
+
 ## mixed_gen_fresh.jsonl (the untouched test set, 2026-11-28, rebuilt 2026-11-29)
 
 The other test sets were kept out of the choices but read and analysed after each

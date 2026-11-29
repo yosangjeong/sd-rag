@@ -1619,6 +1619,23 @@ neither is a duplicate under the cleaning rule. It is scored with the fresh set
 reported as its own row, too small for anything but the two slices it fills. Under $0.20
 of model calls.
 
+## Development sets and a human check (2026-11-29)
+
+- **The old test sets are development sets now.** Their results were read and analysed,
+  so they are no longer reported as test results; for any further tuning they serve as
+  development sets beside the `_dev` ones: 777 questions instead of 137, and the first
+  development set of real-estate real questions (`labor_gen_test`, `realestate_gen_test`,
+  `labor_real_test`, `realestate_real_test`; file names unchanged, so every result file
+  and reference still resolves). The CI gate keeps the `_dev` sets (a run over all 777
+  would cost about five times as much, and no retrieval change is planned before the
+  final deploy). Only the fresh set and its supplement are test sets.
+- **A person checks the answer judge on the fresh set, after scoring.** 25 answerable
+  fresh-set answers, drawn with `answers.sample` (spread over language and file type,
+  fixed seed), graded against the statutes blind to the judge's grade
+  (`eval/human_check.py export`, then `compare`). Fixed now, before the fresh set is
+  scored, so the sample cannot be chosen after seeing the grades. The comparison is
+  reported next to the judge's numbers.
+
 ## Constraints that shaped the above
 
 - AWS project on the free plan, single Region ap-southeast-2, no cross-Region
