@@ -275,3 +275,19 @@ def test_reranker_reads_numbers_as_strings_and_a_cut_off_reply():
     assert order('{"ranking": ["3", "1"]}') == ["c3", "c1", "c2", "c4"]
     assert order('{"ranking": [4, 2, 1') == ["c4", "c2", "c1", "c3"]  # max_tokens cut it
     assert order('{"ranking": [true, 2]}') == ["c2", "c1", "c3", "c4"]  # true is not 1
+    assert order('{"ranking": 5}') == ["c1", "c2", "c3", "c4"]  # not a list: first-stage order
+
+
+def test_a_chunk_is_marked_ocr_if_any_of_its_pages_was_scanned():
+    from pathlib import Path
+
+    from sdrag.ingest.chunk import Chunk
+    from sdrag.ingest.corpus import CorpusDoc
+    from sdrag.retrieval.index import to_source
+
+    doc = CorpusDoc("d", "ko", "t", "pdf", (), Path("d.pdf"))
+
+    def ocr(start, end):
+        return to_source(doc, Chunk("d", 0, "x", 0, 1, "text", None, start, end), [0.0], {3})["ocr"]
+
+    assert ocr(2, 3) and ocr(3, None) and not ocr(1, 2) and not ocr(None, None)

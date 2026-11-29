@@ -169,6 +169,14 @@ def test_cited_sources_are_numbered_from_one_in_order_of_first_citation():
     assert [(c.n, c.chunk_id) for c in a.citations] == [(1, "e"), (2, "b"), (3, "c")]
 
 
+def test_list_and_range_citations_are_split_into_sources():
+    # "[2, 5]" kept its old numbers after renumbering and pointed at the wrong sources
+    hits = [hit(c) for c in "abcde"]
+    a = answer(FakeChat("A [2, 5]. B [5]. C [3-4]. 2020-2025년 [2020-2025]."), "q", hits)
+    assert a.text == "A [1][2]. B [2]. C [3][4]. 2020-2025년 [2020-2025]."
+    assert [c.chunk_id for c in a.citations] == ["b", "e", "c", "d"]
+
+
 def test_reranker_window_picks_the_part_the_question_is_about():
     from sdrag.retrieval.rerank import _terms, passage_window
 

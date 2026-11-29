@@ -111,7 +111,12 @@ def to_source(doc: CorpusDoc, chunk: Chunk, vector: list[float], ocr_pages: set[
         "lang": doc.lang,
         "file_type": doc.file_type,
         "kind": chunk.kind,
-        "ocr": chunk.page_start in ocr_pages if chunk.page_start else False,
+        # any OCR'd page in the chunk: one starting on a text page may run onto a scan
+        "ocr": bool(chunk.page_start)
+        and any(
+            p in ocr_pages
+            for p in range(chunk.page_start, (chunk.page_end or chunk.page_start) + 1)
+        ),
         "page_start": chunk.page_start,
         "page_end": chunk.page_end,
         "start": chunk.start,

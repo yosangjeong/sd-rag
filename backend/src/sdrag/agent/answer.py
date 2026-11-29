@@ -146,6 +146,20 @@ def _citation(n: int, h: Hit) -> Citation:
 RE_CITE = re.compile(r"\[(\d+)\]")
 # gpt-oss cites as 【1】 or 【1†L2-L4】 (its browsing format), not [1] (eval/answer_models.py)
 RE_WIDE_CITE = re.compile(r"【(\d+)(?:†[^】]*)?】")
+# "[2, 5]", "[2-3]": one bracket for several sources (never seen in 2,876 answers so far)
+RE_LIST_CITE = re.compile(r"\[(\d+(?:\s*[,\u2013-]\s*\d+)+)\]")
+
+
+def _split_cites(m: re.Match, n_sources: int) -> str:
+    """ "[2, 5]" -> "[2][5]", "[2-4]" -> "[2][3][4]" when every number is a source; anything
+    else ("[2020-2025]") is left as written."""
+    nums: list[int] = []
+    for part in m.group(1).split(","):
+        ends = [int(x) for x in re.split(r"[\u2013-]", part)]
+        if len(ends) > 2 or not 1 <= ends[0] <= ends[-1] <= n_sources:
+            return m.group(0)
+        nums += range(ends[0], ends[-1] + 1)
+    return "".join(f"[{n}]" for n in nums)
 
 
 def answer(chat, question: str, hits: list[Hit], max_tokens: int = 1200,
@@ -233,6 +247,7 @@ def renumber(text: str, citations: list[Citation]) -> tuple[str, list[Citation]]
 def _cited(text: str, hits: list[Hit]) -> tuple[str, list[Citation]]:
     """The text without citation numbers that are not sources, and the cited sources."""
     text = RE_WIDE_CITE.sub(r"[\1]", text)
+    text = RE_LIST_CITE.sub(lambda m: _split_cites(m, len(hits)), text)
     cited = sorted({int(m) for m in RE_CITE.findall(text)})
     # a number that is not a source is removed from the text rather than shown as a link
     text = RE_CITE.sub(lambda m: m.group(0) if 1 <= int(m.group(1)) <= len(hits) else "", text)

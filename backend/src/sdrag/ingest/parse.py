@@ -110,6 +110,8 @@ class Block:
         None  # e.g. "제4조(해고 예고의 예외가 되는 근로자의 귀책사유)", "[별표 3]"
     )
     rows: list[list[str]] | None = None  # tables only: cell texts per row
+    # a table continued onto later pages: the page of each row (None: all on `page`)
+    row_pages: list[int] | None = None
 
 
 @dataclass
@@ -954,6 +956,7 @@ def parse_pdf(path: Path, ocr: OcrEngine | None = None, progress=None) -> Parsed
                         (x + " " + y).strip() for x, y in zip(last, rows[0], strict=True)
                     ]
                     rows = rows[1:]
+                prev.row_pages = (prev.row_pages or [prev.page] * len(prev.rows)) + [i] * len(rows)
                 prev.rows += rows
                 prev.text = table_text(prev.rows)
                 table_end = i

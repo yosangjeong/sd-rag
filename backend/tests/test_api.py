@@ -318,7 +318,9 @@ def test_dynamo_store_keeps_one_item_per_message_in_order():
         store.add_message("u", conv, {"role": "assistant", "text": f"답 {i}"})
     c = store.conversation("u", conv)
     assert [m["text"] for m in c["messages"]] == ["첫 질문", "답 0", "답 1", "답 2"]
-    assert all("pk" not in m for m in c["messages"])
+    assert "pk" not in c and "sk" not in c and all("pk" not in m for m in c["messages"])
+    store.put_document("u", {"id": "d1", "file": "a.pdf"})
+    assert store.documents("u") == [{"id": "d1", "file": "a.pdf"}]  # no keys (user id) either
     assert [x["id"] for x in store.conversations("u")] == [conv]  # messages are not conversations
     assert store.conversation("v", conv) is None  # another user's id
     import pytest
@@ -357,3 +359,31 @@ def test_upload_shortens_a_long_name_and_keeps_a_daily_limit(api, monkeypatch, t
         r["accepted"][0]["file"].endswith(".pdf") and len(r["accepted"][0]["file"].encode()) <= 200
     )
     assert r["rejected"] == [{"file": "c.pdf", "reason": "daily limit of 2 files"}]
+
+
+def test_a_request_body_over_the_limit_is_refused_as_it_arrives():
+    # Starlette spools the whole multipart body to disk before the endpoint checks sizes
+    from fastapi import FastAPI, UploadFile
+
+    app, reached = FastAPI(), []
+
+    @app.post("/up")
+    def up(files: list[UploadFile]) -> dict:
+        reached.append(len(files))
+        return {"ok": True}
+
+    app.add_middleware(main.BodyLimit, limit=1000)
+    c = TestClient(app)
+    small = [("files", ("a.pdf", b"x" * 100, "application/pdf"))]
+    assert c.post("/up", files=small).status_code == 200
+    big = [("files", ("a.pdf", b"x" * 5000, "application/pdf"))]
+    assert c.post("/up", files=big).status_code == 413  # from Content-Length, not read
+
+    def pieces():  # no Content-Length: counted as it arrives
+        yield b'--b\r\nContent-Disposition: form-data; name="files"; filename="a.pdf"\r\n\r\n'
+        for _ in range(50):
+            yield b"x" * 100
+
+    r = c.post("/up", content=pieces(), headers={"content-type": "multipart/form-data; boundary=b"})
+    assert r.status_code == 413 and r.json() == {"detail": "request too large"}
+    assert reached == [1]

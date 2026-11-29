@@ -44,6 +44,17 @@ def test_long_runs_of_scale_words_stay_fast():
     assert time.perf_counter() - t < 0.5  # was exponential: "1천" x 30 took minutes
 
 
+def test_long_digit_runs_stay_fast():
+    # an OCR'd barcode or account dump in a source: a plain run was split between digit
+    # groups (cubic) and retried from every digit in it (quadratic); 2,000 digits took 0.8 s
+    import time
+
+    t = time.perf_counter()
+    unsupported("5일 100분의 25 5천만원 3~5일 12%", ["1" * 20_000, "3," * 20_000])
+    assert time.perf_counter() - t < 0.5
+    assert unsupported("5일", ["0" * 3000 + " 5일"]) == []  # a figure after the run is still found
+
+
 def test_a_unit_that_starts_a_word_is_not_a_unit():
     assert unsupported("3주택자와 2회사", ["없음"]) == []
 

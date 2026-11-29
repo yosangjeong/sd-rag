@@ -84,6 +84,10 @@ def _ddb(value):
     return json.loads(json.dumps(value, default=str), parse_float=Decimal)
 
 
+def _no_keys(item: dict) -> dict:
+    return {k: v for k, v in item.items() if k not in ("pk", "sk")}
+
+
 class DynamoStore:
     def __init__(self, table: str, region: str) -> None:
         self.table = boto3.resource("dynamodb", region_name=region).Table(table)
@@ -125,7 +129,8 @@ class DynamoStore:
         items, start = [], {}
         while True:
             r = self.table.query(**args, **start)
-            items += r["Items"]
+            # the keys hold the user's Cognito id: never sent back (only its hash is shown)
+            items += [_no_keys(i) for i in r["Items"]]
             if "LastEvaluatedKey" not in r:
                 return items
             start = {"ExclusiveStartKey": r["LastEvaluatedKey"]}
@@ -139,10 +144,9 @@ class DynamoStore:
         item = r.get("Item")
         if not item:
             return None
-        msgs = [{k: v for k, v in m.items() if k not in ("pk", "sk")}
-                for m in self._query(user, f"MSG#{conv_id}#")]  # fmt: skip
+        msgs = self._query(user, f"MSG#{conv_id}#")
         # items written before 2026-11-16 kept their messages in the conversation item
-        return item | {"messages": list(item.get("messages", [])) + msgs}
+        return _no_keys(item) | {"messages": list(item.get("messages", [])) + msgs}
 
     def put_document(self, user, doc):
         self.table.put_item(Item={"pk": self._pk(user), "sk": f"DOC#{doc['id']}"} | _ddb(doc))

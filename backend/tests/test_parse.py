@@ -614,3 +614,30 @@ def test_pdf_errors_after_opening_are_readable(tmp_path, monkeypatch):
     monkeypatch.setattr(pdfplumber, "open", boom)
     with pytest.raises(UnreadableFile, match="손상"):
         parse(tmp_path / "a.pdf")
+
+
+def test_a_table_continued_on_later_pages_keeps_its_last_page(tmp_path, monkeypatch):
+    # rows merged from pp.2-3 into p.1's table were all cited as p.1
+    import pypdf
+
+    from sdrag.ingest import parse as parse_mod
+    from sdrag.ingest.chunk import chunk_structure
+
+    w = pypdf.PdfWriter()
+    for _ in range(3):
+        w.add_blank_page(100, 100)
+    w.write(tmp_path / "t.pdf")
+    head = [["위반행위", "과태료(만원)"]]
+    pages = {i: [("table", (head if i == 1 else []) + [[f"{i}-{k}. 법 위반", "100"] for k in range(30)])]
+             for i in (1, 2, 3)}  # fmt: skip
+    monkeypatch.setattr(parse_mod, "_pdf_page", lambda i, *a: pages[i])
+    doc = parse(tmp_path / "t.pdf")
+    [table] = doc.blocks
+    assert (table.page, len(table.rows)) == (1, 91)
+    assert table.row_pages == [1] * 31 + [2] * 30 + [3] * 30
+    chunks = chunk_structure(doc, "d", max_tokens=120)
+    assert len(chunks) > 3 and chunks[-1].text.endswith("| 3-29. 법 위반 | 100 |")
+    # each piece cites the pages of its own rows: first p.1, last p.3, one across 1-2
+    pages = [(c.page_start, c.page_end) for c in chunks]
+    assert pages[0] == (1, 1) and pages[-1] == (3, 3) and (1, 2) in pages
+    assert all(a <= b for a, b in pages) and pages == sorted(pages)

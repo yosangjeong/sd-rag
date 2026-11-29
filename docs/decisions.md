@@ -1199,8 +1199,8 @@ the others' conclusions; every high finding was reproduced before it was fixed. 
   (now the file is retried; other unread pages are counted in its status); a DynamoDB error
   stopped the worker; a long scan was handed to the second worker at the 30-minute timeout
   (a heartbeat now extends it); the last retry left "retrying" forever (now "failed"); a
-  failed file's indexed batches stayed searchable (removed). Size is checked while reading,
-  not after; the first bytes must match the type; an old HWP / DOC, an encrypted Office
+  failed file's indexed batches stayed searchable (removed). Each file's size is checked
+  while it is copied, not after (and, since 2026-11-29, the whole request as it arrives); the first bytes must match the type; an old HWP / DOC, an encrypted Office
   file or a zip that inflates past 500 MB gets a message; DOCX content controls and
   tracked insertions are read. Corpus parses are byte-identical before and after.
 - Security: masking missed numbers written next to Hangul ("010-1234-5678입니다": `\b`
@@ -1657,6 +1657,44 @@ analysed on, `_test` is scored once on the final system. Result folders and file
 the same names; the text of earlier entries above uses the new names too. "Fresh" stays
 as the name of the generation batch (`sample_passages.py --set fresh`) and of the
 answers.py mode that scores the test sets.
+
+## Code review, third pass (2026-11-29)
+
+Three reviews in parallel (API, worker and security; ingest, retrieval and answers; infra,
+CI and the page), each finding checked in the code before it was fixed. No finding gave
+another user's data, and the page renders no model or document text as HTML.
+
+Fixed:
+- **Figure check on long digit runs**: a source with a long run of digits (an OCR'd
+  barcode) made every failed match split the run between digit groups (cubic) and retry
+  from each digit in it (quadratic): 2,000 digits took 0.8 s, 20,000 over a minute, on
+  every question that retrieved it. Digit runs are now possessive (`*+`) and a match
+  cannot start inside one: 20,000 digits take 0.03 s. Every pattern's matches over the
+  22,501 strings with digits in `data/eval` are identical before and after.
+- **Upload request size**: Starlette writes the whole multipart body to disk before the
+  endpoint runs, so the 50 MB check came after a request of any size had filled the
+  task's disk (20 GB). A middleware now refuses a body over 1 GB from its Content-Length,
+  or cuts it off as it arrives without one (413). The page sends 10 files (500 MB at
+  most); 100 files in one request still pass at 10 MB on average.
+- **Pages of a table continued over pages**: the merged rows kept the first page, so a
+  chunk of rows from p.169 was cited as p.140. A table now keeps each row's page and a
+  chunk cites the pages of its own rows. In the corpus this changes the pages of 212
+  structure chunks in 4 documents (text and offsets unchanged); 101 of the 102 rows
+  checkable against pdfplumber's page text are on their recorded page (the other is the
+  half-row joined across a page break, kept on its first page).
+- **List citations**: "[2, 5]" and "[2-4]" kept their old numbers when citations were
+  renumbered from 1 (none in the 2,876 stored answers); they are split into "[2][5]" when
+  every number is a source.
+- **Small ones**: the stored keys (`USER#<Cognito id>`) are no longer returned with
+  conversations and documents; a reranker reply whose "ranking" is not a list keeps the
+  first-stage order and is logged as a fallback; a chunk is flagged OCR if any of its
+  pages was scanned, not only the first.
+
+Checked, not changed (in the limitations table of docs/design.md): two upload requests
+at once both read the same daily count; a worker whose final status write fails after
+boto's own retries on the last receive leaves the file "processing" (the chunk clean-up
+before it already catches its errors); GitHub Actions and the Python base image are
+pinned to tags, not digests.
 
 ## Constraints that shaped the above
 

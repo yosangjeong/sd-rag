@@ -58,6 +58,10 @@ MAX_FILES, MAX_FILE_MB = 100, 50
 # full request (MAX_FILES); accounts are made by the admin only (no self sign-up)
 MAX_DAY_FILES = MAX_FILES
 MAX_NAME_BYTES = 200  # the file name is a path and an S3 key part (255 bytes on Linux)
+# one upload request's body: the page sends 10 files (500 MB at most); 100 files in one
+# request pass at 10 MB on average. Starlette spools the whole body to disk before the
+# endpoint runs, so this is checked as the body arrives (the task's disk is 20 GB)
+MAX_REQUEST_MB = 1024
 
 
 @lru_cache(maxsize=1)
@@ -96,6 +100,60 @@ app = FastAPI(title="SD RAG API", version="0.2.0", lifespan=lifespan)
 if settings.env == "local":  # the Vite dev server; in AWS the page and /api/* share one origin
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
                        allow_headers=["Authorization", "Content-Type", "X-Dev-User", "X-Dev-Groups"])  # fmt: skip
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+class BodyLimit:
+    """413 for a request body over `limit` bytes, before it is spooled to disk: refused at
+    once from its Content-Length, or cut off as it arrives when it has none (chunked)."""
+
+    def __init__(self, app, limit: int):
+        self.app, self.limit = app, limit
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        length = dict(scope["headers"]).get(b"content-length", b"0")
+        if length.isdigit() and int(length) > self.limit:
+            return await self._refuse(send)
+        seen, over, answered = 0, False, False
+
+        async def counted():
+            nonlocal seen, over
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > self.limit:
+                over = True
+                raise _BodyTooLarge  # FastAPI turns it into a 400, replaced by the 413 below
+            return message
+
+        async def tracked(message):
+            nonlocal answered
+            if not over:
+                await send(message)
+            elif not answered:
+                answered = True
+                await self._refuse(send)
+
+        try:
+            await self.app(scope, counted, tracked)
+        except _BodyTooLarge:
+            if not answered:
+                await self._refuse(send)
+
+    @staticmethod
+    async def _refuse(send):
+        body = b'{"detail":"request too large"}'
+        await send({"type": "http.response.start", "status": 413,
+                    "headers": [(b"content-type", b"application/json"),
+                                (b"content-length", str(len(body)).encode())]})  # fmt: skip
+        await send({"type": "http.response.body", "body": body})
+
+
+app.add_middleware(BodyLimit, limit=MAX_REQUEST_MB * 2**20)
 
 
 @app.middleware("http")

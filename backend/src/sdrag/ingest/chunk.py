@@ -120,6 +120,16 @@ class _Doc:
     def block_at(self, offset: int) -> int:
         return max(0, bisect.bisect_right(self.starts, offset) - 1)
 
+    def page_at(self, offset: int) -> int | None:
+        """The page of the text at `offset`: a table continued onto later pages has one
+        per row (one row per line), so a piece of its rows from p.7 is not cited as p.5."""
+        i = self.block_at(offset)
+        block = self.doc.blocks[i]
+        if not block.row_pages:
+            return block.page
+        row = self.text.count("\n", self.starts[i], offset)
+        return block.row_pages[min(row, len(block.row_pages) - 1)]
+
     def emit(self, s: int, e: int, prefix: str = "", heading: str | None = None) -> None:
         # trim whitespace (block separators) at the edges so spans hold content only
         while s < e and self.text[s].isspace():
@@ -128,7 +138,7 @@ class _Doc:
             e -= 1
         if s == e:
             return
-        first, last = self.doc.blocks[self.block_at(s)], self.doc.blocks[self.block_at(e - 1)]
+        first = self.doc.blocks[self.block_at(s)]
         self.chunks.append(
             Chunk(
                 self.doc_id,
@@ -138,8 +148,8 @@ class _Doc:
                 e,
                 first.kind,
                 heading or first.heading,
-                first.page,
-                last.page,
+                self.page_at(s),
+                self.page_at(e - 1),
             )
         )
 

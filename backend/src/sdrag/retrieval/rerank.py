@@ -70,6 +70,8 @@ class LlmReranker:
             if isinstance(out, list)
             else []
         )
+        if not isinstance(order, list):  # {"ranking": 5} or {"ranking": "3,1"}: not a list
+            order = []
         if not order:  # cut off by max_tokens, or prose: the numbers it did write still count
             m = re.search(r'"ranking"\s*:\s*\[([^\]]*)', reply.text)
             order = re.findall(r"\d+", m.group(1)) if m else []
