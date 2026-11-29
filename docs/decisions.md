@@ -1730,6 +1730,29 @@ changed. Fixed:
   `cdk destroy` (the CI deploy does not pass `-c rehearsal=true`); the corpus archives
   carry no macOS "._" files.
 
+A last pass the same day, on the day's own changes and the paths nobody had read (the
+upload and latency measurements, the page's logic, the question flow). Fixed:
+- **The figure check's start guard** (a regression of the morning's change): it kept a
+  match from starting after any comma, so "1천만원,2천만원" lost its second amount and a
+  right answer citing it was flagged. Now only a comma inside a number blocks it; on
+  200,000 random strings the matches equal the code before the day's change, and the
+  20,000-digit inputs still take 0.02 s.
+- **Re-running answers with `--reuse`** kept only the current run's items and dropped the
+  rest of the file (`--n-test 0` emptied the answerable rows); rows outside the run are
+  now kept and a line cut by a kill is skipped. **The rehearsal's clean-up** reset the
+  checksums and the pooling log from git, which would undo an uncommitted real pooling;
+  it now restores its own copies. **The worker** checks the index before the paid steps,
+  not after them.
+- **Upload measurement** (`eval/upload_bench.py`): it stopped when no file was queued or
+  processing, so a file the worker retries (a busy index; 7 on 11/26) ended the run
+  early with a wrong rate; it waits for those now, checks HTTP status, gives up after a
+  deadline, reports what did not finish, and takes `--limit` for a quick check. **Answer
+  latency per stage** had no script (the server logs only the total):
+  `eval/latency_bench.py` streams fixed development-set questions and times each event.
+- **The page's upload**: a failed request among the 10-file batches stopped the rest
+  without saying what went up; every batch is now sent and the unsent files are listed.
+  "Ask this document" no longer stays on in a new or reopened conversation.
+
 Checked, not changed (in the limitations table of docs/design.md): two upload requests
 at once both read the same daily count; a worker whose final status write fails after
 boto's own retries on the last receive leaves the file "processing" (the chunk clean-up

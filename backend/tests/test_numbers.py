@@ -53,6 +53,11 @@ def test_long_digit_runs_stay_fast():
     unsupported("5일 100분의 25 5천만원 3~5일 12%", ["1" * 20_000, "3," * 20_000])
     assert time.perf_counter() - t < 0.5
     assert unsupported("5일", ["0" * 3000 + " 5일"]) == []  # a figure after the run is still found
+    # a figure right after a comma with no space is still read (the first guard lost it)
+    assert (
+        unsupported("2천만원", ["1천만원,2천만원"]) == [] and unsupported("5일", ["3일,5일"]) == []
+    )
+    assert unsupported("1,500,000원", ["1,500,000원"]) == []
 
 
 def test_a_unit_that_starts_a_word_is_not_a_unit():

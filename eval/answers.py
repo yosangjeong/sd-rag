@@ -213,7 +213,12 @@ def main() -> None:
         path = OUT / f"{name}.jsonl"
         done = {}
         if args.reuse and path.exists():
-            done = {r["qid"]: r for r in (json.loads(x) for x in path.read_text("utf-8").splitlines() if x)}
+            for line in path.read_text("utf-8").splitlines():
+                try:
+                    r = json.loads(line)
+                except json.JSONDecodeError:  # the last line of a run killed mid-write
+                    continue
+                done[r["qid"]] = r
         else:
             path.write_text("", "utf-8")
         lock = threading.Lock()
@@ -229,7 +234,10 @@ def main() -> None:
         with ThreadPoolExecutor(args.workers) as ex:
             new = {r["qid"]: r for r in ex.map(one, todo)}
         rows = [done.get(it.qid) or new[it.qid] for it in items]  # the set's order
-        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
+        # rows of earlier runs outside this one's items (another --n, --n-test 0) are kept
+        wanted = {it.qid for it in items}
+        kept = rows + [r for q, r in done.items() if q not in wanted]
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept), "utf-8")
         return rows
 
     rows = run_all(names[0], test, True)

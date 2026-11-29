@@ -48,11 +48,15 @@ RE_HALF = re.compile(r"\b(?:one-half|onehalf|one-third|two-thirds|one-quarter|on
 # each scale word may carry digits before it; one way to read any string (no nested
 # optional digit runs, which made a long "1천1천1천..." take exponential time), at most 6.
 # Digit runs are possessive (*+): a run is never split between two groups, which made a
-# long plain run ("0000...", an OCR'd barcode) take cubic time on every failed match
-_KO_NUM = r"(?<![\d,])\d[\d,]*+(?:\.\d+)?(?:\s*(?:\d[\d,]*+\s*)?[천백만억]){0,6}(?:\s*\d[\d,]*+)?"
+# long plain run ("0000...", an OCR'd barcode) take cubic time on every failed match;
+# and a match never starts inside a run, "1,234" included ((?<!\d)(?<!\d,)), which
+# retried it from every digit (quadratic). "3일,5일" still starts at the 5.
+_KO_NUM = (
+    r"(?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?(?:\s*(?:\d[\d,]*+\s*)?[천백만억]){0,6}(?:\s*\d[\d,]*+)?"
+)
 RE_FRACTION = re.compile(rf"({_KO_NUM})\s*분의\s*({_KO_NUM})")
 RE_RATIO = re.compile(
-    r"((?<![\d,])\d[\d,]*+(?:\.\d+)?)\s*(%|퍼센트|percent|배|times)", re.IGNORECASE
+    r"((?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?)\s*(%|퍼센트|percent|배|times)", re.IGNORECASE
 )
 RE_DIGITS = re.compile(r"(?<![\d.])\d[\d,]*(?:\.\d+)?")
 # "$7.25", "$1.5 million": a dollar amount written with the sign only
@@ -62,7 +66,7 @@ RE_DOLLAR = re.compile(
 # "2억", "5천만" with no unit after it (a question's "보증금 2억에"): read on the sources'
 # side only, where being lenient cannot flag anything
 RE_KO_BARE = re.compile(
-    r"(?<![\d,])\d[\d,]*+(?:\.\d+)?\s*[억만](?:\s*(?:\d[\d,]*+\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*+)?"
+    r"(?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?\s*[억만](?:\s*(?:\d[\d,]*+\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*+)?"
 )
 
 # the units an answer's figure must carry to be checked, and how to convert them
@@ -77,19 +81,19 @@ _UNITS_EN = (r"days?|months?|years?|hours?|weeks?|minutes?|percent|per\s?cent|%|
              r"square\s(?:feet|foot|meters?|metres?)|sq\.?\s?ft|acres?")  # fmt: skip
 # a Korean amount or count: "5천500만원" = 55,000,000, "6억9천만원", "5백명" = 500
 RE_KO_AMOUNT = re.compile(
-    r"(?<![\d,])\d[\d,]*+(?:\.\d+)?\s*[억천백만](?:\s*(?:\d[\d,]*+\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*+)?"
+    r"(?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?\s*[억천백만](?:\s*(?:\d[\d,]*+\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*+)?"
     r"(?=\s*(?:원|명|인|개|건|회|세대|가구))"
 )
 _AMOUNT_MULTIPLIERS = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "천": 1e3, "만": 1e4, "백만": 1e6,
           "천만": 1e7, "억": 1e8}  # fmt: skip
-RE_SCALED = re.compile(r"((?<![\d,])\d[\d,]*+(?:\.\d+)?)\s*(thousand|million|billion|천만|백만|만|억|천)(?=\s*(?:원|won|달러|dollars?))",
+RE_SCALED = re.compile(r"((?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?)\s*(thousand|million|billion|천만|백만|만|억|천)(?=\s*(?:원|won|달러|dollars?))",
                        re.IGNORECASE)  # fmt: skip
 RE_FIGURE = re.compile(
-    rf"(?P<cur>\$)?(?P<num>(?<![\d,])\d[\d,]*+(?:\.\d+)?)\s*(?P<scale>(?:thousand|million|billion)\s+|천만|백만|만|억|천)?\s*"
+    rf"(?P<cur>\$)?(?P<num>(?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?)\s*(?P<scale>(?:thousand|million|billion)\s+|천만|백만|만|억|천)?\s*"
     rf"(?P<unit>(?:{_UNITS_EN})\b|(?:{_UNITS_KO}))",
     re.IGNORECASE,
 )
-RE_RANGE = re.compile(rf"((?<![\d,])\d[\d,]*+(?:\.\d+)?)\s*[~∼～]\s*(\d[\d,]*(?:\.\d+)?)\s*({_UNITS_KO}|(?:{_UNITS_EN})\b)",
+RE_RANGE = re.compile(rf"((?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?)\s*[~∼～]\s*(\d[\d,]*(?:\.\d+)?)\s*({_UNITS_KO}|(?:{_UNITS_EN})\b)",
                       re.IGNORECASE)  # fmt: skip
 RE_WORD_FIGURE = re.compile(rf"(?P<num>{RE_WORDS.pattern})[\s-]+(?P<unit>(?:{_UNITS_EN})\b)",
                             re.IGNORECASE)  # fmt: skip

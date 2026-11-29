@@ -2,7 +2,7 @@
 
 The brief asks to upload 50+ PDF / DOCX / HWPX files at once and to measure ingestion
 throughput and duration. This posts the corpus files (70 since the real-estate statutes; 53 before) to a
-running API, polls /api/documents until no file is queued or processing, and reports wall
+running API, polls /api/documents until no file is queued, processing or retrying, and reports wall
 time, files and chunks per minute, and the stage times recorded by the worker
 (worker/job.py).
 
@@ -43,8 +43,11 @@ def main() -> None:
     )
     parser.add_argument("--token", action="append", help="Cognito ID token, one per account (repeat)")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--limit", type=int, help="only the first N corpus files (a quick check)")
+    parser.add_argument("--deadline-min", type=float, default=45,
+                        help="stop waiting after this long (a file stuck in the queue)")  # fmt: skip
     args = parser.parse_args()
-    docs = load_corpus(DATA)
+    docs = load_corpus(DATA)[: args.limit]
     files = [("files", (f"{d.id}{d.path.suffix}", d.path.read_bytes())) for d in docs]
     size = sum(len(f[1][1]) for f in files)
     if args.token:
@@ -65,7 +68,9 @@ def main() -> None:
         t0 = time.time()
 
         def send(i: int) -> dict:
-            return clients[i].post("/api/documents", files=parts[i]).json()
+            r = clients[i].post("/api/documents", files=parts[i])
+            r.raise_for_status()  # a 401 / 413 / 502 page, not JSON
+            return r.json()
 
         with ThreadPoolExecutor(n) as pool:
             replies = list(pool.map(send, range(n)))
@@ -76,23 +81,37 @@ def main() -> None:
             f" accepted {sum(len(r['accepted']) for r in replies)}, rejected {rejected}"
         )
         ids = [{x["id"] for x in r["accepted"]} for r in replies]
+        if not any(ids):
+            raise SystemExit("no file accepted (daily limit or already uploaded): nothing to time")
+        timed_out = False
         while True:
-            mine = [d for c, own in zip(clients, ids, strict=True)
-                    for d in c.get("/api/documents").json() if d["id"] in own]  # fmt: skip
-            busy = [d for d in mine if d["status"] in ("queued", "processing")]
+            mine = []
+            for c, own in zip(clients, ids, strict=True):
+                r = c.get("/api/documents")
+                r.raise_for_status()
+                mine += [d for d in r.json() if d["id"] in own]
+            # "retrying": a file the worker takes again in a minute (a busy index) is not done
+            busy = [d for d in mine if d["status"] in ("queued", "processing", "retrying")]
             print(
                 f"  {time.time() - t0:6.0f}s  done {sum(d['status'] == 'done' for d in mine)}"
-                f"  failed {sum(d['status'] == 'failed' for d in mine)}  waiting {len(busy)}",
+                f"  failed {sum(d['status'] == 'failed' for d in mine)}"
+                f"  retrying {sum(d['status'] == 'retrying' for d in mine)}  waiting {len(busy)}",
                 flush=True,
             )
             if not busy:
+                break
+            if time.time() - t0 > args.deadline_min * 60:
+                timed_out = True
                 break
             time.sleep(10)
     finally:
         for c in clients:
             c.close()
-    wall = max(float(d["finished"]) for d in mine) - t0
     done = [d for d in mine if d["status"] == "done"]
+    if not done:
+        raise SystemExit(f"no file finished: {[(d['file'], d['status'], d.get('error', '')) for d in mine]}")
+    finished = [float(d["finished"]) for d in mine if d.get("finished")]
+    wall = (time.time() if timed_out else max(finished)) - t0
     chunks = sum(int(d["chunks"]) for d in done)
     result = {
         "files": len(files), "accounts": n, "rejected": len(rejected), "megabytes": round(size / 2**20, 1), "done": len(done),
@@ -104,6 +123,8 @@ def main() -> None:
         "slowest": sorted(((d["file"], float(d["parse_s"]) + float(d["embed_s"]) + float(d["index_s"]))
                            for d in done), key=lambda x: -x[1])[:5],
         "ocr_pages": sum(int(d.get("ocr_pages", 0)) for d in done),
+        "not_finished": [d["file"] + ": " + d["status"] for d in mine if d["status"] not in ("done", "failed")],
+        "timed_out": timed_out,
     }  # fmt: skip
     print(json.dumps(result, indent=1, ensure_ascii=False))
     if args.out:

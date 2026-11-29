@@ -79,13 +79,28 @@ function Uploads({ onAsk }) {
     setUploading(true);
     try {
       // in requests of 10: one request of 100 large files could outlast CloudFront's 60 s
+      // one failed request (a 502, an expired sign-in) must not drop the rest: each is
+      // sent, and the summary says which files did not go up
       const rejected = [];
+      const unsent = [];
+      let lastError = "";
       for (let i = 0; i < files.length; i += 10) {
-        const r = await api.upload(files.slice(i, i + 10));
-        rejected.push(...r.rejected);
+        const batch = files.slice(i, i + 10);
+        try {
+          const r = await api.upload(batch);
+          rejected.push(...r.rejected);
+        } catch (err) {
+          unsent.push(...batch.map((f) => f.name));
+          lastError = err.message;
+        }
         refresh();
       }
-      if (rejected.length) alert(rejected.map((x) => `${x.file}: ${uploadRejectionKo(x.reason)}`).join("\n"));
+      const notes = rejected.map((x) => `${x.file}: ${uploadRejectionKo(x.reason)}`);
+      if (unsent.length) {
+        notes.unshift(`${files.length}개 중 ${unsent.length}개를 보내지 못했습니다 (${lastError.slice(0, 120)}). 다시 선택해 올려 주세요:`,
+                      ...unsent.map((n) => `- ${n}`), "");
+      }
+      if (notes.length) alert(notes.join("\n"));
       setListOpen(true); // show the list so the progress is visible
     } catch (err) {
       alert(`업로드 실패: ${err.message}`);
@@ -159,6 +174,7 @@ export default function App({ user }) {
   const leaveConversation = () => { conversationEpoch.current += 1; setStreamingAnswer(null); };
   const openConversation = async (id) => {
     leaveConversation();
+    setScopeDocId(""); // "이 문서에 질문" belongs to the conversation it started
     latest.current = id;
     setConvId(id);
     setSource(null);
@@ -235,7 +251,7 @@ export default function App({ user }) {
         <Uploads onAsk={(id) => { leaveConversation(); latest.current = null; setScopeDocId(id); setConvId(null); setMessages([]); setSource(null);
                                   api.library().then(setLibrary).catch(() => {});
                                   setTimeout(() => document.querySelector(".ask input")?.focus(), 0); }} />
-        <button className="button ghost" onClick={() => { leaveConversation(); latest.current = null; setConvId(null); setMessages([]); setSource(null); }}>
+        <button className="button ghost" onClick={() => { leaveConversation(); latest.current = null; setScopeDocId(""); setConvId(null); setMessages([]); setSource(null); }}>
           + 새 대화
         </button>
         {convs.length > 0 && <div className="section-label">대화</div>}

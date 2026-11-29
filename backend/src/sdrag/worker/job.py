@@ -14,6 +14,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from sdrag.common.config import settings
 from sdrag.common.logs import log, user_hash
 from sdrag.common.text import is_korean
 from sdrag.ingest.chunk import chunk_structure, embed_input
@@ -102,6 +103,9 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
             deps.store.update_document(user, doc_id, stage=f"OCR {done}/{total}")
 
     try:
+        # first: a retry while the index cannot take chunks (minutes after a fresh deploy)
+        # must not pay for the OCR and the embeddings again
+        ensure_index(deps.client, deps.index, settings.embed_dims)
         parsed = parse(path, ocr=deps.ocr, progress=ocr_progress)
         t1 = time.perf_counter()
         full = "\n".join(b.text for b in parsed.blocks)
@@ -120,7 +124,6 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
         t2 = time.perf_counter()
         ocr = set(parsed.ocr_pages)
         deps.store.update_document(user, doc_id, stage="indexing")
-        ensure_index(deps.client, deps.index, len(vectors[0]))
         bulk_index(deps.client, deps.index,
                    [to_source(doc, c, v, ocr, owner=user) for c, v in zip(chunks, vectors, strict=True)])  # fmt: skip
         # an earlier try of this file may have indexed more chunks (its OCR read a page

@@ -12,15 +12,25 @@ D=../data/eval
 GEN=rehearsal_gen REAL=rehearsal_real SUPP=rehearsal_supp UNANS=rehearsal_unanswerable
 VERSION=rehearsal-final
 
+# repool writes the sets' checksums and its log: kept aside here and put back by --clean,
+# never reset from git (a real, uncommitted pooling of the test sets would be lost)
+KEEP=(SHA256SUMS results/repool.json)
+BACKUP=$D/.rehearsal-backup
+
 if [[ "${1:-}" == "--clean" ]]; then
+  [[ -d "$BACKUP" ]] || { echo "no $BACKUP: nothing to put back"; exit 1; }
   uv run python $E/rehearsal_sets.py --remove
   rm -rf "$D/results/retrieval-70docs/"rehearsal_* "$D/results/answers/$VERSION" \
          "$D/results/answers/yesno-$VERSION.csv"
-  git checkout -- "$D/SHA256SUMS" "$D/results/repool.json"  # repool records the sets it pooled
+  for f in "${KEEP[@]}"; do cp "$BACKUP/$(basename "$f")" "$D/$f"; done
+  rm -rf "$BACKUP"
   git status --short -- "$D"
   exit 0
 fi
 
+[[ -d "$BACKUP" ]] && { echo "$BACKUP exists: run --clean after the last rehearsal first"; exit 1; }
+mkdir -p "$BACKUP"
+for f in "${KEEP[@]}"; do cp "$D/$f" "$BACKUP/"; done
 uv run python $E/rehearsal_sets.py
 # 1. every system on every part (the list repool --final requires)
 SYSTEMS=$(uv run python -c "import sys; sys.path.insert(0, '$E'); from repool import FINAL_SYSTEMS; print(' '.join(FINAL_SYSTEMS))")

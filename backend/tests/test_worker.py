@@ -101,22 +101,26 @@ def _process(tmp_path, indices: Indices):
     d.save(path)
     store = MemoryStore()
     store.put_document("u1", {"id": "d1", "status": "queued"})
-    embedder = SimpleNamespace(embed=lambda texts: [[0.1] * 4 for _ in texts])
+    embedded = []
+    embedder = SimpleNamespace(
+        embed=lambda texts: embedded.append(len(texts)) or [[0.1] * 4 for _ in texts]
+    )
     deps = SimpleNamespace(store=store, client=mock.Mock(indices=indices), index="i",
                            embedder=embedder, ocr=None)  # fmt: skip
     with mock.patch.object(job, "bulk_index") as bulk:
         result = job.process("u1", "d1", path, "a.docx", deps)
-    return result, bulk.call_count
+    return result, bulk.call_count, embedded
 
 
 def test_the_worker_creates_a_missing_index_with_its_mapping_before_writing(tmp_path):
     # a write to a missing index made OpenSearch create it with guessed mappings
     indices = Indices("missing")
-    result, writes = _process(tmp_path, indices)
+    result, writes, _ = _process(tmp_path, indices)
     assert result["status"] == "done" and writes == 1 and indices.created == ["knn_vector"]
 
 
 def test_the_worker_waits_while_the_index_cannot_take_chunks(tmp_path):
     for indices in (Indices("dynamic"), Indices("missing", create_fails=True)):
-        result, writes = _process(tmp_path, indices)
+        result, writes, embedded = _process(tmp_path, indices)
         assert result["status"] == "retrying" and writes == 0
+        assert embedded == []  # checked before the paid steps, not after
