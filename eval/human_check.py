@@ -29,6 +29,8 @@ SETS = ("mixed_gen_test", "mixed_real_test", "mixed_gen_test_supplement")
 
 def export(version: str) -> None:
     out = RESULTS / version
+    if (out / "human-sheet.csv").exists():  # it may hold an hour or two of hand grading
+        raise SystemExit(f"{out / 'human-sheet.csv'} exists: move it away first to export again")
     rows = {
         r["qid"]: r
         for r in (

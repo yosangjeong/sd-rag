@@ -1699,6 +1699,37 @@ Fixed:
   far: every system pooled before was per article). A passage found in both indexes is
   added once.
 
+Then two more reviews of the paths that run for the first time on 12/1-12/4 (the test-set
+measurement and the deploy and ingest), with no model or AWS calls. No reported number
+changed. Fixed:
+- **Answer runs** (`eval/answers.py`): `--set fresh` reported the generated, real and
+  supplement items as one row; the summary now has a column for generated + real (the
+  supplement left out), each part, and the supplement apart. Rows are written as each
+  answer finishes and `--reuse` runs only the missing ones: before, one error after hours
+  of paid answers lost them all. A judge reply that is not a graded object counts as
+  "unparsed" instead of stopping the summary.
+- **Slices**: retrieval summaries gain a field slice (labor / real estate, from the gold
+  documents; it matches all 79 real items' own label), and `run_retrieval.py` given
+  several sets and no systems writes one summary over their stored rows (the generated
+  and real test sets together, weighted by question). `answer_slices.py` reads the test
+  run (by part, field, and the two reference answers' agreement); `yesno.py --count`
+  lists a run's yes/no openers for reading instead of re-asking old dev questions.
+- **MRR depth**: the rerank systems store their whole candidate pool (up to ~80), the
+  others 20, so a first hit below rank 20 counted for some systems only; MRR now looks at
+  the top 20 for all (the served system's dev MRR is unchanged: 0.9559, 0.9381).
+- **Overwrites**: `human_check.py export` and `yesno.py --count` refuse to replace a
+  sheet that may already hold hand grading.
+- **Index before the first write**: on a fresh deploy the API cannot create the index
+  while the nori package is still associating, and a worker's bulk write would then let
+  OpenSearch create it with guessed mappings (the vector as plain floats). The worker now
+  creates the index, or checks its vector mapping, before writing, and retries while it
+  cannot; the ingest stops on an index without the mapping.
+- **Deploy procedure** (the checklist): the eval gate and `CORPUS_BUCKET` come after the
+  corpus step (the gate reads the caches that step uploads; the bucket name is an App
+  stack output); the rehearsal turns off the Data stack's termination protection before
+  `cdk destroy` (the CI deploy does not pass `-c rehearsal=true`); the corpus archives
+  carry no macOS "._" files.
+
 Checked, not changed (in the limitations table of docs/design.md): two upload requests
 at once both read the same daily count; a worker whose final status write fails after
 boto's own retries on the last receive leaves the file "processing" (the chunk clean-up

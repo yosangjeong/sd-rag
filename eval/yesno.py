@@ -8,11 +8,18 @@ The answer prompt has a yes/no rule since; this shows whether the openers now ag
 with their bodies, read by hand (no judge: it missed them).
 
     cd backend && AWS_PROFILE=... uv run python ../eval/yesno.py
+
+On a new run, nothing is re-asked: `--count <version>` lists its stored answers that open
+with yes/no in yesno-<version>.csv, with an empty "flip" column to fill by reading
+(1: the opener contradicts the body).
+
+    cd backend && uv run python ../eval/yesno.py --count <version>
 """
 
 import csv
 import json
 import re
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 from evalset import DATA, load_items
@@ -30,7 +37,24 @@ RUNS = ["v11-final/labor_gen_dev2_sample.jsonl", "v11-final/realestate_gen_dev2.
         "v14-dates-digits-dev/labor_gen_dev2_sample.jsonl"]  # fmt: skip
 
 
+def count(version: str) -> None:
+    """The stored answers of one run that open with yes/no, for reading (no model calls)."""
+    folder = RESULTS / version
+    rows = [json.loads(x) for p in sorted(folder.glob("*.jsonl")) for x in p.read_text("utf-8").splitlines() if x]
+    rows = [r for r in rows if OPENER.match(r["answer"])]
+    out = RESULTS / f"yesno-{version}.csv"
+    if out.exists():  # it may hold the reading
+        raise SystemExit(f"{out} exists: move it away first")
+    with out.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["qid", "question", "answer", "flip"])
+        w.writerows([r["qid"], r["question"], r["answer"], ""] for r in rows)
+    print(f"{len(rows)} of the run's answers open with yes/no -> {out}")
+
+
 def main() -> None:
+    if sys.argv[1:2] == ["--count"]:
+        return count(sys.argv[2])
     old = {}  # qid -> (question, old answer, scope)
     for run in RUNS:
         for line in (RESULTS / run).open(encoding="utf-8"):

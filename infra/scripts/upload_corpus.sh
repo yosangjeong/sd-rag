@@ -7,6 +7,8 @@ set -euo pipefail
 bucket="$1"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# macOS tar adds an AppleDouble "._name" entry per file with extended attributes
+export COPYFILE_DISABLE=1
 tar -czf "$tmp/corpus.tgz" data/manifest.csv data/corpus
 tar -czf "$tmp/ocr.tgz" -C data/raw/cache ocr
 tar -czf "$tmp/embed.tgz" -C data/raw/cache embed

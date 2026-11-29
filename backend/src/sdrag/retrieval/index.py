@@ -89,12 +89,41 @@ def mappings(dims: int) -> dict:
     }
 
 
+class IndexNotReady(Exception):
+    """The index cannot take chunks yet: not created (the nori package still associating
+    after a fresh deploy) or created without our mapping."""
+
+
 def create_index(client: OpenSearch, name: str, dims: int, recreate: bool = False) -> None:
     if client.indices.exists(index=name):
         if not recreate:
+            check_mapping(client, name)
             return
         client.indices.delete(index=name)
     client.indices.create(index=name, body={"settings": SETTINGS, "mappings": mappings(dims)})
+
+
+def check_mapping(client: OpenSearch, name: str) -> None:
+    """An index OpenSearch made by itself (a bulk write before create_index) maps the
+    embedding as plain floats: vector search on it fails, so stop rather than fill it."""
+    props = next(iter(client.indices.get_mapping(index=name).values()))["mappings"].get(
+        "properties", {}
+    )
+    if props.get("embedding", {}).get("type") != "knn_vector":
+        raise IndexNotReady(
+            f"index {name} exists without the vector mapping: recreate it (ingest --recreate)"
+        )
+
+
+def ensure_index(client: OpenSearch, name: str, dims: int) -> None:
+    """Before a write: the index with our mapping, created now if missing, so a write never
+    lets OpenSearch create it with guessed (dynamic) mappings."""
+    try:
+        create_index(client, name, dims)
+    except IndexNotReady:
+        raise
+    except Exception as e:  # nori not associated yet, the node busy: try again later
+        raise IndexNotReady(f"cannot create index {name}: {type(e).__name__}: {e}") from e
 
 
 PUBLIC = "public"

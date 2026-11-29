@@ -40,6 +40,7 @@ from pathlib import Path
 
 from evalset import LLM_CACHE, disagreeing, doc_texts, load_items, score
 from opensearchpy import OpenSearch
+from sample_passages import set_docs
 
 from sdrag.agent.search import SearchAgent, add_agent_hits
 from sdrag.common.config import settings
@@ -161,12 +162,17 @@ def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
 DISAGREE = disagreeing()
 
 
+REALESTATE_DOCS = set_docs("realestate")
+
+
 def groups(item, texts) -> dict[str, str]:
-    """The report's breakdowns: question -> answer language, file type, kind."""
+    """The report's breakdowns: question -> answer language, file type, kind (generated
+    or real), field (from the gold documents; it matches every real item's meta.field)."""
     a_langs = "+".join(sorted(item.answer_langs(texts)))
     ftypes = "+".join(sorted(item.file_types(texts)))
+    field = "realestate" if any(g.doc_id in REALESTATE_DOCS for g in item.gold) else "labor"
     out = {"all": "all", "lang": f"{item.q_lang}->{a_langs}", "file_type": ftypes,
-           "kind": item.kind}  # fmt: skip
+           "kind": item.kind, "field": field}  # fmt: skip
     # generated items: do the writer's and the checker's answers agree (answer_agreement.py)
     if DISAGREE is not None and item.source.startswith("generated"):
         out["answers"] = "disagree" if item.qid in DISAGREE else "agree"
@@ -222,9 +228,39 @@ def to_markdown(summary: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def stored(folder: Path) -> dict[str, list[dict]]:
+    """A set's result rows per system label (an interrupted run's empty file left out)."""
+    results = {p.stem: [json.loads(x) for x in p.read_text("utf-8").splitlines() if x]
+               for p in sorted(folder.glob("*.jsonl"))}  # fmt: skip
+    return {k: v for k, v in results.items() if v}
+
+
+def combined_summary(sets: list[Path], out: Path | None, texts) -> None:
+    """One summary over several sets' stored rows (no searches): the generated and the
+    real test set reported together, weighted by question, latency percentiles over all
+    rows. Only systems run on every set are included."""
+    folders = [s.parent / "results" / "retrieval-70docs" / s.stem for s in sets]
+    per_set = [stored(f) for f in folders]
+    systems = sorted(set.intersection(*(set(r) for r in per_set)))
+    items = [it for s in sets for it in load_items(s)]
+    if len({it.qid for it in items}) != len(items):
+        raise SystemExit("the sets share question ids: cannot combine")
+    results = {k: [r for rs in per_set for r in rs[k]] for k in systems}
+    out = out or sets[0].parent / "results" / "retrieval-70docs" / "+".join(s.stem for s in sets)
+    out.mkdir(parents=True, exist_ok=True)
+    summary = summarize(results, items, texts)
+    (out / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False), "utf-8")
+    (out / "summary.md").write_text(to_markdown(summary), "utf-8")
+    skipped = sorted(set().union(*per_set) - set(systems))
+    print(to_markdown({s: {"all=all": v["all=all"]} for s, v in summary.items()}))
+    print(f"-> {out}" + (f"; not on every set, left out: {skipped}" if skipped else ""))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--set", type=Path, required=True)
+    parser.add_argument("--set", type=Path, nargs="+", required=True,
+                        help="several sets (no --systems): one summary over their stored rows, "
+                             "e.g. the generated and real test sets together")  # fmt: skip
     parser.add_argument("--systems", nargs="*", default=[], help="none: only rebuild the summary")
     parser.add_argument(
         "--out", type=Path, help="default: ../data/eval/results/retrieval-70docs/<set name>"
@@ -237,8 +273,13 @@ def main() -> None:
                     help="cache translation, jurisdiction and statute-terms replies (LLM_CACHE), "
                          "so runs comparing rerankers share them")  # fmt: skip
     args = parser.parse_args()
-    items = load_items(args.set)
     texts = doc_texts()
+    if len(args.set) > 1:
+        if args.systems:
+            raise SystemExit("several sets: summary only (run the systems per set)")
+        return combined_summary(args.set, args.out, texts)
+    args.set = args.set[0]
+    items = load_items(args.set)
     out = args.out or args.set.parent / "results" / "retrieval-70docs" / args.set.stem
     out.mkdir(parents=True, exist_ok=True)
     client = OpenSearch(hosts=[settings.opensearch_url], timeout=60)
@@ -257,11 +298,7 @@ def main() -> None:
         )
         print(f"{label}: done ({len(rows)} questions)")
     # the summary covers every system run on this set so far, not only this run's
-    results = {
-        p.stem: [json.loads(x) for x in p.read_text("utf-8").splitlines() if x]
-        for p in sorted(out.glob("*.jsonl"))
-    }
-    results = {k: v for k, v in results.items() if v}  # an interrupted run leaves an empty file
+    results = stored(out)
     summary = summarize(results, items, texts)
     (out / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False), "utf-8")
     (out / "summary.md").write_text(to_markdown(summary), "utf-8")

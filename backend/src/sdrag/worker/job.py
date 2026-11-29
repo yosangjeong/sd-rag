@@ -19,7 +19,7 @@ from sdrag.common.text import is_korean
 from sdrag.ingest.chunk import chunk_structure, embed_input
 from sdrag.ingest.corpus import CorpusDoc
 from sdrag.ingest.parse import UnreadableFile, parse, sniff_format
-from sdrag.retrieval.index import bulk_index, to_source
+from sdrag.retrieval.index import IndexNotReady, bulk_index, ensure_index, to_source
 
 ALLOWED = {".pdf", ".docx", ".hwpx"}
 
@@ -37,6 +37,8 @@ def _transient(e: Exception) -> bool:
     # unreachable or timed out even after botocore's own retries (Titan, DynamoDB, S3);
     # BedrockVisionOcr and TextractOcr already count these as transient
     if isinstance(e, SearchConnectionError | BotoConnectionError | HTTPClientError):
+        return True
+    if isinstance(e, IndexNotReady):  # minutes after a fresh deploy (nori), or until fixed
         return True
     if isinstance(e, OcrError):
         return e.transient
@@ -118,6 +120,7 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
         t2 = time.perf_counter()
         ocr = set(parsed.ocr_pages)
         deps.store.update_document(user, doc_id, stage="indexing")
+        ensure_index(deps.client, deps.index, len(vectors[0]))
         bulk_index(deps.client, deps.index,
                    [to_source(doc, c, v, ocr, owner=user) for c, v in zip(chunks, vectors, strict=True)])  # fmt: skip
         # an earlier try of this file may have indexed more chunks (its OCR read a page

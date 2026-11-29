@@ -67,3 +67,56 @@ def test_a_final_failure_writes_the_ingest_line_like_every_outcome():
             _run(receives, result)
         ingest = [c.kwargs for c in log.call_args_list if c.args == ("ingest",)]
         assert len(ingest) == 1 and ingest[0]["status"] == "failed" and ingest[0]["doc_id"] == "d1"
+
+
+class Indices:
+    """Just enough of client.indices: an index that is missing, ours, or one OpenSearch
+    made by itself from a write (dynamic mapping: the vector as plain floats)."""
+
+    def __init__(self, state: str, create_fails: bool = False) -> None:
+        self.state, self.create_fails, self.created = state, create_fails, []
+
+    def exists(self, index):
+        return self.state != "missing"
+
+    def create(self, index, body):
+        if self.create_fails:  # the nori package still associating after a deploy
+            raise RuntimeError("failed to find analyzer [nori]")
+        self.created.append(body["mappings"]["properties"]["embedding"]["type"])
+        self.state = "ours"
+
+    def get_mapping(self, index):
+        kind = "knn_vector" if self.state == "ours" else "float"
+        return {index: {"mappings": {"properties": {"embedding": {"type": kind}}}}}
+
+
+def _process(tmp_path, indices: Indices):
+    from docx import Document
+
+    from sdrag.worker import job
+
+    path = tmp_path / "a.docx"
+    d = Document()
+    d.add_paragraph("제1조(목적) 이 법은 근로조건의 기준을 정한다.")
+    d.save(path)
+    store = MemoryStore()
+    store.put_document("u1", {"id": "d1", "status": "queued"})
+    embedder = SimpleNamespace(embed=lambda texts: [[0.1] * 4 for _ in texts])
+    deps = SimpleNamespace(store=store, client=mock.Mock(indices=indices), index="i",
+                           embedder=embedder, ocr=None)  # fmt: skip
+    with mock.patch.object(job, "bulk_index") as bulk:
+        result = job.process("u1", "d1", path, "a.docx", deps)
+    return result, bulk.call_count
+
+
+def test_the_worker_creates_a_missing_index_with_its_mapping_before_writing(tmp_path):
+    # a write to a missing index made OpenSearch create it with guessed mappings
+    indices = Indices("missing")
+    result, writes = _process(tmp_path, indices)
+    assert result["status"] == "done" and writes == 1 and indices.created == ["knn_vector"]
+
+
+def test_the_worker_waits_while_the_index_cannot_take_chunks(tmp_path):
+    for indices in (Indices("dynamic"), Indices("missing", create_fails=True)):
+        result, writes = _process(tmp_path, indices)
+        assert result["status"] == "retrying" and writes == 0

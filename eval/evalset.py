@@ -273,15 +273,20 @@ class Scores:
 
     span_recall: dict[int, float]  # k -> share of units found in the top k
     span_hit: dict[int, float]  # k -> 1 if a relevant chunk is in the top k
-    span_mrr: float  # 1 / rank of the first relevant chunk (0 if none in the list)
+    span_mrr: float  # 1 / rank of the first relevant chunk in the top MRR_DEPTH (else 0)
     span_ndcg10: float  # binary gain per unit, at the rank it is first found
     doc_hit: dict[int, float]
 
 
 KS = (1, 3, 5, 10, 20)
+# MRR looks at the same depth for every system: the rerank rows keep their whole
+# candidate pool (up to ~80), the others 20, so a hit at rank 50 counted for some only
+MRR_DEPTH = 20
 
 
 def score(retrieved: list[dict], gold: list[Gold], also: list[Gold] = (), ks=KS) -> Scores:
+    if not gold:  # an unanswerable item has no span to find
+        raise ValueError("no gold span: unanswerable items are not scored for retrieval")
     relevant = [*gold, *also]
     units = [relevant] if len(gold) == 1 else [[g] for g in gold]
     found_at = [  # rank at which each unit is first found
@@ -298,7 +303,7 @@ def score(retrieved: list[dict], gold: list[Gold], also: list[Gold] = (), ks=KS)
     return Scores(
         span_recall={k: sum(1 for f in found_at if f and f <= k) / len(units) for k in ks},
         span_hit={k: float(bool(first and first <= k)) for k in ks},
-        span_mrr=1 / first if first else 0.0,
+        span_mrr=1 / first if first and first <= MRR_DEPTH else 0.0,
         span_ndcg10=dcg / idcg,
         doc_hit={k: float(bool(doc_rank and doc_rank <= k)) for k in ks},
     )

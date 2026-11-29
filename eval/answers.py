@@ -24,6 +24,7 @@ import datetime as dt
 import json
 import random
 import statistics
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
@@ -39,6 +40,9 @@ from sdrag.retrieval.embed import TitanEmbedder
 from sdrag.service import RagService
 
 RESULTS = DATA / "eval" / "results" / "answers"
+# --set fresh: (file, part); the supplement is never in the combined column
+FRESH_PARTS = (("mixed_gen_test", "generated"), ("mixed_real_test", "real"),
+               ("mixed_gen_test_supplement", "supplement"))  # fmt: skip
 JUDGE_MODEL = "deepseek.v3.2"
 SEED = 20261112
 
@@ -78,7 +82,9 @@ def sample(items, texts, n: int):
 
 
 def judge(llm, system: str, user: str) -> dict:
-    return parse_json(llm.complete(system, user, max_tokens=300).text) or {"grade": "unparsed"}
+    out = parse_json(llm.complete(system, user, max_tokens=300).text)
+    # a list or a reply without a grade must not stop the summary after a paid run
+    return out if isinstance(out, dict) and isinstance(out.get("grade"), str) else {"grade": "unparsed"}
 
 
 def main() -> None:
@@ -98,6 +104,7 @@ def main() -> None:
                     help="keep the version's existing result files, run only what is missing")  # fmt: skip
     args = parser.parse_args()
     texts = doc_texts()
+    part_of: dict[str, str] = {}  # qid -> part of the set, for the summary's columns
     if args.set == "labor":
         test = sample(load_items(DATA / "eval" / "labor_gen_dev2.jsonl"), texts, args.n or 100)
         unanswerable = load_items(DATA / "eval" / "labor_real_dev2_unanswerable.jsonl")
@@ -105,13 +112,13 @@ def main() -> None:
         test = sample(load_items(DATA / "eval" / "realestate_gen_dev2.jsonl"), texts, args.n or 100)
         unanswerable = load_items(DATA / "eval" / "realestate_real_dev2_unanswerable.jsonl")
     elif args.set == "fresh":  # every reported answer number (2026-11-29): the untouched set
-        test = load_items(DATA / "eval" / "mixed_gen_test.jsonl")
-        # its supplement (scanned tables, US statute + regulation pairs; 2026-11-29)
-        supplement_path = DATA / "eval" / "mixed_gen_test_supplement.jsonl"
-        test += load_items(supplement_path) if supplement_path.exists() else []
-        # its real-question part, once collected
-        real_path = DATA / "eval" / "mixed_real_test.jsonl"
-        test += load_items(real_path) if real_path.exists() else []
+        # generated, real, and the supplement (scanned tables, US statute + regulation
+        # pairs; reported apart: its overlap rule is looser), each row tagged with its part
+        test = []
+        for name, part in FRESH_PARTS:
+            items = load_items(DATA / "eval" / f"{name}.jsonl")
+            part_of |= {it.qid: part for it in items}
+            test += items
         if args.n is not None:  # a sample spread over language and file type
             test = sample(test, texts, args.n)
         unanswerable_path = DATA / "eval" / "mixed_real_test_unanswerable.jsonl"
@@ -149,6 +156,8 @@ def main() -> None:
                "rewritten_for": ans.rewritten_for, "unchecked_figures": ans.unchecked_figures,
                "latency_ms": round(reply.latency_ms),
                "tokens": [reply.input_tokens, reply.output_tokens]}  # fmt: skip
+        if it.qid in part_of:
+            row["part"] = part_of[it.qid]
         if not answerable:
             row["decline"] = judge(
                 jllm, DECLINE_SYSTEM, f"Question: {it.question}\n\nAnswer: {ans.text}"
@@ -193,19 +202,33 @@ def main() -> None:
         "fresh": ("mixed_test", "mixed_test_unanswerable"),
     }[args.set]
 
-    def kept(name: str) -> list[dict] | None:
+    def run_all(name: str, items, answerable: bool) -> list[dict]:
+        """Each row is appended to the file as it finishes, so an error after hours of
+        paid answers loses nothing; --reuse keeps the rows there and runs only the rest."""
         path = OUT / f"{name}.jsonl"
+        done = {}
         if args.reuse and path.exists():
-            return [json.loads(x) for x in path.read_text("utf-8").splitlines() if x]
-        return None
+            done = {r["qid"]: r for r in (json.loads(x) for x in path.read_text("utf-8").splitlines() if x)}
+        else:
+            path.write_text("", "utf-8")
+        lock = threading.Lock()
 
-    with ThreadPoolExecutor(args.workers) as ex:
-        rows = kept(names[0]) or list(ex.map(lambda it: run(it, True), test))
-        un = kept(names[1]) or list(ex.map(lambda it: run(it, False), unanswerable))
-    for name, rs in zip(names, (rows, un), strict=True):
-        (OUT / f"{name}.jsonl").write_text(
-            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rs), "utf-8"
-        )
+        def one(it) -> dict:
+            row = run(it, answerable)
+            with lock, path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            return row
+
+        todo = [it for it in items if it.qid not in done]
+        print(f"{name}: {len(done)} kept, {len(todo)} to run", flush=True)
+        with ThreadPoolExecutor(args.workers) as ex:
+            new = {r["qid"]: r for r in ex.map(one, todo)}
+        rows = [done.get(it.qid) or new[it.qid] for it in items]  # the set's order
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
+        return rows
+
+    rows = run_all(names[0], test, True)
+    un = run_all(names[1], unanswerable, False)
 
     def share(rs, key):
         if not rs:
@@ -216,14 +239,33 @@ def main() -> None:
     # generated items whose two answers disagree are reported apart, never removed
     # (eval/answer_agreement.py); real questions have one answer and always count
     disagree = disagreeing() or set()
-    agree = [r for r in rows if r["qid"] not in disagree]
-    agree_line = (
-        [
-            f"| correctness, without items whose two answers disagree ({len(agree)} of {len(rows)}) | {share(agree, 'correct')} |"
-        ]
-        if disagree
-        else []
-    )
+
+    def measures(rs, un_rs) -> list[tuple[str, str]]:
+        agree = [r for r in rs if r["qid"] not in disagree]
+        lat = [r["latency_ms"] for r in rs + un_rs]
+        return [
+            ("correctness (vs reference)", share(rs, "correct")),
+            ("correctness, judge v4 (whole articles)", share([r for r in rs if "correct_v4" in r], "correct_v4")),
+            ("groundedness (vs cited sources)", share(rs, "grounded")),
+            *([("correctness, without items whose two answers disagree", f"{share(agree, 'correct')} ({len(agree)} of {len(rs)})")]
+              if disagree else []),
+            ("a citation overlaps the gold", f"{sum(r['citation_hit'] for r in rs) / len(rs):.0%}" if rs else "-"),
+            ("unanswerable: declined", share(un_rs, "decline")),
+            ("latency p50", f"{statistics.median(lat) / 1000:.1f} s" if lat else "-"),
+            ("items", f"{len(rs)} + {len(un_rs)} unanswerable"),
+        ]  # fmt: skip
+
+    # columns: the whole set, then each part (--set fresh); the supplement stays out of
+    # the combined column, as it is reported apart
+    columns = {"Result": (rows, un)}
+    if part_of:
+        part = lambda r: part_of.get(r["qid"], "")
+        columns = {"generated + real": ([r for r in rows if part(r) != "supplement"], un),
+                   "generated": ([r for r in rows if part(r) == "generated"], []),
+                   "real": ([r for r in rows if part(r) == "real"], un),
+                   "supplement (apart)": ([r for r in rows if part(r) == "supplement"], [])}  # fmt: skip
+    table = {name: measures(*v) for name, v in columns.items()}
+    labels = [label for label, _ in next(iter(table.values()))]
     lines = [
         (
             "# Answer quality (served pipeline: wide pool + rerank + "
@@ -236,15 +278,12 @@ def main() -> None:
             f"corpus does not answer. Judge: {JUDGE_MODEL} (prompts in eval/answers.py)."
         ),
         "",
-        "| Measure | Result |",
-        "|---|---|",
-        f"| correctness (vs reference) | {share(rows, 'correct')} |",
-        f"| correctness, judge v4 (whole articles) | {share([r for r in rows if 'correct_v4' in r], 'correct_v4')} |",
-        f"| groundedness (vs cited sources) | {share(rows, 'grounded')} |",
-        *agree_line,
-        f"| a citation overlaps the gold | {sum(r['citation_hit'] for r in rows) / max(len(rows), 1):.0%} |",
-        f"| unanswerable: declined | {share(un, 'decline')} |",
-        f"| latency p50 | {statistics.median(r['latency_ms'] for r in rows + un) / 1000:.1f} s |",
+        "| Measure | " + " | ".join(table) + " |",
+        "|---|" + "---|" * len(table),
+        *(
+            f"| {label} | " + " | ".join(dict(m)[label] for m in table.values()) + " |"
+            for label in labels
+        ),
     ]
     summary = f"summary-{args.set}.md"
     (OUT / summary).write_text("\n".join(lines) + "\n", "utf-8")
