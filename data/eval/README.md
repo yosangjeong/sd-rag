@@ -144,7 +144,8 @@ the judge) were done by Claude Code (the AI coding assistant this project was bu
 better-informed model's reading, not a human one.
 
 Answer grading compares an answer with the item's reference answer (written by the
-question model). Every item used for answer grading was checked (`eval/check_items.py`,
+checking model, DeepSeek, from the question and the gold passage alone; the question
+model's own answer is kept only as a fallback, and no item needs it). Every item used for answer grading was checked (`eval/check_items.py`,
 gpt-oss; its flags were then checked against the statutes by Claude Code); the 8
 found faulty, with reasons, are in `item_flags.json`. A random sample graded the same
 way found 2 of them, so about 5-10% of
