@@ -24,6 +24,7 @@ real_re, real_re_unanswerable, real_heldout, fresh_test.
 | `realestate_real_unanswerable.jsonl` | 30 | real-estate real questions the corpus does not answer | the answer should decline |
 | `mixed_real_heldout.jsonl` | 33 | real questions collected 11-14 on topics no other set uses, both fields (+ 64 unanswerable in `mixed_real_heldout_unanswerable.json`) | reported; closest to held-out before the fresh set, not clean (see README) |
 | `mixed_gen_fresh.jsonl` | 396 | generated 2026-11-28 (rebuilt 11-29) from all 70 documents, no article shared with any other set, each field in its own wording | scored **once**, at the final deploy, on the final code (untouched until then; the CI gate never reads it) |
+| `mixed_gen_fresh_supplement.jsonl` | 19 | generated 2026-11-29: what the fresh set lacks, scanned table rows and US statute + regulation pairs; no passage overlapping any other set's span | scored with the fresh set, **once** |
 | `mixed_real_fresh.jsonl` | 79 | real questions from FAQ pages no other set used (2026-11-29), both fields, + 21 unanswerable in `mixed_real_fresh_unanswerable.jsonl`; candidates in `mixed_real_fresh_candidates.csv` | the real-question part of the untouched set: scored **once**, at the final deploy |
 | `unseen.jsonl`, `similar.jsonl` | 35, 60 | uploaded documents outside the corpus (below) | reported |
 | `labor_real_candidates.csv`, `realestate_real_candidates.csv` | | the real questions as collected | input of the real sets |
@@ -256,6 +257,32 @@ passages left after the exclusion are boilerplate the generator skips. No scanne
 in it: all 15 scanned tables are in annexes that a tuning item already answers from, so
 scanned tables are reported from the earlier test sets only. Rules for scoring it:
 `docs/decisions.md`, "A fresh test set".
+
+## mixed_gen_fresh_supplement.jsonl (scanned tables and US pairs, 2026-11-29)
+
+The fresh set has no scanned-table item and only Korean two-passage items. This
+supplement, by the same three stages (`--set supplement`, seed 20261129), all test, adds:
+
+- **table**: every two-row window of a scanned table that overlaps no gold or also span of
+  any set (fresh included);
+- **multi**: a US Code passage starting at the subsection a CFR passage cites, with that CFR
+  passage (asked as "a US statute and the regulation that interprets or implements it");
+  at most 3 per (CFR part, Code section); the item's cell is the regulation's.
+
+The exclusion is by passage, not by article as for the fresh set: tuning items saw other
+rows of the same scanned tables and other passages of the same Code sections (by
+article, nothing was left).
+
+34 passages (15 table windows, 19 pairs) -> 19 passed generation and the check -> 19 kept.
+
+| | items |
+|---|---|
+| kind / file type | table 14 (Korean scan: equal-employment decree 9, commercial-lease decree 5), multi 5 (US PDF: 29 CFR 516, 541, 778 with 29 U.S.C. ch. 8) |
+| question -> answer language | ko->ko 8, en->ko 6, en->en 3, ko->en 2 |
+| field | labor 14, real estate 5 |
+
+Answer agreement: 18 same, 1 apart (s0016, the reference checked and right). Too small
+to report on its own beyond the two slices it fills; `answers.py --set fresh` includes it.
 
 ## mixed_real_fresh.jsonl (the untouched set's real questions, 2026-11-29)
 

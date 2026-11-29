@@ -1582,6 +1582,43 @@ set and mark a correct answer or retrieval wrong (f0002 is one: "what is request
   216(b), elr-061's in the lease acts' successor clause); the gold spans stay as hashed,
   and these are known limits of pooling.
 
+## A supplement to the fresh set (2026-11-29)
+
+The fresh set has no scanned-table item (every scanned annex holds a tuning item's
+answer, and the fresh rule leaves out whole annexes) and its two-passage items are all
+Korean act + decree pairs. A small supplement, also all test and also made before any
+scoring, covers both (`sample_passages.py --set supplement`, seed 20261129, then
+`generate_qa.py` and `finalize_qa.py --set supplement`, the same models and prompts;
+`data/eval/mixed_gen_fresh_supplement.jsonl`, hash in `SHA256SUMS`):
+
+- **Exclusion is passage-level**, looser than the fresh set's article-level rule: a
+  passage must not share a character with any gold or also span of any set (the fresh
+  set included), but tuning items did see other rows of the same scanned tables and
+  other passages of the same US Code sections. Under the article rule nothing was left.
+- **Scanned tables**: every free two-row window of a scanned table (15: equal
+  employment decree, commercial lease decree, one Federal Register notice).
+- **US pairs**: a US Code passage starting at the subsection a regulation passage cites
+  ("29 U.S.C. 207(e)", or the Act's own numbers: FLSA "section 7(", FMLA "section 102"),
+  and that regulation passage; citations in "Authority:" lines and tables of contents
+  are skipped, at most 3 pairs per (CFR part, Code section), each Code passage in one
+  pair. Only 19 pairs were left (about 45 were planned): most cited places are already
+  a set's span. Taking a section's first free passage instead gave 41 pairs, but 35
+  failed generation or the check (the two passages were unrelated). The generator's
+  rule for these: "Passage 1 is from a US statute; passage 2 is the regulation that
+  interprets or implements it" (the Korean rule unchanged).
+
+34 passages -> 19 passed generation and the check (7 skipped, 4 quotes not found, 3
+answerable from one passage, 1 partial) -> 19 after cleaning and the tuning check:
+**table 14 (Korean scan), multi 5 (US statute + regulation, PDF)**; ko->ko 8, en->ko 6,
+en->en 3, ko->en 2; labor 14, real estate 5. The one English scanned table and every
+real-estate US pair were dropped. Answer agreement: 18 same, 1 writer's answer wrong
+(s0016; the reference was checked against 29 CFR 516.1 and is right, no correction).
+Two pooled also-spans fall on fresh-set items' answers, asked in the other language, so
+neither is a duplicate under the cleaning rule. It is scored with the fresh set
+(`answers.py --set fresh` loads it; `run_retrieval.py --set` it as its own file) and
+reported as its own row, too small for anything but the two slices it fills. Under $0.20
+of model calls.
+
 ## Constraints that shaped the above
 
 - AWS project on the free plan, single Region ap-southeast-2, no cross-Region
