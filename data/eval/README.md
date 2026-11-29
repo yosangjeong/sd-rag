@@ -159,6 +159,13 @@ has a third family (gpt-oss) compare them for every generated item; the verdicts
 answer results are reported in full and without the items whose answers disagree
 (the `answers=agree` / `answers=disagree` cells of the retrieval summaries, and a
 correctness row in the answer summaries).
+
+The real questions keep their FAQ titles only, so they came without a reference
+answer; `real_references.json` holds one per answerable real question, written by the
+same checking model from the question and the gold passage alone
+(`eval/real_references.py`). The reference a grading run uses is chosen in one place,
+`evalset.reference`: a correction in `reference_fixes.json`, else the checker's answer,
+else the question model's, else the real question's.
 The correctness judge's prompts and its agreement with the reference grading:
 `eval/judges.py`, `results/answers/judge-agreement.md`.
 

@@ -27,7 +27,7 @@ import statistics
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
-from evalset import DATA, LLM_CACHE, Item, disagreeing, doc_texts, load_items, overlaps
+from evalset import DATA, LLM_CACHE, Item, disagreeing, doc_texts, load_items, overlaps, reference
 from judges import correct_prompt, correct_user, correct_user_v3, wide_passage
 from sample_passages import set_docs
 
@@ -79,10 +79,6 @@ def sample(items, texts, n: int):
 
 def judge(llm, system: str, user: str) -> dict:
     return parse_json(llm.complete(system, user, max_tokens=300).text) or {"grade": "unparsed"}
-
-
-# reference answers corrected against the statutes (data/eval/reference_fixes.json)
-REF_FIXES = json.loads((DATA / "eval" / "reference_fixes.json").read_text("utf-8"))["fixes"]
 
 
 def main() -> None:
@@ -159,8 +155,7 @@ def main() -> None:
         row["citation_hit"] = any(
             overlaps(vars(c), s) for c in ans.citations for s in [*it.gold, *it.also]
         )
-        ref = (REF_FIXES.get(it.qid, {}).get("reference")
-               or it.meta.get("check_answer") or it.meta.get("answer", ""))  # fmt: skip
+        ref = reference(it)  # evalset.reference: fixes, then checker, writer, real
         sources = [(c.n, texts[c.doc_id].text[c.start : c.end]) for c in ans.citations]
         # judge v3 (eval/judges.py) also sees the cited sources and today's date; v2 is
         # kept beside it so this version compares with the earlier ones

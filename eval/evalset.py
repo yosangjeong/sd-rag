@@ -226,6 +226,24 @@ def locate(text: str, quote: str) -> tuple[int, int] | None:
 # ---------- scoring ----------
 
 
+def reference(item: "Item") -> str:
+    """The reference answer answer grading uses: a correction checked against the statutes
+    (reference_fixes.json), else the checker's answer (generated items), else the
+    question writer's, else the one written for a real question (real_references.py)."""
+    global _REFS
+    if _REFS is None:
+        _REFS = {}
+        for name, key in (("reference_fixes.json", "fixes"), ("real_references.json", "refs")):
+            path = DATA / "eval" / name
+            _REFS[name] = json.loads(path.read_text("utf-8"))[key] if path.exists() else {}
+    fix = _REFS["reference_fixes.json"].get(item.qid, {}).get("reference")
+    return (fix or item.meta.get("check_answer") or item.meta.get("answer")
+            or _REFS["real_references.json"].get(item.qid, ""))  # fmt: skip
+
+
+_REFS: dict | None = None
+
+
 def disagreeing() -> set[str] | None:
     """Generated items whose two independent answers disagree (eval/answer_agreement.py);
     reported apart, never removed. None until that check has run."""
