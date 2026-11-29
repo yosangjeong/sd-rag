@@ -40,8 +40,10 @@ SEED = 20261112
 # change and scored once, on the final system, its passages drawn from articles no
 # other set's gold or also span is in (the earlier test sets were read and analysed,
 # and the 11-14 real questions share gold passages with tuning items)
-SETS = ("labor", "realestate", "fresh")
-SEEDS = {"fresh": 20261128}
+# "supplement" (2026-11-29): a small all-test addition to the fresh set for what it lacks,
+# scanned table rows and US statute + regulation pairs (supplement() below)
+SETS = ("labor", "realestate", "fresh", "supplement")
+SEEDS = {"fresh": 20261128, "supplement": 20261129}
 
 
 def out_path(name: str):
@@ -71,7 +73,11 @@ TARGET_FRESH = {
     ("ko", "pdf"): 50, ("ko", "hwpx"): 50, ("ko", "docx"): 50, ("ko", "scan"): 40,
     ("en", "pdf"): 180, ("en", "scan"): 30,
 }  # fmt: skip
-TARGETS = {"labor": TARGET_LABOR, "realestate": TARGET_REALESTATE, "fresh": TARGET_FRESH}
+# the supplement takes every free scanned table window and every US pair it finds (up to
+# US_PAIRS), so its "targets" are only the passages drawn, for finalize_qa's report
+TARGET_SUPPLEMENT = {("ko", "scan"): 14, ("en", "scan"): 1, ("en", "pdf"): 19}
+TARGETS = {"labor": TARGET_LABOR, "realestate": TARGET_REALESTATE, "fresh": TARGET_FRESH,
+           "supplement": TARGET_SUPPLEMENT}  # fmt: skip
 RESERVE = 1.6
 CROSS = {"ko": 0.33, "en": 0.45}
 TABLE_SHARE, MULTI_SHARE = 0.15, 0.12
@@ -172,7 +178,7 @@ def used_units(texts: dict[str, DocText]) -> set[tuple[str, str | None]]:
 
     spans = []
     for path in sorted((DATA / "eval").glob("*.jsonl")):
-        if path.name == "mixed_gen_fresh.jsonl":  # its own output, once written
+        if path.name in ("mixed_gen_fresh.jsonl", SUPPLEMENT_FILE):  # its own output, and later
             continue
         try:
             items = load_items(path)
@@ -189,6 +195,152 @@ def used_units(texts: dict[str, DocText]) -> set[tuple[str, str | None]]:
             if b.start < g.end and g.start < b.end:
                 used.add((d.id, b.heading))
     return used
+
+
+def used_spans(texts: dict[str, DocText]) -> dict[str, list[tuple[int, int]]]:
+    """Per document, the (start, end) of every gold and also span of every existing set
+    (data/eval/*.jsonl, the fresh set included): no supplement passage overlaps one."""
+    from evalset import DATA, load_items
+
+    out = defaultdict(list)
+    for path in sorted((DATA / "eval").glob("*.jsonl")):
+        if path.name == SUPPLEMENT_FILE:  # its own output, once written
+            continue
+        try:
+            items = load_items(path)
+        except KeyError:  # unseen / similar: uploaded documents, not in the corpus
+            continue
+        for it in items:
+            for g in [*it.gold, *it.also]:
+                if g.doc_id in texts:
+                    out[g.doc_id].append((g.start, g.end))
+    return out
+
+
+SUPPLEMENT_FILE = "mixed_gen_fresh_supplement.jsonl"
+# citations from a CFR passage to the US Code section it implements: an explicit
+# "29 U.S.C. 207(e)", or the Act's own section numbers, mapped to the Code: the FLSA
+# regulations' "section 7(" -> 29 U.S.C. 207, the FMLA's "section 102" -> 29 U.S.C. 2612
+RE_USC = re.compile(r"(\d+) U\.S\.C\. (\d+[a-z]?)((?:\([a-z0-9]+\))*)")
+RE_FLSA = re.compile(r"\bsection (\d{1,2})((?:\([a-z0-9]+\))+)")
+RE_FMLA = re.compile(r"\bsection (1\d\d)(?!\d)((?:\([a-z0-9]+\))*)")
+FLSA_REGS = {"us-cfr29-778", "us-cfr29-785", "us-cfr29-516", "us-cfr29-541"}
+US_PAIRS, PER_SECTION = 45, 3  # pairs drawn; at most so many per (CFR part, Code section)
+
+
+def cites(doc_id: str, text: str, s: int, e: int) -> list[tuple[str, str, str]]:
+    """(title, section, subsection marker) of the US Code sections a passage cites, in
+    text order; not in an "Authority:" line or a table of contents (they cite whole
+    parts, and the generator skips them)."""
+    found = [(m.start(), m.group(1), m.group(2), m.group(3)) for m in RE_USC.finditer(text, s, e)]
+    if doc_id in FLSA_REGS:
+        found += [(m.start(), "29", f"2{int(m.group(1)):02d}", m.group(2))
+                  for m in RE_FLSA.finditer(text, s, e) if int(m.group(1)) < 20]  # fmt: skip
+    if doc_id == "us-cfr29-825":
+        found += [(m.start(), "29", str(2510 + int(m.group(1))), m.group(2))
+                  for m in RE_FMLA.finditer(text, s, e)]  # fmt: skip
+
+    def listing(i: int) -> bool:  # an "Authority:" line, or a table of contents' entry
+        line = text[text.rfind("\n", 0, i) + 1 : i]
+        return (
+            "uthority" in line or "UTHORITY" in line or bool(re.match(r"\d{3}\.\d+[a-z]? ", line))
+        )
+
+    return [(t, sec, mark) for i, t, sec, mark in sorted(found) if not listing(i)]
+
+
+def us_multi_pairs(texts: dict[str, DocText], free, rng: random.Random) -> list[dict]:
+    """(US Code passage, CFR passage that cites its section) pairs, both free, about
+    US_PAIRS of them round-robin over the CFR parts. The Code passage is the one holding
+    the cited place (target below); a citation whose place is in an existing set's span
+    is passed over: another passage of the section is mostly unrelated (taking the
+    section's first free passage instead, 35 of 41 pairs failed generation or the check).
+    A Code passage overlaps no other pair's (two items sharing a gold passage would be
+    cleaned out as the same answer)."""
+    all_sections = defaultdict(list)  # (title, section) -> its passages, in text order
+    for d in texts.values():
+        if m := re.match(r"us-usc(\d+)-", d.id):
+            for p in text_passages(d):
+                if sec := re.match(r"§\s*(\d+[a-z]?)\b", p["heading"]):
+                    all_sections[(m.group(1), sec.group(1))].append(p)
+    sections = {k: ps for k, ps in all_sections.items() if any(free(p) for p in ps)}
+    by_cfr: dict[str, list] = {}  # CFR part -> (free passage, the sections it cites)
+    for d in sorted(texts.values(), key=lambda d: d.id):
+        if d.id.startswith("us-cfr"):
+            ps = [p for p in text_passages(d) if free(p)]
+            ps = [(p, c) for p in ps if (c := [x for x in cites(d.id, d.text, p["start"], p["end"])
+                                               if (x[0], x[1]) in sections])]  # fmt: skip
+            by_cfr[d.id] = rng.sample(ps, len(ps))
+    pairs, taken, per = [], set(), Counter()
+
+    def target(title: str, sec: str, mark: str) -> dict | None:
+        """A passage of the Code section that starts at the cited place: each marker of
+        "(a)(1)" found in turn (the first at a line start before its capitalized
+        heading, the next ones at a line start after it; the section's start when it
+        cites the section only), cut like the other passages (at most MAX_TOKENS).
+        None when it overlaps an existing set's span or an earlier pair's."""
+        ps = all_sections[(title, sec)]
+        law = texts[ps[0]["doc_id"]].text
+        start, end = ps[0]["start"], ps[-1]["end"]
+        for i, m in enumerate(re.findall(r"\([a-z0-9]+\)", mark)):
+            tail = r"\s+[A-Z‘]" if i == 0 else r"\s"
+            hit = re.compile(rf"(^|\n)({re.escape(m)}{tail})").search(
+                law, start, end if i == 0 else min(end, start + 3000))  # fmt: skip
+            if not hit:
+                break
+            start = hit.start(2)
+        x = {"doc_id": ps[0]["doc_id"], "start": start,
+             "end": split_span(law, start, end, MAX_TOKENS)[0][1],
+             "heading": next(p["heading"] for p in ps if p["start"] <= start < p["end"] + 2)}  # fmt: skip
+        if not free(x) or any(
+            x["start"] < e and s < x["end"] for d, s, e in taken if d == x["doc_id"]
+        ):
+            return None
+        return x
+
+    def pick(cfr_id: str):
+        while by_cfr[cfr_id]:
+            p, cs = by_cfr[cfr_id].pop()
+            for title, sec, mark in cs:
+                if per[(cfr_id, title, sec)] >= PER_SECTION:
+                    continue
+                if usc := target(title, sec, mark):
+                    taken.add((usc["doc_id"], usc["start"], usc["end"]))
+                    per[(cfr_id, title, sec)] += 1
+                    return {"parts": [usc, p], "cite": f"{title} U.S.C. {sec}{mark}"}
+        return None
+
+    while len(pairs) < US_PAIRS and any(by_cfr.values()):
+        for cfr_id in sorted(by_cfr):
+            if len(pairs) < US_PAIRS and by_cfr[cfr_id] and (pair := pick(cfr_id)):
+                pairs.append(pair)
+    return pairs
+
+
+def supplement(texts: dict[str, DocText], rng: random.Random) -> list[dict]:
+    """Every free two-row window of a scanned table, and the US pairs; nothing shares
+    a character with an existing set's gold or also span (a looser rule than the fresh
+    set's whole articles: the scanned annexes and the Code sections are mostly taken)."""
+    spans = used_spans(texts)
+
+    def free(p: dict) -> bool:
+        return not any(p["start"] < e and s < p["end"] for s, e in spans.get(p["doc_id"], []))
+
+    chosen = [{"kind": "table", "parts": [t]}
+              for d in sorted(texts.values(), key=lambda d: d.id) if d.file_type == "scan"
+              for t in table_passages(d, rows_per=2) if free(t)]  # fmt: skip
+    chosen += [{"kind": "multi", **p} for p in us_multi_pairs(texts, free, rng)]
+    for c in chosen:  # a pair's cell is its regulation's (the part the statute sends one to)
+        d = texts[c["parts"][-1]["doc_id"]]
+        c["answer_lang"], c["file_type"] = d.lang, d.file_type
+        lang = d.lang
+        c["q_lang"] = ("en" if lang == "ko" else "ko") if rng.random() < CROSS[lang] else lang
+    print("supplement:", Counter((c["kind"], c["answer_lang"], c["file_type"]) for c in chosen))
+    print(
+        "pairs per CFR part:",
+        Counter(c["parts"][1]["doc_id"] for c in chosen if c["kind"] == "multi"),
+    )
+    return chosen
 
 
 def set_docs(name: str) -> set[str]:
@@ -211,14 +363,20 @@ def main() -> None:
     keep = set_docs(args.set)
     texts = {k: v for k, v in doc_texts().items() if k in keep}
     targets = TARGETS[args.set]
-    prefix = {"labor": "p", "realestate": "r", "fresh": "f"}[args.set]
+    prefix = {"labor": "p", "realestate": "r", "fresh": "f", "supplement": "s"}[args.set]
+    OUT = out_path(args.set)
+    if args.set == "supplement":
+        out = supplement(texts, rng)
+        rng.shuffle(out)
+        for rank, c in enumerate(out):
+            c["rank"] = rank
+        return write(out, prefix, texts, OUT)
     taken = used_units(texts) if args.set == "fresh" else set()
 
     def free(p: dict) -> bool:
         return (p["doc_id"], p["heading"]) not in taken
 
     print(f"articles left out (in an earlier set): {len(taken)}")
-    OUT = out_path(args.set)
     by_cell: dict[tuple, list[DocText]] = defaultdict(list)
     for d in texts.values():
         by_cell[(d.lang, d.file_type)].append(d)
@@ -264,6 +422,10 @@ def main() -> None:
               f"{dict(Counter(c['kind'] for c in chosen))}  docs={len(docs)}")  # fmt: skip
 
     rng.shuffle(out)
+    write(out, prefix, texts, OUT)
+
+
+def write(out: list[dict], prefix: str, texts: dict[str, DocText], OUT) -> None:
     for i, c in enumerate(out, 1):
         c["pid"] = f"{prefix}{i:04d}"
         for part in c["parts"]:

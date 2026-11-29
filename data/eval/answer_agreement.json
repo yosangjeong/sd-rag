@@ -31,6 +31,10 @@
    "b_wrong": 17,
    "same": 347,
    "both_wrong": 6
+  },
+  "mixed_gen_fresh_supplement": {
+   "same": 18,
+   "a_wrong": 1
   }
  },
  "flags": {
@@ -413,6 +417,10 @@
   "r0153": {
    "verdict": "a_wrong",
    "why": "Answer A leaves out the required statement about optional flood‑insurance coverage and lender requirements, so it does not fully match the passage."
+  },
+  "s0016": {
+   "verdict": "a_wrong",
+   "why": "Answer A adds specifics (hours worked and wages) not stated in the given passage, while the passage only requires recordkeeping as outlined in 29 CFR § 516.1."
   }
  }
 }

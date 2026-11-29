@@ -78,6 +78,9 @@ KIND_RULE = {
     "table": "The passage is rows of a table (with its header row as context). Ask for a value that has to be read from a specific row and column.",
     "multi": "Passage 1 is from an act that leaves a detail to a decree or rule; passage 2 is the decree or rule that fills it in. Ask a question that needs BOTH: the rule from passage 1 and the detail from passage 2.",
 }  # fmt: skip
+# US statute + regulation pairs (the supplement, 2026-11-29); the Korean multi rule above
+# is unchanged, so the cached prompts of the earlier sets stay as they were
+KIND_RULE_US_MULTI = "Passage 1 is from a US statute; passage 2 is the regulation that interprets or implements it. Ask a question that needs BOTH: the rule from passage 1 and the detail from passage 2."
 EVIDENCE_RULE = {
     "fact": "Give a list with one string.",
     "table": "Give a list with one string: the table row (or rows) holding the value, copied as written.",
@@ -97,7 +100,9 @@ FIELD_WORDS = {
 
 def gen_system(field: str) -> str:
     law, asker = FIELD_WORDS[field]
-    return GEN_SYSTEM.replace("Korean and US labor law", law).replace("a worker, employer or HR person", asker)
+    return GEN_SYSTEM.replace("Korean and US labor law", law).replace(
+        "a worker, employer or HR person", asker
+    )
 
 
 CHECK_SYSTEM = """You review test questions for a legal search engine. Given a question and the passage(s) it was written from, judge strictly.
@@ -125,12 +130,18 @@ def passage_block(p: dict) -> str:
     return "\n\n".join(out)
 
 
+def kind_rule(p: dict) -> str:
+    if p["kind"] == "multi" and all(x["doc_id"].startswith("us-") for x in p["parts"]):
+        return KIND_RULE_US_MULTI
+    return KIND_RULE[p["kind"]]
+
+
 def generate(llm, p: dict) -> dict:
     system = gen_system(p.get("field", "labor")).format(
         q_lang=LANG_NAME[p["q_lang"]],
         style=STYLES[p["style"]],
         country_rule=country_rule(p["q_lang"], p["answer_lang"]),
-        kind_rule=KIND_RULE[p["kind"]],
+        kind_rule=kind_rule(p),
         evidence_rule=EVIDENCE_RULE[p["kind"]],
     )
     c = llm.complete(system, passage_block(p), max_tokens=800, temperature=0.5)
@@ -192,7 +203,8 @@ def build(p: dict, gen: dict, chk: dict | None, texts) -> tuple[dict | None, str
     if p["kind"] == "multi" and not c.get("needs_all"):
         return None, "check: multi answerable from one passage"
     item = {
-        "qid": p["pid"].replace("p", "g", 1),  # r-pids (realestate batch) stay r
+        # p -> g; r (realestate), f (fresh) and s (supplement) pids stay as they are
+        "qid": p["pid"].replace("p", "g", 1),
         "question": q,
         "q_lang": p["q_lang"],
         "gold": gold,
@@ -220,7 +232,7 @@ def main() -> None:
 
     texts = doc_texts()
     passages = [json.loads(x) for x in passages_path.read_text("utf-8").splitlines() if x]
-    if args.set == "fresh":  # each passage in its own field's words (gen_system)
+    if args.set in ("fresh", "supplement"):  # each passage in its own field's words (gen_system)
         from sample_passages import set_docs
 
         realestate_docs = set_docs("realestate")

@@ -36,7 +36,7 @@ from pathlib import Path
 from evalset import CACHE, DATA, EMBED_CACHE, Gold, Item, doc_texts, locate, overlaps, save_items
 from generate_qa import CHECK_MODEL, paths
 from opensearchpy import OpenSearch
-from sample_passages import SEED, TARGETS, set_docs
+from sample_passages import SEED, SUPPLEMENT_FILE, TARGETS, set_docs
 
 from sdrag.common.config import settings
 from sdrag.common.llm import BedrockChat, CachedChat, parse_json
@@ -136,10 +136,16 @@ def to_gold(texts, cand: dict, quote: str) -> Gold | None:
 
 def field_prompt(prompt: str, field: str) -> str:
     """A judge prompt in the field's words (the fresh set; the labor text is unchanged)."""
-    return prompt if field == "labor" else prompt.replace("Korean and US labor law", "Korean and US real-estate law")
+    return (
+        prompt
+        if field == "labor"
+        else prompt.replace("Korean and US labor law", "Korean and US real-estate law")
+    )
 
 
-def judge_generated(llm, texts, item: Item, cands: list[dict], field: str = "labor") -> tuple[list[Gold], dict]:
+def judge_generated(
+    llm, texts, item: Item, cands: list[dict], field: str = "labor"
+) -> tuple[list[Gold], dict]:
     new = [c for c in cands if not any(overlaps(c, g) for g in item.gold)]
     if not new:
         return [], {"n_candidates": 0}
@@ -265,7 +271,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--set", default="labor",
-                    help="labor (with the real questions), realestate, or fresh (test only)")  # fmt: skip
+                    help="labor (with the real questions), realestate, fresh or supplement (test only)")  # fmt: skip
     args = parser.parse_args()
     passages_path, generated_path = paths(args.set)
     texts = doc_texts()
@@ -285,7 +291,7 @@ def main() -> None:
     confirmer = CachedChat(BedrockChat(CONFIRM_MODEL, settings.aws_region), CACHE / "llm")
 
     # the fresh set judges each item in its own field's words (generate_qa.gen_system)
-    realestate_docs = set_docs("realestate") if args.set == "fresh" else set()
+    realestate_docs = set_docs("realestate") if args.set in ("fresh", "supplement") else set()
 
     def do_generated(it: Item):
         field = "realestate" if any(g.doc_id in realestate_docs for g in it.gold) else "labor"
@@ -314,7 +320,9 @@ def main() -> None:
         # the fresh set is all test: nothing is tuned on it (sample_passages.SETS); its
         # passages avoid every other set's articles, but pooling can add an also-span
         # there: an item that so shares an answer with a tuning item is dropped
-        if args.set == "fresh":
+        # the supplement (2026-11-29) likewise: all test, field words, the tuning check
+        fresh = args.set in ("fresh", "supplement")
+        if fresh:
             from evalset import load_items
 
             tuning = [h for n in ("labor_gen_dev.jsonl", "realestate_gen_dev.jsonl", "labor_real_dev.jsonl")
@@ -323,8 +331,9 @@ def main() -> None:
                       if any(overlaps(vars(g), h) for g in [*it.gold, *it.also] for h in tuning)]  # fmt: skip
             items = [it for it in items if it not in shared]
             print(f"dropped, answer shared with a tuning item: {[it.qid for it in shared]}")
-        dev, test = split(items, texts) if args.set != "fresh" else ([], items)
-        names = (f"{args.set}_gen_dev.jsonl", f"{args.set}_gen_test.jsonl") if dev else ("mixed_gen_fresh.jsonl",)
+        dev, test = split(items, texts) if not fresh else ([], items)
+        test_name = {"fresh": "mixed_gen_fresh.jsonl", "supplement": SUPPLEMENT_FILE}.get(args.set)
+        names = (f"{args.set}_gen_dev.jsonl", f"{args.set}_gen_test.jsonl") if dev else (test_name,)
         if dev:
             save_items(OUT / names[0], dev)
         save_items(OUT / names[-1], test)

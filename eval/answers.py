@@ -89,7 +89,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--version", required=True, help="folder name under results/answers/")
     parser.add_argument("--set", choices=("labor", "realestate", "mixed_real_heldout", "fresh"), default="labor",
-                        help="fresh: the untouched test set (mixed_gen_fresh + its real-question part)")  # fmt: skip
+                        help="fresh: the untouched test set (mixed_gen_fresh, its supplement and its real-question part)")  # fmt: skip
     parser.add_argument(
         "--n-test", type=int, help="test items to run (default --n; 0: unanswerable only)"
     )
@@ -106,6 +106,9 @@ def main() -> None:
         unanswerable = load_items(DATA / "eval" / "realestate_real_unanswerable.jsonl")
     elif args.set == "fresh":  # every reported answer number (2026-11-29): the untouched set
         test = load_items(DATA / "eval" / "mixed_gen_fresh.jsonl")
+        # its supplement (scanned tables, US statute + regulation pairs; 2026-11-29)
+        supplement_path = DATA / "eval" / "mixed_gen_fresh_supplement.jsonl"
+        test += load_items(supplement_path) if supplement_path.exists() else []
         # its real-question part, once collected
         real_path = DATA / "eval" / "mixed_real_fresh.jsonl"
         test += load_items(real_path) if real_path.exists() else []
