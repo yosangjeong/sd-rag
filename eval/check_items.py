@@ -1,8 +1,9 @@
 """Check the evaluation items themselves: is each reference answer right, and each
 question answerable as asked?
 
-Answer grading compares a system's answer with the item's reference answer, which the
-question writer (Qwen) produced from the gold passage. A reference that misreads the
+Answer grading compares a system's answer with the item's reference answer: the one
+the DeepSeek checker wrote from the question and the gold passage alone (``check_answer``;
+the question writer's own ``answer`` only where that is missing, which no item is). A reference that misreads the
 passage (it says "included" where the statute says "not included") or a question that
 is garbled makes a correct answer look wrong. Looking only at the items our system
 missed would favor our system, so every item used for answer grading is checked the
