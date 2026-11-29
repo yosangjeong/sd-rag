@@ -99,6 +99,8 @@ def main() -> None:
     parser.add_argument(
         "--n-test", type=int, help="test items to run (default --n; 0: unanswerable only)"
     )
+    parser.add_argument("--fresh-sets", nargs=4, metavar=("GENERATED", "REAL", "SUPPLEMENT", "UNANSWERABLE"),
+                        help="--set fresh on other set files (a rehearsal of the final run: no test item is read)")  # fmt: skip
     parser.add_argument("--answer-model", help="a different model for the answer step only")
     parser.add_argument("--reuse", action="store_true",
                     help="keep the version's existing result files, run only what is missing")  # fmt: skip
@@ -115,13 +117,16 @@ def main() -> None:
         # generated, real, and the supplement (scanned tables, US statute + regulation
         # pairs; reported apart: its overlap rule is looser), each row tagged with its part
         test = []
-        for name, part in FRESH_PARTS:
+        parts = FRESH_PARTS
+        if args.fresh_sets:
+            parts = tuple(zip(args.fresh_sets[:3], (p for _, p in FRESH_PARTS), strict=True))
+        for name, part in parts:
             items = load_items(DATA / "eval" / f"{name}.jsonl")
             part_of |= {it.qid: part for it in items}
             test += items
         if args.n is not None:  # a sample spread over language and file type
             test = sample(test, texts, args.n)
-        unanswerable_path = DATA / "eval" / "mixed_real_test_unanswerable.jsonl"
+        unanswerable_path = DATA / "eval" / f"{args.fresh_sets[3] if args.fresh_sets else 'mixed_real_test_unanswerable'}.jsonl"
         unanswerable = load_items(unanswerable_path) if unanswerable_path.exists() else []
     else:  # the held-out real questions (2026-11-14): labor and real estate together
         test = load_items(DATA / "eval" / "mixed_real_dev2.jsonl")

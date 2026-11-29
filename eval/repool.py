@@ -101,14 +101,16 @@ def main() -> None:
         default=REPORTED,
         help="result-file prefixes to pool (default: the systems the README reports)",
     )
-    parser.add_argument("--sets", nargs="*", default=list(SETS), help="sets to pool (default: all six)")
+    parser.add_argument("--sets", nargs="*",
+                        help="sets to pool (default: the six dev sets; with --final the three test sets)")  # fmt: skip
     parser.add_argument("--dry-run", action="store_true", help="count the candidates only")
     parser.add_argument("--final", action="store_true",
                         help="the test sets with every system in FINAL_SYSTEMS (all must have run)")  # fmt: skip
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
-    if args.final:
-        args.sets, args.systems = list(FINAL_SETS), FINAL_SYSTEMS
+    args.sets = args.sets or ([] if args.final else list(SETS))
+    if args.final:  # --sets with --final: a rehearsal of the final pooling on other sets
+        args.sets, args.systems = args.sets or list(FINAL_SETS), FINAL_SYSTEMS
         if lost := missing_systems(RESULTS, args.sets, args.systems):
             raise SystemExit(f"not run yet, nothing pooled: {lost}")
     client = OpenSearch(hosts=[settings.opensearch_url], timeout=60)

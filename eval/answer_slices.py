@@ -4,6 +4,7 @@ are); on the test set also by part and by whether its two reference answers agre
 model calls: the grades are the run's own.
 
     cd backend && uv run python ../eval/answer_slices.py v11-final
+    cd backend && uv run python ../eval/answer_slices.py <run> <generated> <real> <supplement>   # a rehearsal
 writes data/eval/results/answers/<version>/slices.md
 """
 
@@ -23,7 +24,12 @@ PART = {"mixed_gen_test": "generated", "mixed_real_test": "real", "mixed_gen_tes
 REALESTATE_DOCS = set_docs("realestate")
 
 
-def main(version: str) -> None:
+def main(version: str, test_sets: list[str] | None = None) -> None:
+    """test_sets: other files for the test run's three parts (a rehearsal)."""
+    global SETS, PART
+    if test_sets:
+        SETS = (*SETS[:2], ("mixed_test", "rehearsal", tuple(test_sets)))
+        PART = dict(zip(test_sets, PART.values(), strict=True))
     texts = doc_texts()
     disagree = disagreeing() or set()
     note = ("Share graded correct: judge v3 (reported) / judge v2 (stricter). \"mixed\": "
@@ -79,4 +85,4 @@ def main(version: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:5] or None)
