@@ -1,6 +1,201 @@
 {
  "note": "Reference answers corrected against the statutes after the sets were written. eval/answers.py grades with these instead of the item's own reference (retrieval scores use the gold spans and are unaffected). A reference error found anywhere goes here at once (r0176's was noted on 2026-11-13 and applied only on 11-16).",
  "fixes": {
+  "cfpb-004": {
+   "reference": "Under Regulation X § 1024.14(g)(1) (RESPA Section 8(c)), Section 8 permits: payments to an attorney for services actually rendered; payments by a title company to its duly appointed agent for services in issuing title insurance; payments by a lender to its duly appointed agent or contractor for services in originating, processing or funding a loan; bona fide salary, compensation or other payment for goods, facilities or services actually furnished or performed; payments under cooperative brokerage and referral arrangements between real estate agents and brokers; normal promotional and educational activities not conditioned on referrals and not defraying referrers' expenses; and an employer's payment to its own employees for referral activities. The statute (12 U.S.C. 2607(c)) also lists affiliated business arrangements that meet its disclosure conditions.",
+   "why": "[incomplete] 질문이 허용 지급 목록을 묻는데 참조답은 (i)-(iv)만 적고 (v) 중개인 간 협력 중개, (vi) 판촉·교육 활동, (vii) 직원에 대한 소개 보수, 법률상 제휴사업 약정을 빠뜨렸습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "cfpbf-002": {
+   "reference": "Possibly, but only in part: under 12 CFR 1024.30(b), §§ 1024.38 through 1024.41 (except as provided in § 1024.41(j)) do not apply to a small servicer (12 CFR 1026.41(e)(4)), to a servicer for a reverse mortgage, or to a servicer that is a qualified lender under 12 CFR 617.7000. The rest of the servicing subpart still applies to mortgage loans.",
+   "why": "[incomplete] 12 CFR 617.7000은 실제로 농업신용청(FCA) 규정이라 gpt_oss 지적은 틀렸지만, 참조답은 면제가 §§1024.38–1024.41에만 해당한다는 범위 조건을 빠뜨려 전체 규칙 면제처럼 읽힙니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "cfpbf-005": {
+   "reference": "Send your servicer a qualified written request: a written notice that asks the servicer either to correct an error relating to servicing of the loan or to provide information relating to servicing. It must include or let the servicer identify your name and account, and state why you believe the account is in error or give enough detail about the information you seek.",
+   "why": "[incomplete] 조문은 QWR이 오류 정정과 정보 요청 둘 다에 쓰인다고 정하는데 참조답은 오류 제기만 다루어 질문의 '정보 요청' 부분을 빠뜨렸습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "cfpbf-006": {
+   "reference": "The servicer must respond within set time limits: 7 business days for errors under § 1024.35(b)(6), before a foreclosure sale or within 30 business days (whichever is earlier) for (b)(9)-(10) errors, and 30 business days for other errors, extendable once by 15 days with written notice. Under 12 U.S.C. 2605(f), a servicer that fails to comply is liable to the borrower for actual damages, additional damages up to $2,000 for a pattern or practice of noncompliance, and costs and reasonable attorneys' fees in a successful action.",
+   "why": "[incomplete] '무엇을 할 수 있나'에 대해 보여준 법조문 2605(f)가 불이행 시 손해배상 책임을 정하고 있는데 참조답은 응답기한만 적었습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "cfpbf-018": {
+   "reference": "The regulation text shown governs borrowers who submit a loss mitigation application before a foreclosure sale; it does not address tenants renting a property that goes into foreclosure, so it does not say what a renter should do.",
+   "why": "[wrong] 질문은 세입자에 관한 것인데 참조답은 차입자의 손실완화 신청 규칙을 세입자에게 적용한 것처럼 답해 다른 질문에 답했습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "dol-062": {
+   "reference": "The regulation does not say when breaks or meal periods must be given. It says short rest periods (about 5 to 20 minutes) are customarily paid and must be counted as hours worked, while bona fide meal periods (ordinarily 30 minutes or more, with the employee completely relieved from duty) are not worktime.",
+   "why": "[wrong] 조문은 휴식·식사시간을 '언제 주어야 하는지' 정하지 않고 근로시간 산입 여부만 정하는데, 참조답은 식사시간 부여 의무가 있는 것처럼 바꿔 말했고 휴식시간 내용도 빠졌습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "dolf-011": {
+   "reference": "Under 29 U.S.C. 216(b), an employer who violates section 218d is liable for such legal or equitable relief as may be appropriate, including employment, reinstatement, promotion, and the payment of wages lost and an additional equal amount as liquidated damages.",
+   "why": "[incomplete] 기준 답은 218d의 권리(휴식 시간·장소)만 되풀이하고 무엇을 받을 수 있는지 답하지 않았다. 구제 내용은 같은 법 216(b)에 있다(정답 구간 밖이라 첫 확인에서는 보류).",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "dolf-016": {
+   "reference": "The regulation does not directly address an employee volunteering for time off. It says an exempt employee is not paid on a salary basis if deductions are made for absences occasioned by the employer or by the operating requirements of the business, and that if the employee is ready, willing and able to work, deductions may not be made for time when work is not available.",
+   "why": "[wrong] '예'라는 답은 조문에 근거가 없고, '일할 준비가 된 경우 공제 금지' 조건은 자발적 휴무와 반대 상황이라 질문을 잘못 읽었습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "dolf-022": {
+   "reference": "The statute does not mention immigration status; it requires every employer to pay each employee, not specifically exempted, who is engaged in commerce or in the production of goods for commerce, or employed in an enterprise so engaged, at least $7.25 an hour.",
+   "why": "[incomplete] 적용 대상 조건은 적었지만 '특별히 면제되지 않은' 근로자라는 예외와 금액($7.25)을 빠뜨린 채 '예'로 답해, 모두가 받는다는 질문에 과하게 답했습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "dolf-025": {
+   "reference": "Yes. Both parents are entitled to FMLA leave for the birth of their child and to bond with the healthy newborn during the 12 months after birth, and the expectant mother is entitled to FMLA leave for incapacity due to pregnancy, for prenatal care, or for her own serious health condition following the birth.",
+   "why": "[incomplete] 질문이 임신 중 사용을 명시적으로 묻는데, 조문에 있는 임신 중 불능·산전 진료 휴가를 참조답이 빠뜨렸습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "dolf-032": {
+   "reference": "The statute text shown requires employers to keep records of work-related deaths, injuries and illnesses, and gives each employee or former employee access to records of his own exposure to toxic materials or harmful physical agents; it does not state an employee right to see injury and illness records.",
+   "why": "[wrong] 질문은 부상·질병 기록인데 참조답은 노출 기록 열람권으로 답해 다른 질문에 답했습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "efl-010": {
+   "reference": "직장 내 괴롭힘은 금지되며, 누구든지 그 발생 사실을 사용자에게 신고할 수 있습니다. 사용자는 신고를 받으면 지체 없이 객관적으로 조사하고, 피해근로자 보호를 위해 근무장소 변경·유급휴가 등 조치를 하며, 괴롭힘이 확인되면 행위자에게 징계 등 필요한 조치를 해야 하고, 신고자나 피해근로자에게 불리한 처우를 해서는 안 됩니다.",
+   "why": "[incomplete] 해결 방법을 묻는데 보여준 제76조의3이 신고·조사·보호조치 절차를 정하고 있음에도 참조답은 금지 조항만 적었습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "efr-005": {
+   "reference": "보여준 조문은 토지거래허가구역에서의 허가기준으로, 농업을 영위하려고 토지를 취득하려면 「농지법」 제8조에 따른 농지취득자격증명을 받았거나 그 발급요건에 적합한 사람으로서 세대원 전원이 해당 지역에 주민등록이 되어 있고 실제 거주하는 사람(또는 인근에 사무소가 있는 농업법인)이어야 합니다. 토지거래계약 허가를 받으면 농지취득자격증명을 받은 것으로 봅니다.",
+   "why": "[incomplete] 참조답은 허가구역 허가기준의 일부(농취증)만 일반 규칙처럼 적고, 같은 호의 거주·주민등록 요건을 빠뜨렸습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-007": {
+   "reference": "네, 근로자가 사업주의 지시를 받아 사업장 밖에서 업무를 수행하던 중 발생한 사고는 업무상 사고로 봅니다. 다만 사업주의 구체적인 지시를 위반한 행위, 근로자의 사적 행위, 정상적인 출장 경로를 벗어났을 때 발생한 사고는 업무상 사고로 보지 않습니다.",
+   "why": "[incomplete] 조문 단서의 예외(구체적 지시 위반, 사적 행위, 출장 경로 이탈)를 빠뜨려 무조건 인정되는 것처럼 답했습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-009": {
+   "reference": "근로자가 업무상 사고, 업무상 질병, 출퇴근 재해 중 어느 하나에 해당하는 사유로 부상·질병·장해가 발생하거나 사망하면 업무상 재해로 봅니다. 다만 업무와 재해 사이에 상당인과관계가 없으면 그렇지 않고, 근로자의 고의·자해행위나 범죄행위로 인한 경우도 업무상 재해로 보지 않습니다.",
+   "why": "[incomplete] 인정 기준을 묻는데 조문의 핵심인 각 호(업무상 사고·질병·출퇴근 재해)와 고의·범죄행위 제외를 빠뜨렸습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-022": {
+   "reference": "통상임금은 근로자에게 정기적이고 일률적으로 소정근로 또는 총 근로에 대하여 지급하기로 정한 시간급·일급·주급·월급·도급 금액입니다. 시간급으로 산정할 때 일급은 1일 소정근로시간 수로, 주급은 1주 통상임금 산정 기준시간 수로, 월급은 월 통상임금 산정 기준시간 수로 나누며, 일급 통상임금은 시간급 금액에 1일 소정근로시간 수를 곱해 계산합니다.",
+   "why": "[incomplete] 질문이 계산 방법도 묻고 같은 제6조 ②·③이 산정 방법을 정하는데 참조답은 정의만 적었습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-025": {
+   "reference": "사용자는 퇴직급여제도 중 하나 이상을 설정해야 하나, 계속근로기간 1년 미만이거나 4주 평균 1주 소정근로시간이 15시간 미만인 근로자는 예외입니다. 제도를 설정하거나 변경하려면 근로자 과반수 노동조합(없으면 근로자 과반수)의 동의를 받아야 하고, 퇴직금제도는 계속근로기간 1년에 대해 30일분 이상의 평균임금을 지급하도록 설정해야 합니다.",
+   "why": "[incomplete] 설정 의무의 예외(1년 미만·주 15시간 미만)와 설정 절차(근로자대표 동의)가 조문에 있는데 참조답이 빠뜨렸습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-057": {
+   "reference": "네, 사업주는 육아휴직을 이유로 해고나 그 밖의 불리한 처우를 해서는 안 되며, 육아휴직을 마친 후에는 휴직 전과 같은 업무 또는 같은 수준의 임금을 지급하는 직무에 복귀시켜야 하고 육아휴직 기간은 근속기간에 포함됩니다. 육아휴직 기간에는 해고하지 못하나 사업을 계속할 수 없는 경우는 예외입니다.",
+   "why": "[incomplete] gpt_oss의 '휴직 중만 보호'는 틀렸고(불리한 처우 금지는 기간 한정 없음) 참조답 내용은 맞지만, 휴직 '후' 보호의 핵심인 제④항 복귀 의무를 빠뜨렸습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-060": {
+   "reference": "이 법은 외국인근로자가 입국한 날부터 3년의 범위에서 취업활동을 할 수 있고, 3년 만료 전 사용자가 재고용 허가를 요청한 경우 한 차례 2년 미만 연장할 수 있다고 정합니다. 퇴사 후 다른 일자리를 찾기 위한 체류기간 연장은 보여준 조문에서 다루지 않습니다.",
+   "why": "[incomplete] 참조답은 3년 제한만 말하고 조문이 질문(퇴사 후 구직 체류 연장)을 다루지 않는다는 점과 연장 특례를 밝히지 않아 질문과 동떨어져 있습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-067": {
+   "reference": "근로기준법 제23조는 사용자가 정당한 이유 없이 해고, 휴직, 정직, 전직, 감봉, 그 밖의 징벌을 하지 못한다고 정할 뿐, 압박으로 제출한 사직서를 해고로 보는지는 조문에서 다루지 않습니다.",
+   "why": "[wrong] 조문에 없는 '압박에 의한 사직은 해고로 인정될 수 있다'는 결론을 조문 내용처럼 제시했습니다.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-072": {
+   "reference": "제시된 조문은 해고의 '정당한 이유'를 판단하는 기준을 정하지 않고, 근로기준법 제23조①은 정당한 이유 없는 해고를 금지한다고만 정합니다. 근로기준법 시행규칙 별표 1의 목록(금품·향응을 받고 불량품 납품, 기밀 유출, 공금 착복 등)은 '해고 예고의 예외가 되는 근로자의 귀책사유'이지 정당한 이유의 판단기준이 아닙니다.",
+   "why": "[wrong] 참조답은 해고예고 예외 사유(별표 1)를 '정당한 이유'의 기준인 것처럼 제시해 범위를 잘못 적용함.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-073": {
+   "reference": "근로기준법 제23조②에 따라 업무상 부상 또는 질병의 요양을 위하여 휴업한 기간과 그 후 30일 동안은 해고하지 못합니다. 다만 사용자가 제84조에 따라 일시보상을 하였거나 사업을 계속할 수 없게 된 경우에는 예외입니다. 그 기간 이후 직무 수행이 어려워진 근로자의 해고가 정당한지는 제시된 조문이 직접 정하지 않습니다.",
+   "why": "[incomplete] 해고 금지 기간만 적고 일시보상·사업 계속 불가 예외를 빠뜨려, 예외를 말한 정답이 틀린 것으로 채점될 수 있음.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-074": {
+   "reference": "근로기준법 제23조①은 사용자가 정당한 이유 없이 근로자를 해고하지 못한다고만 정하며, 개인 질병 치료를 위한 일주일 결근이 정당한 해고 사유인지는 정하지 않습니다. 제23조②의 해고 금지는 업무상 부상·질병의 요양 휴업 기간에만 적용됩니다.",
+   "why": "[wrong] 조문에 없는 결론(해고는 허용되지 않는다)을 단정함. 조문은 정당한 이유를 요구할 뿐이고, 개인 질병은 제23조② 보호 대상도 아님.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-075": {
+   "reference": "근로기준법 제23조①은 사용자가 정당한 이유 없이 근로자를 해고하지 못한다고 정할 뿐, 실적 부족이 정당한 이유가 되는지는 정하지 않습니다.",
+   "why": "[wrong] '실적 부족만으로는 정당한 이유가 될 수 없다'는 문장은 조문에 없는 단정임.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-081": {
+   "reference": "근로기준법 제24조③은 사용자가 해고를 하려는 날의 50일 전까지 노동조합 또는 근로자대표에게 통보하고 성실하게 협의하도록 정하고, 제24조⑤는 제1항~제3항의 요건을 갖춘 해고를 정당한 이유가 있는 해고로 봅니다. 통보를 하지 않은 정리해고가 곧바로 무효인지는 조문이 명시하지 않습니다.",
+   "why": "[wrong] '예(무효)'라고 단정했지만 조문은 무효를 명시하지 않음. 요건을 갖추면 정당한 해고로 본다는 규정만 있음.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-087": {
+   "reference": "부당해고를 당한 근로자는 노동위원회에 구제를 신청할 수 있으며, 이 신청은 부당해고가 있었던 날부터 3개월 이내에 해야 합니다. 신청은 부당해고등 구제 신청서를 관할 지방노동위원회에 제출하는 방식입니다.",
+   "why": "[incomplete] 구제 방법에서 핵심인 3개월 신청기한(제28조②)이 빠져 있음.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "el-089": {
+   "reference": "제시된 법령은 부당해고 사건에 대한 공인노무사 무료법률지원을 규정하지 않습니다. 임금채권보장법 제7조⑤는 일정 기준에 해당하는 퇴직 근로자가 대지급금을 청구할 때 공인노무사의 청구서 작성·사실확인 지원을 받을 수 있다고 정하며, 지원을 받으려면 지원신청서에 퇴직 전 월평균보수 확인 자료를 첨부해 관할지방노동관서의 장에게 제출합니다.",
+   "why": "[wrong] 대지급금 청구 지원 제도를 부당해고 무료법률지원인 것처럼 답해 적용 범위를 잘못 제시함.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "eld-004": {
+   "reference": "육아기 근로시간 단축을 한 근로자의 평균임금을 산정할 때는 단축 기간을 평균임금 산정기간에서 제외합니다(남녀고용평등법 제19조의3④). 따라서 단축으로 줄어든 임금은 평균임금 산정에 반영되지 않으며, 퇴직급여 감소 여부를 직접 정한 문장은 제시된 조문에 없습니다.",
+   "why": "[wrong] 산정기간 제외는 단축기의 낮은 임금이 평균임금을 낮추지 않게 하는 규정인데, 참조답은 오히려 '감소할 수 있다'고 뒤집어 말함.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "eld-033": {
+   "reference": "근로기준법 제54조에 따라 사용자는 근로시간이 4시간인 경우 30분 이상, 8시간인 경우 1시간 이상의 휴게시간을 근로시간 도중에 주어야 하고, 제56조①에 따라 연장근로에 대하여 통상임금의 100분의 50 이상을 가산하여 지급해야 합니다. 조문은 건설일용근로자를 따로 구분하지 않습니다.",
+   "why": "[incomplete] 질문의 두 번째 부분인 연장근로수당(제56조① 50% 가산)이 빠져 있음.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elh-024": {
+   "reference": "요건을 갖춘 오피스텔의 중개보수는 중개의뢰인 쌍방으로부터 각각 받되 별표 2의 상한요율 이내에서 협의로 정합니다. 거래금액은 보증금 500만원+월차임 35만원×100=4,000만원이 5천만원 미만이므로 500만원+35만원×70=2,950만원이 되며, 이 금액에 별표 2의 상한요율을 곱한 금액이 한도입니다. 제시된 조문만으로 30만원이 맞다고 할 근거는 없습니다.",
+   "why": "[wrong] 조문은 상한요율과 거래금액 계산법만 정할 뿐 30만원이 맞다고 하지 않음. 참조: 실제 별표 2 임대차 요율 0.4%를 적용하면 한도는 118,000원이라 30만원은 초과임(별표 2 본문은 제시되지 않음).",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elh-048": {
+   "reference": "최저임금법 제3조①은 근로자를 사용하는 모든 사업에 적용하지만, 동거하는 친족만을 사용하는 사업과 가사(家事) 사용인에게는 적용하지 않는다고 정합니다.",
+   "why": "[wrong] 가사 사용인은 최저임금법 적용 제외인데 참조답은 '포함된다'고 반대로 말함.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elh-067": {
+   "reference": "상가건물 임대차보호법은 임대인이 종전 세입자에게 지급한 권리금을 돌려주도록 정하지 않고, 대신 임대차 종료 6개월 전부터 종료 시까지 임대인이 임차인이 주선한 신규임차인으로부터 권리금을 받는 것을 방해하지 못하게 합니다. 임대인이 이를 위반해 손해가 생기면 손해배상 책임이 있으며, 배상액은 신규임차인이 지급하기로 한 권리금과 임대차 종료 당시 권리금 중 낮은 금액을 넘지 못하고, 청구권은 임대차 종료일부터 3년 내 행사해야 합니다.",
+   "why": "[incomplete] 방해 금지만 말하고 '임대인에게서 직접 돌려받는 규정은 없음'과 제10조의4③ 손해배상(회수 수단)을 빠뜨림.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elh-069": {
+   "reference": "육아휴직 기간은 1년 이내이며, 같은 자녀에 대해 부모가 각각 3개월 이상 사용한 경우의 부 또는 모, 한부모, 장애아동의 부모는 6개월 이내에서 추가로 사용할 수 있습니다. 고용보험법 제70조에 따라 육아휴직을 30일 이상 부여받고 피보험 단위기간이 합산 180일 이상인 피보험자에게 육아휴직 급여가 지급되며, 급여액은 대통령령으로 정합니다.",
+   "why": "[incomplete] 함께 제시된 고용보험법 제70조가 급여 지급을 정하는데 '언급되지 않았다'고 하여, 급여를 말한 정답이 틀리게 채점될 수 있음. 6개월 추가도 빠짐.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elh-074": {
+   "reference": "공인중개사법 시행령 제22조①에 따라 거래계약서에는 거래당사자의 인적 사항, 물건의 표시, 계약일, 거래금액·계약금액 및 그 지급일자 등 지급에 관한 사항, 물건의 인도일시, 권리이전의 내용, 계약의 조건이나 기한, 중개대상물확인·설명서 교부일자, 그 밖의 약정내용을 기재해야 합니다.",
+   "why": "[incomplete] 질문은 기재 항목을 묻는데 참조답은 '법정 사항을 기재한다'고만 하고 9개 항목을 하나도 나열하지 않음.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elh-076": {
+   "reference": "예술인의 구직급여는 이직일 이전 24개월 동안 피보험 단위기간이 통산 9개월 이상일 것, 근로 의사와 능력이 있으나 취업하지 못한 상태일 것, 이직사유가 수급자격 제한 사유에 해당하지 않을 것, 이직일 이전 24개월 중 3개월 이상 예술인 피보험자격을 유지했을 것, 재취업 노력을 적극적으로 할 것을 모두 갖춘 경우에 지급됩니다. 최종 이직 당시 단기예술인이었던 사람은 노무제공일수 요건 등 제6호 요건도 갖춰야 합니다.",
+   "why": "[incomplete] '모두 갖춘 경우'에 지급되는데 9개월 요건만 충분조건처럼 제시함.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elr-021": {
+   "reference": "임대차가 끝난 후 보증금을 돌려받지 못하면 임차인은 관할 법원에 임차권등기명령을 신청할 수 있습니다. 임차권등기를 마치면 대항력과 우선변제권을 취득하거나 유지하며, 등기 이후에는 이사 등으로 대항요건을 상실해도 이미 취득한 대항력이나 우선변제권을 잃지 않습니다. 보증금을 새 세입자 입주 후에 주겠다는 조건 자체에 대해서는 조문이 정하지 않습니다.",
+   "why": "[incomplete] '이사해도 되나'의 핵심인 제3조의3⑤(등기 후에는 대항요건을 잃어도 대항력·우선변제권 유지)를 빠뜨림.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elr-022": {
+   "reference": "주택의 경우 임대인이 기간 만료 6개월 전부터 2개월 전까지 갱신거절 등의 통지를 하지 않고 임차인도 만료 2개월 전까지 통지하지 않으면 전 임대차와 동일한 조건으로 다시 임대차한 것으로 보며, 존속기간은 2년이고 임차인은 언제든지 해지를 통지할 수 있습니다(통지 후 3개월 뒤 효력). 상가건물은 같은 경우 존속기간을 1년으로 봅니다.",
+   "why": "[incomplete] 갱신된 계약이 '어떻게 되는지'의 핵심인 존속기간(주택 2년·상가 1년)과 임차인 해지권, 임차인 침묵 규정이 빠짐.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elr-040": {
+   "reference": "상가건물 임대차보호법은 임대인에게 권리금을 돌려주도록 정하지 않고, 임대차 종료 6개월 전부터 종료 시까지 임차인이 주선한 신규임차인으로부터 권리금을 받는 것을 임대인이 방해하지 못하게 합니다. 임대인이 이를 위반해 손해를 입히면 배상 책임이 있으며, 배상액은 신규임차인이 지급하기로 한 권리금과 임대차 종료 당시 권리금 중 낮은 금액을 넘지 못합니다.",
+   "why": "[incomplete] 질문은 임대인에게서 돌려받는지인데, 직접 반환 규정은 없고 손해배상(P1)으로 회수한다는 점이 빠짐.",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
+  "elr-061": {
+   "reference": "임차건물(주택)의 양수인은 임대인의 지위를 승계한 것으로 보므로(상가건물 임대차보호법 제3조②, 주택임대차보호법 제3조④), 대항력을 갖춘 기존 임대차는 매수인에게 그대로 이어집니다. 제시된 경매 조항(임차권 소멸)은 일반 매매가 아니라 경매에 관한 것입니다.",
+   "why": "[incomplete] 질문은 일반 매매인데 기준 답은 경매 시 임차권 소멸 조항으로 답했다. 일반 매매는 양수인의 임대인 지위 승계 조항이 답한다(정답 구간 밖이라 첫 확인에서는 보류).",
+   "from": "real-question reference check 2026-11-29 (eval/check_items.py --set real flagged it; checked against the statute text by Claude Code)"
+  },
   "f0004": {
    "reference": "파견은 시행령 별표1의 업무에 대해서만 허용되며(법 제5조제1항), 특히 분진작업 업무, 「산업안전보건법」상 건강관리카드 발급대상 업무, 의료인·간호조무사의 업무, 의료기사의 업무, 여객자동차운송사업의 운전업무, 화물자동차 운송사업의 운전업무는 파견이 금지됩니다(시행령 제2조제2항).",
    "why": "[incomplete] 시행령 제2조①은 파견 허용 업무를 별표1로 정하고, ②는 법 제5조제3항제5호의 파견 금지 업무 6가지를 나열한다. 기준 답은 '별표1 외 금지'라는 원칙은 맞지만 질문이 묻는 금지 업무 목록(②)을 빠뜨렸다.",

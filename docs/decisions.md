@@ -1572,6 +1572,15 @@ set and mark a correct answer or retrieval wrong (f0002 is one: "what is request
   answerable real questions (`eval/real_references.py`, `data/eval/real_references.json`);
   the set files are untouched. `evalset.reference` picks the one reference every
   answer-grading run uses: correction, checker, writer, real.
+- **And checked the same way**: a real question has one answer, so there is nothing to
+  compare it with; gpt-oss checked each against its gold passage instead
+  (`eval/check_items.py --set real`): 314 of 363 ok, 49 flagged. Read against the statute
+  text, 10 were right and 39 corrected (13 wrong, 26 incomplete; 11 in the fresh set), in
+  `reference_fixes.json` (71 in all, hash committed). Real questions often ask more than a
+  statute says; a reference is not counted incomplete for leaving out what no statute
+  states. Two answers lie outside their gold passage (dolf-011's remedy is in 29 U.S.C.
+  216(b), elr-061's in the lease acts' successor clause); the gold spans stay as hashed,
+  and these are known limits of pooling.
 
 ## Constraints that shaped the above
 
