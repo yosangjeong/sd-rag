@@ -24,7 +24,7 @@ that its cited sources do not contain sends the answer back once, naming the fig
 if one is still unsupported after that, the answer carries it in `unchecked_figures`
 and the UI shows a warning beside the answer.
 
-These reduce, not remove, the risk (docs/decisions.md, limitations).
+These reduce, not remove, the risk (docs/design.md, limitations).
 """
 
 import datetime as dt

@@ -1,10 +1,17 @@
 # One file: our system vs Claude and ChatGPT
 
 The brief's target is the document search of Claude and ChatGPT on a single file.
-`compare.csv` holds 50 test questions whose answer is in one document, each set
-spread over 8 cells (PDF, HWPX, DOCX, scan x Korean / English questions): 30 labor
-(qid g..., 28 files) and 20 real estate (qid r..., 16 files). `file` is the committed
-copy in `data/corpus/` (scans there are image-only PDFs).
+`compare.csv` holds 50 questions whose answer is in one document, drawn from
+`labor_gen_dev2` and `realestate_gen_dev2` (the test sets when this was run, development
+record since 2026-11-29: `data/eval/README.md`), each part spread over 8 cells (PDF, HWPX,
+DOCX, scan x Korean / English questions): 30 labor (qid g..., 28 files) and 20 real estate
+(qid r..., 16 files). `file` is the committed copy in `data/corpus/` (scans there are
+image-only PDFs).
+
+These numbers keep their own 20 rows and dates: they are **not re-measured** on the final
+code or deployment (12/3-4 re-measure the test sets, upload throughput and latency only).
+The served answer step changed after 2026-11-16 (`docs/decisions.md`, Answers, v18), so
+`ours_now` is the served code of that date.
 
 | Column | Filled by |
 |---|---|
@@ -14,23 +21,31 @@ copy in `data/corpus/` (scans there are image-only PDFs).
 
 ## Filling in Claude and ChatGPT
 
-Fill the 20 rows listed in `subset20.json` (chosen on 2026-11-16 before any Claude or ChatGPT answer was seen: one per field x file type x question language, plus one labor row per file type; flagged items left out). The other 30 can stay empty.
+Fill the 20 rows listed in `subset20.json` (chosen on 2026-11-16 before any Claude or
+ChatGPT answer was seen: one per field x file type x question language, plus one labor row
+per file type; flagged items left out). The other 30 can stay empty.
 
 For each row: open a new chat (claude.ai and chatgpt.com, default model), attach the
 file in `file` (paths are relative to the repository root), paste `question`
 exactly, and copy the reply into the `claude` / `chatgpt` column. One chat per row,
-so no answer sees another file. Re-running `select-re` keeps every filled answer. Note the model names and date at the bottom.
+so no answer sees another file. Re-running `select-re` keeps every filled answer. Note the
+model names and date at the bottom.
 
 Then: `cd backend && uv run python ../eval/single_file.py grade` grades all three
-columns with the same judge (`JUDGE_SYSTEM` in the script, DeepSeek V3.2, a family
-used neither for our answers nor for writing the questions).
+columns with the same judge (`eval/judges.py`, DeepSeek V3.2, a family used neither for
+our answers nor for writing the questions) -> `grades.json`.
 
 ## Results
 
-| System | set | correct | partial | wrong | no answer | gold passage retrieved |
+### All 50 rows, ours only (2026-11-13)
+
+| System | rows | correct | partial | wrong | no answer | gold passage retrieved |
 |---|---|---|---|---|---|---|
 | ours (GLM-4.7 answers, served prompts, 2026-11-13) | labor (30) | 77% | 17% | 7% | 0% | 30 / 30 in the top 6 |
 | ours | real estate (20) | 80% | 20% | 0% | 0% | 20 / 20 in the top 6 |
+
+Judge v1 (`grades.json`, `v1`). Re-graded with judge v2 (`v2`): labor unchanged, real
+estate 90% / 10% / 0%.
 
 ### The 20 rows answered by all (2026-11-16)
 
@@ -44,15 +59,17 @@ Steps, all reproducible from the files here:
    corrected (g0597 answered a question its sentence does not govern; r0176 was written
    from the association-inspection article for a broker-inspection question: already noted
    in the judge check of 2026-11-13 (`judge-agreement.md`, v6 item 1) but never applied to
-   the set; missed in today's audit, applied after the answers came in, so shown both ways; g0276 벌금 -> 과태료; r0037 and g0274 completed).
-2. `ours_now`: the served code path (`service.RagService.ask`, scoped to the file), code
+   the set; missed in that day's audit, applied after the answers came in, so shown both
+   ways; g0276 벌금 -> 과태료; r0037 and g0274 completed).
+2. `ours-now`: the served code path (`service.RagService.ask`, scoped to the file), code
    as committed before the Claude / ChatGPT answers were seen (`ours20_now.json`). The
    `ours` column is the 2026-11-13 run through the older retrieval path, kept as it was.
 3. `grade-full`: judge v2 with the corrected reference and the whole articles as the
    passage (`grades20.json`; `--skip-fix r0176` gives the grades before that fix,
-   `grades20-skip-r0176.json`).
+   `grades20-skip-r0176.json`; `--wide` uses judge v4's passage, `grades20-wide.json`).
 4. Every item with a non-correct grade re-read against the statutes by Claude Code (not
-   blind: it knew which system wrote which answer), all four answers of it (`regrade20.json`: 15 of 80 grades changed, each with its reason).
+   blind: it knew which system wrote which answer), all four answers of it
+   (`regrade20.json`: 15 of 80 grades changed, each with its reason).
 
 correct / partial / wrong of 20:
 
@@ -71,4 +88,3 @@ The judge's 15 errors came from the passage it sees (a table split over chunks, 
 neighbouring article such as an exemption or Article 16), not from the answers. Claude's and
 ChatGPT's answers are much longer (median characters: Claude 1,065, ChatGPT 624, ours 157 /
 175) and add context from outside the file (Claude cited web pages for r0037's thresholds).
-
