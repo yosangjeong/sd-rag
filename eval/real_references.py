@@ -21,8 +21,8 @@ from generate_qa import CHECK_MODEL
 from sdrag.common.config import settings
 from sdrag.common.llm import BedrockChat, CachedChat, parse_json
 
-SETS = ("labor_real_dev", "labor_real_test", "realestate_real_test", "mixed_real_heldout",
-        "mixed_real_fresh")  # fmt: skip
+SETS = ("labor_real_dev", "labor_real_dev2", "realestate_real_dev2", "mixed_real_dev2",
+        "mixed_real_test")  # fmt: skip
 OUT = DATA / "eval" / "real_references.json"
 
 SYSTEM = """You write the reference answer for a test question of a legal search engine (Korean and US statutes). You are given the question and the passage(s) that answer it, with the text around them.

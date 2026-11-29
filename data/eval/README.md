@@ -14,18 +14,18 @@ real_re, real_re_unanswerable, real_heldout, fresh_test.
 | File | Items | What | Use |
 |---|---|---|---|
 | `labor_gen_dev.jsonl` | 85 | labor statutes, generated, 20% of each cell | tuning (prompts, weights, thresholds); CI gate |
-| `labor_gen_test.jsonl` | 338 | labor statutes, generated, 80% | reported per system; choices are made on dev, but results here were read and analysed, and the answer versions were compared on a fixed sample of it (not untouched) |
+| `labor_gen_dev2.jsonl` | 338 | labor statutes, generated, 80% | reported per system; choices are made on dev, but results here were read and analysed, and the answer versions were compared on a fixed sample of it (not untouched) |
 | `labor_real_dev.jsonl` | 31 | labor, real questions (easylaw), 11-14 | tuning, the real-question check (+ `labor_real_dev_unanswerable.json`) |
-| `labor_real_test.jsonl` | 137 | labor, real questions (easylaw, dol.gov) | reported next to `labor_gen_test`; read and analysed like it |
-| `labor_real_unanswerable.jsonl` | 27 | labor real questions the corpus does not answer | the answer should decline |
+| `labor_real_dev2.jsonl` | 137 | labor, real questions (easylaw, dol.gov) | reported next to `labor_gen_dev2`; read and analysed like it |
+| `labor_real_dev2_unanswerable.jsonl` | 27 | labor real questions the corpus does not answer | the answer should decline |
 | `realestate_gen_dev.jsonl` | 21 | real-estate statutes, generated, 20% | tuning; CI gate |
-| `realestate_gen_test.jsonl` | 82 | real-estate statutes, generated, 80% | reported, same rules as `labor_gen_test` |
-| `realestate_real_test.jsonl` | 83 | real-estate real questions (easylaw, CFPB, HUD/DOJ) | reported |
-| `realestate_real_unanswerable.jsonl` | 30 | real-estate real questions the corpus does not answer | the answer should decline |
-| `mixed_real_heldout.jsonl` | 33 | real questions collected 11-14 on topics no other set uses, both fields (+ 64 unanswerable in `mixed_real_heldout_unanswerable.json`) | reported; closest to held-out before the fresh set, not clean (see README) |
-| `mixed_gen_fresh.jsonl` | 396 | generated 2026-11-28 (rebuilt 11-29) from all 70 documents, no article shared with any other set, each field in its own wording | scored **once**, at the final deploy, on the final code (untouched until then; the CI gate never reads it) |
-| `mixed_gen_fresh_supplement.jsonl` | 19 | generated 2026-11-29: what the fresh set lacks, scanned table rows and US statute + regulation pairs; no passage overlapping any other set's span | scored with the fresh set, **once** |
-| `mixed_real_fresh.jsonl` | 79 | real questions from FAQ pages no other set used (2026-11-29), both fields, + 21 unanswerable in `mixed_real_fresh_unanswerable.jsonl`; candidates in `mixed_real_fresh_candidates.csv` | the real-question part of the untouched set: scored **once**, at the final deploy |
+| `realestate_gen_dev2.jsonl` | 82 | real-estate statutes, generated, 80% | reported, same rules as `labor_gen_dev2` |
+| `realestate_real_dev2.jsonl` | 83 | real-estate real questions (easylaw, CFPB, HUD/DOJ) | reported |
+| `realestate_real_dev2_unanswerable.jsonl` | 30 | real-estate real questions the corpus does not answer | the answer should decline |
+| `mixed_real_dev2.jsonl` | 33 | real questions collected 11-14 on topics no other set uses, both fields (+ 64 unanswerable in `mixed_real_dev2_unanswerable.json`) | reported; closest to held-out before the fresh set, not clean (see README) |
+| `mixed_gen_test.jsonl` | 396 | generated 2026-11-28 (rebuilt 11-29) from all 70 documents, no article shared with any other set, each field in its own wording | scored **once**, at the final deploy, on the final code (untouched until then; the CI gate never reads it) |
+| `mixed_gen_test_supplement.jsonl` | 19 | generated 2026-11-29: what the fresh set lacks, scanned table rows and US statute + regulation pairs; no passage overlapping any other set's span | scored with the fresh set, **once** |
+| `mixed_real_test.jsonl` | 79 | real questions from FAQ pages no other set used (2026-11-29), both fields, + 21 unanswerable in `mixed_real_test_unanswerable.jsonl`; candidates in `mixed_real_test_candidates.csv` | the real-question part of the untouched set: scored **once**, at the final deploy |
 | `unseen.jsonl`, `similar.jsonl` | 35, 60 | uploaded documents outside the corpus (below) | reported |
 | `labor_real_candidates.csv`, `realestate_real_candidates.csv` | | the real questions as collected | input of the real sets |
 | `labor_real_manual_gold.json`, `realestate_real_manual_gold.json` | | gold added outside the judge | see "The real questions" |
@@ -51,7 +51,7 @@ Counts and breakdowns: see "Composition" below (filled by `eval/finalize_qa.py`)
   found by pooling; retrieving one counts like retrieving the gold.
 - `quote`: the gold text itself. If a parser change moves the text, `evalset.anchor`
   finds the quote again; an item whose quote is gone is reported, not silently scored.
-- `kind`: `fact`, `table` (the value is in a table row), `multi`, `labor_real_test`.
+- `kind`: `fact`, `table` (the value is in a table row), `multi`, `real` (the real-question sets).
 - `meta.overlap`: share of the question's word (Korean: character) bigrams found in the
   passage, a measure of how much the question copies the text.
 
@@ -78,7 +78,7 @@ Counts and breakdowns: see "Composition" below (filled by `eval/finalize_qa.py`)
    ("용자" for 융자) is fixed, and logged in `meta.edited`; Korean questions with
    Chinese characters (a generation slip) are dropped; a question with the same answer
    as an earlier one in the same language is dropped.
-6. **Split**: 20% of each cell to `labor_gen_dev`, 80% to `labor_gen_test` (seeded).
+6. **Split**: 20% of each cell to `labor_gen_dev`, 80% to `labor_gen_dev2` (seeded).
 
 All prompts are in the scripts named above; all model calls are cached under
 `data/raw/cache/eval/llm/` (not committed), so the set is reproducible from the cache.
@@ -110,7 +110,7 @@ Gold spans: the same 8-system pool (top 10 each) is judged with the source's
 jurisdiction stated (easylaw: Korean law, dol.gov: US federal law; the other
 country's law never counts). The best answering passage is `gold`, others `also`.
 Questions nothing in the corpus answers (court cases, guidance, laws not in the
-corpus) go to `labor_real_unanswerable.jsonl`. Every real question is in its source's own
+corpus) go to `labor_real_dev2_unanswerable.jsonl`. Every real question is in its source's own
 language, so the real set has no cross-lingual items; cross-lingual retrieval is
 measured on the generated set.
 
@@ -172,11 +172,11 @@ The correctness judge's prompts and its agreement with the reference grading:
 
 ## Known limits
 
-- **Real-estate sets built with the labor wording**: `realestate_gen_dev` / `_test` were
+- **Real-estate sets built with the labor wording**: `realestate_gen_dev` / `_dev2` were
   generated and pooled with prompts that say "labor law" (written before real estate was
   added); the generator skipped some real-estate passages as not labor (31 of 185), so these
   sets lean to passages that read like employment or are easy. Kept as built (already used
-  for tuning and reporting); `mixed_gen_fresh` (2026-11-29) uses each field's own wording.
+  for tuning and reporting); `mixed_gen_test` (2026-11-29) uses each field's own wording.
 - **Pooling**: an answer that no system retrieved stays unknown, so absolute recall
   is an upper bound; comparisons between the pooled systems are fair, a new system
   that finds unpooled answers is underrated.
@@ -195,7 +195,7 @@ The correctness judge's prompts and its agreement with the reference grading:
 
 ## Composition
 
-| | labor_gen_test | labor_gen_dev | labor_real_test | labor_real_unanswerable | realestate_gen_test | realestate_gen_dev | realestate_real_test | realestate_real_unanswerable |
+| | labor_gen_dev2 | labor_gen_dev | labor_real_dev2 | labor_real_dev2_unanswerable | realestate_gen_dev2 | realestate_gen_dev | realestate_real_dev2 | realestate_real_dev2_unanswerable |
 |---|---|---|---|---|---|---|---|---|
 | items | 338 | 85 | 137 | 27 | 82 | 21 | 83 | 30 |
 | question -> answer: en -> en | 68 | 16 | 60 | 0 | 18 | 5 | 40 | 0 |
@@ -224,13 +224,14 @@ A real question's language is its source's: easylaw questions are Korean, dol.go
 
 ## Development and test sets (2026-11-29)
 
-Test sets (reported, scored once on the final system): `mixed_gen_fresh`,
-`mixed_gen_fresh_supplement`, `mixed_real_fresh` (+ `_unanswerable`). Development sets
-(tuning, analysis): the `_dev` files and, since their results were read and analysed,
-the earlier `_test` files and `mixed_real_heldout` (names kept so references resolve).
+Test sets (reported, scored once on the final system): `mixed_gen_test`,
+`mixed_gen_test_supplement`, `mixed_real_test` (+ `_unanswerable`). Development sets
+(tuning, analysis): the `_dev` files, and the `_dev2` files, which were the test sets
+until 2026-11-29: their results were read and analysed, so they were renamed for the
+role they now have (old names in docs/decisions.md, "Set names follow their role").
 A person grades 25 fresh-set answers blind to the judge after scoring (`eval/human_check.py`).
 
-## mixed_gen_fresh.jsonl (the untouched test set, 2026-11-28, rebuilt 2026-11-29)
+## mixed_gen_test.jsonl (the untouched test set, 2026-11-28, rebuilt 2026-11-29)
 
 The other test sets were kept out of the choices but read and analysed after each
 measurement, so this one was made after the last retrieval change, by the same three
@@ -266,7 +267,7 @@ in it: all 15 scanned tables are in annexes that a tuning item already answers f
 scanned tables are reported from the earlier test sets only. Rules for scoring it:
 `docs/decisions.md`, "A fresh test set".
 
-## mixed_gen_fresh_supplement.jsonl (scanned tables and US pairs, 2026-11-29)
+## mixed_gen_test_supplement.jsonl (scanned tables and US pairs, 2026-11-29)
 
 The fresh set has no scanned-table item and only Korean two-passage items. This
 supplement, by the same three stages (`--set supplement`, seed 20261129), all test, adds:
@@ -292,17 +293,17 @@ article, nothing was left).
 Answer agreement: 18 same, 1 apart (s0016, the reference checked and right). Too small
 to report on its own beyond the two slices it fills; `answers.py --set fresh` includes it.
 
-## mixed_real_fresh.jsonl (the untouched set's real questions, 2026-11-29)
+## mixed_real_test.jsonl (the untouched set's real questions, 2026-11-29)
 
 Question titles copied verbatim from public FAQ pages that no other set had used
-(`eval/fresh_real.py`; sources and URLs per row in `mixed_real_fresh_candidates.csv`):
+(`eval/fresh_real.py`; sources and URLs per row in `mixed_real_test_candidates.csv`):
 easylaw.go.kr 생활법령 Q&A topics not used before (근로청소년, 성희롱 피해자, 장애인 고용,
 민간임대주택사업자, 귀농인 and others; the site was redesigned, so the URLs are the new
 topic pages), the US Department of Labor (WHD minimum wage, nursing breaks, furloughs,
 complaints, FMLA revisions, OSHA), Ask CFPB mortgage-servicing questions, and two HUD/DOJ
 joint statements (accessible design and construction 2013, land use and group homes 2016).
 102 collected; none repeats an existing question. Gold by the same pooling and judge as
-`labor_real_test` and `realestate_real_test`, each question judged in its field's words; no
+`labor_real_dev2` and `realestate_real_dev2`, each question judged in its field's words; no
 gold added by hand this time; 2 dropped because their answer is a tuning item's.
 
 | | answerable | unanswerable |
@@ -342,21 +343,21 @@ judge. The set exists because the generated dev sets react to retrieval changes 
 real questions (a heavier dense weight helped dev and hurt both real sets), so tuning
 decisions need a real-question dev set; it is not a test set.
 
-## mixed_real_heldout.jsonl (held-out real questions)
+## mixed_real_dev2.jsonl (held-out real questions)
 
-33 answerable questions and 64 the corpus does not answer (`mixed_real_heldout_unanswerable.json`),
+33 answerable questions and 64 the corpus does not answer (`mixed_real_dev2_unanswerable.json`),
 collected 2026-11-14 after that day's retrieval changes; used twice since (the second time
 for doc2query), and 9 of the 33 answerable ones share a gold passage with a tuning-set item
-(elh-009/013/016/023/070 with realestate_real_test, elh-067/068 with elr-040, elh-072 with labor_real_dev,
-enh-004 with realestate_gen_test r0040): easylaw topics no other set uses (부동산 경매, 이사, 전세사기 피해자 지원, 배달앱종사자, 가사근로자, 고령자
+(elh-009/013/016/023/070 with realestate_real_dev2, elh-067/068 with elr-040, elh-072 with labor_real_dev,
+enh-004 with realestate_gen_dev2 r0040): easylaw topics no other set uses (부동산 경매, 이사, 전세사기 피해자 지원, 배달앱종사자, 가사근로자, 고령자
 고용, 요양보호사, and labor and lease questions of business and welfare topics; qids
 `elh-`) and the HUD/DOJ Joint Statement on reasonable accommodations, 2004 (`enh-`,
 public domain). Gold chosen by Claude Code reading the statutes, quotes checked
-verbatim; pooled once (`repool.py --sets mixed_real_heldout`, 9 spans). Not for tuning.
+verbatim; pooled once (`repool.py --sets mixed_real_dev2`, 9 spans). Not for tuning.
 
 ## Pooled also-spans (2026-11-14)
 
 `eval/repool.py` judged the top 5 of the four systems the README reports for every
-item of dev, realestate_gen_dev, test, real, realestate_gen_test and realestate_real_test, with the prompts and models of
+item of dev, realestate_gen_dev, test, real, realestate_gen_dev2 and realestate_real_dev2, with the prompts and models of
 finalize_qa.py, and added 210 confirmed spans to `also` (163 items). Each added span is
 listed in the item's `meta.also_repooled`; the sets before pooling are in git history.

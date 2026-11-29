@@ -12,7 +12,7 @@ the best answering passage is the gold, others confirmed by a third family are
 ``also``. The judge prompts say "real-estate law" where the labor ones say "labor law";
 nothing else differs, and the labor sets are not touched. Gold for questions the judge
 missed although the corpus answers them: ``realestate_real_manual_gold.json``. Questions nothing
-in the corpus answers go to ``realestate_real_unanswerable.jsonl``.
+in the corpus answers go to ``realestate_real_dev2_unanswerable.jsonl``.
 
     cd backend && AWS_PROFILE=<profile> SDRAG_EMBED_CACHE_DIR=../data/raw/cache/embed \\
         uv run python ../eval/realestate_real.py
@@ -47,7 +47,7 @@ from sdrag.retrieval.search import Searcher
 REAL_REALESTATE_SYSTEM = REAL_SYSTEM.replace("labor law", "real-estate law")
 CONFIRM_REALESTATE_SYSTEM = CONFIRM_SYSTEM.replace("labor law", "real-estate law")
 SOURCES = {"elr": "easylaw", "cfpb": "cfpb", "hud": "hud-doj"}
-NAMES = ("realestate_real_test.jsonl", "realestate_real_unanswerable.jsonl")
+NAMES = ("realestate_real_dev2.jsonl", "realestate_real_dev2_unanswerable.jsonl")
 
 
 def main() -> None:
@@ -98,7 +98,7 @@ def main() -> None:
     sums = {ln.split()[1]: ln for ln in (OUT / "SHA256SUMS").read_text().splitlines() if ln}
     sums |= {n: f"{sha256(OUT / n)}  {n}" for n in NAMES}
     (OUT / "SHA256SUMS").write_text("".join(v + "\n" for v in sums.values()))
-    print(f"realestate_real_test {len(real)} (+{len(unanswerable)} unanswerable)")
+    print(f"realestate_real_dev2 {len(real)} (+{len(unanswerable)} unanswerable)")
     print("answered by language:", Counter(i.q_lang for i in real),
           "unanswerable:", Counter(i.q_lang for i in unanswerable))  # fmt: skip
     print("gold documents:", Counter(i.gold[0].doc_id for i in real).most_common())

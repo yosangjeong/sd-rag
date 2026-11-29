@@ -2,14 +2,14 @@
 other real sets, on questions no set had used.
 
 Question titles (no answers) from public FAQ pages no earlier set took them from, kept
-verbatim (data/eval/mixed_real_fresh_candidates.csv; column `field` = labor | realestate):
-easylaw.go.kr 백문백답 topics and US agency FAQ pages that labor_real_test,
-realestate_real_test and mixed_real_heldout did not use. Same procedure and models as those
+verbatim (data/eval/mixed_real_test_candidates.csv; column `field` = labor | realestate):
+easylaw.go.kr 백문백답 topics and US agency FAQ pages that labor_real_dev2,
+realestate_real_dev2 and mixed_real_dev2 did not use. Same procedure and models as those
 sets (finalize_qa.py, realestate_real.py): the 8-system pool (top 10, then 25 when nothing
 answers) is judged with the source's jurisdiction stated and in the question's field's
 words; the best answering passage is the gold, others confirmed by a third family are
 ``also``; an item whose answer is a tuning item's is dropped. Unlike the earlier real sets no gold is added by hand: a question the judge finds
-no answer for goes to ``mixed_real_fresh_unanswerable.jsonl``. Like the generated part, it is
+no answer for goes to ``mixed_real_test_unanswerable.jsonl``. Like the generated part, it is
 scored once, at the final deploy (docs/decisions.md, "A fresh test set").
 
     cd backend && AWS_PROFILE=<profile> SDRAG_EMBED_CACHE_DIR=../data/raw/cache/embed \\
@@ -56,7 +56,7 @@ FRESH_SOURCES = {
     "cfpbf": ("cfpb", JURISDICTION["cfpb"]),
     "hudf": ("hud", ("hud.gov, the US housing department's website", "US federal law")),
 }
-NAMES = ("mixed_real_fresh.jsonl", "mixed_real_fresh_unanswerable.jsonl")
+NAMES = ("mixed_real_test.jsonl", "mixed_real_test_unanswerable.jsonl")
 
 
 def main() -> None:
@@ -69,7 +69,7 @@ def main() -> None:
     searchers = [(Searcher(client, idx, emb), mode) for mode, idx in POOL_RETRIEVERS]
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), CACHE / "llm")
     confirmer = CachedChat(BedrockChat(CONFIRM_MODEL, settings.aws_region), CACHE / "llm")
-    with (OUT / "mixed_real_fresh_candidates.csv").open(encoding="utf-8") as f:
+    with (OUT / "mixed_real_test_candidates.csv").open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
     def one(r):
@@ -108,14 +108,14 @@ def main() -> None:
         log.append({"qid": r["qid"], **info})
     save_items(OUT / NAMES[0], real)
     save_items(OUT / NAMES[1], unanswerable)
-    (CACHE / "qa" / "mixed_real_fresh_log.jsonl").write_text(
+    (CACHE / "qa" / "mixed_real_test_log.jsonl").write_text(
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in log), "utf-8"
     )
     sums = {ln.split()[1]: ln for ln in (OUT / "SHA256SUMS").read_text().splitlines() if ln}
     sums |= {n: f"{sha256(OUT / n)}  {n}" for n in NAMES}
     (OUT / "SHA256SUMS").write_text("".join(v + "\n" for v in sums.values()))
     print(
-        f"mixed_real_fresh {len(real)} (+{len(unanswerable)} unanswerable); dropped, answer shared with a tuning item: {shared}"
+        f"mixed_real_test {len(real)} (+{len(unanswerable)} unanswerable); dropped, answer shared with a tuning item: {shared}"
     )
     print("answered by field and language:", Counter((i.meta["field"], i.q_lang) for i in real))
     print("unanswerable:", Counter((i.meta["field"], i.q_lang) for i in unanswerable))

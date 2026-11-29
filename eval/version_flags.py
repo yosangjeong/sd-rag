@@ -21,8 +21,8 @@ from opensearchpy import OpenSearch
 from sdrag.common import versions
 from sdrag.common.config import settings
 
-SETS = ("labor_gen_test", "labor_gen_dev", "labor_real_test", "realestate_gen_test", "realestate_gen_dev",
-        "realestate_real_test")  # fmt: skip
+SETS = ("labor_gen_dev2", "labor_gen_dev", "labor_real_dev2", "realestate_gen_dev2", "realestate_gen_dev",
+        "realestate_real_dev2")  # fmt: skip
 
 
 def main() -> None:

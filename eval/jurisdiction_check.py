@@ -20,7 +20,7 @@ def expected_country(question: str) -> str:  # sdrag.common.text.is_korean; this
 
 EVAL = Path(__file__).resolve().parents[1] / "data" / "eval"
 GOLD = {}
-for s in ("labor_gen_test", "realestate_gen_test"):
+for s in ("labor_gen_dev2", "realestate_gen_dev2"):
     for line in (EVAL / f"{s}.jsonl").read_text("utf-8").splitlines():
         it = json.loads(line)
         GOLD[it["qid"]] = it["gold"][0]["doc_id"].split("-", 1)[0]
@@ -32,8 +32,8 @@ def other_cited(row: dict) -> bool:
 
 
 for run in map(Path, sys.argv[1:]):
-    for name in ("labor_gen_test_sample", "labor_real_unanswerable", "realestate_gen_test",
-                 "realestate_real_unanswerable"):  # fmt: skip
+    for name in ("labor_gen_dev2_sample", "labor_real_dev2_unanswerable", "realestate_gen_dev2",
+                 "realestate_real_dev2_unanswerable"):  # fmt: skip
         if not (run / f"{name}.jsonl").exists():
             continue
         rows = [json.loads(x) for x in (run / f"{name}.jsonl").read_text("utf-8").splitlines()]

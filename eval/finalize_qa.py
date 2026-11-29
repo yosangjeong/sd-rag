@@ -14,7 +14,7 @@ judge says answer the question become the gold (the best one) and ``also``
 (the rest). A few the judge missed although the corpus answers them were annotated
 outside the judge, by Claude Code searching the statutes (``labor_real_manual_gold.json``,
 marked ``meta.manual``). Questions nothing in the corpus answers are kept apart
-(``labor_real_unanswerable.jsonl``) for testing that the agent says it does not know.
+(``labor_real_dev2_unanswerable.jsonl``) for testing that the agent says it does not know.
 
 Split: 20% of each (answer language, file type) cell of the generated items goes to
 the dev set (tuning), 80% to the test set (reported once). The real set is test only.
@@ -332,8 +332,10 @@ def main() -> None:
             items = [it for it in items if it not in shared]
             print(f"dropped, answer shared with a tuning item: {[it.qid for it in shared]}")
         dev, test = split(items, texts) if not fresh else ([], items)
-        test_name = {"fresh": "mixed_gen_fresh.jsonl", "supplement": SUPPLEMENT_FILE}.get(args.set)
-        names = (f"{args.set}_gen_dev.jsonl", f"{args.set}_gen_test.jsonl") if dev else (test_name,)
+        test_name = {"fresh": "mixed_gen_test.jsonl", "supplement": SUPPLEMENT_FILE}.get(args.set)
+        # the 80% part was the test set; its results were read, so since 2026-11-29 it is a
+        # development set (_dev2; docs/decisions.md "Set names follow their role")
+        names = (f"{args.set}_gen_dev.jsonl", f"{args.set}_gen_dev2.jsonl") if dev else (test_name,)
         if dev:
             save_items(OUT / names[0], dev)
         save_items(OUT / names[-1], test)
@@ -377,14 +379,14 @@ def main() -> None:
 
     dev, test = split(items, texts)
     save_items(OUT / "labor_gen_dev.jsonl", dev)
-    save_items(OUT / "labor_gen_test.jsonl", test)
-    save_items(OUT / "labor_real_test.jsonl", real)
-    save_items(OUT / "labor_real_unanswerable.jsonl", unanswerable)
+    save_items(OUT / "labor_gen_dev2.jsonl", test)
+    save_items(OUT / "labor_real_dev2.jsonl", real)
+    save_items(OUT / "labor_real_dev2_unanswerable.jsonl", unanswerable)
     (CACHE / "qa" / "finalize_log.jsonl").write_text(
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in log), "utf-8"
     )
     sums = "".join(f"{sha256(OUT / n)}  {n}\n" for n in
-                   ("labor_gen_dev.jsonl", "labor_gen_test.jsonl", "labor_real_test.jsonl", "labor_real_unanswerable.jsonl"))  # fmt: skip
+                   ("labor_gen_dev.jsonl", "labor_gen_dev2.jsonl", "labor_real_dev2.jsonl", "labor_real_dev2_unanswerable.jsonl"))  # fmt: skip
     (OUT / "SHA256SUMS").write_text(sums)
     print(f"dev {len(dev)}, test {len(test)}, real {len(real)} (+{len(unanswerable)} unanswerable)")
     for name, xs in (("test", test), ("real", real)):

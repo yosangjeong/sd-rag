@@ -178,7 +178,7 @@ def used_units(texts: dict[str, DocText]) -> set[tuple[str, str | None]]:
 
     spans = []
     for path in sorted((DATA / "eval").glob("*.jsonl")):
-        if path.name in ("mixed_gen_fresh.jsonl", SUPPLEMENT_FILE):  # its own output, and later
+        if path.name in ("mixed_gen_test.jsonl", SUPPLEMENT_FILE):  # its own output, and later
             continue
         try:
             items = load_items(path)
@@ -217,7 +217,7 @@ def used_spans(texts: dict[str, DocText]) -> dict[str, list[tuple[int, int]]]:
     return out
 
 
-SUPPLEMENT_FILE = "mixed_gen_fresh_supplement.jsonl"
+SUPPLEMENT_FILE = "mixed_gen_test_supplement.jsonl"
 # citations from a CFR passage to the US Code section it implements: an explicit
 # "29 U.S.C. 207(e)", or the Act's own section numbers, mapped to the Code: the FLSA
 # regulations' "section 7(" -> 29 U.S.C. 207, the FMLA's "section 102" -> 29 U.S.C. 2612

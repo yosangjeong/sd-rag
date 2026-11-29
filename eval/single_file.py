@@ -101,7 +101,7 @@ def write(rows: list[dict]) -> None:
 
 
 def select() -> None:
-    write(pick("labor_gen_test.jsonl", N))
+    write(pick("labor_gen_dev2.jsonl", N))
 
 
 def select_re() -> None:
@@ -113,13 +113,13 @@ def select_re() -> None:
     rows = [r | {"file": upload_file(load_doc_id(r))} for r in rows if not r["qid"].startswith("r")]
     keep = ("ours", "ours_gold_in_sources", "claude", "chatgpt")
     new = [r | {k: filled[r["qid"]][k] for k in keep if k in filled.get(r["qid"], {})}
-           for r in pick("realestate_gen_test.jsonl", N_RE)]  # fmt: skip
+           for r in pick("realestate_gen_dev2.jsonl", N_RE)]  # fmt: skip
     write(rows + new)
 
 
 def load_doc_id(row: dict) -> str:
     items = {
-        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_dev2.jsonl", "realestate_gen_dev2.jsonl") for i in load_items(DATA / "eval" / s)
     }
     return items[row["qid"]].gold[0].doc_id
 
@@ -127,7 +127,7 @@ def load_doc_id(row: dict) -> str:
 def ours() -> None:
     rows = list(csv.DictReader(CSV.open(encoding="utf-8")))
     items = {
-        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_dev2.jsonl", "realestate_gen_dev2.jsonl") for i in load_items(DATA / "eval" / s)
     }
     client = make_client(settings.opensearch_url, settings.aws_region)
     emb = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
@@ -205,7 +205,7 @@ def ours_now() -> None:
     rows = {r["qid"]: r for r in csv.DictReader(CSV.open(encoding="utf-8"))}
     qids = json.loads((OUT / "subset20.json").read_text("utf-8"))["qids"]
     items = {
-        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_dev2.jsonl", "realestate_gen_dev2.jsonl") for i in load_items(DATA / "eval" / s)
     }
     client = make_client(settings.opensearch_url, settings.aws_region)
     emb = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
@@ -277,7 +277,7 @@ def grade_full() -> None:
     fixes = {q: f for q, f in fixes.items() if q not in skip}  # as graded before that fix
     wide = "--wide" in sys.argv
     items = {
-        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_dev2.jsonl", "realestate_gen_dev2.jsonl") for i in load_items(DATA / "eval" / s)
     }
     client = make_client(settings.opensearch_url, settings.aws_region)
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)

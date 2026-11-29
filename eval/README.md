@@ -19,7 +19,7 @@ The decisions they support are in `docs/decisions.md`.
 | Script | Measures |
 |---|---|
 | `run_retrieval.py` | retrieval systems on a set: `<mode>[+rerank][+jur]@<index>` |
-| `answers.py` | answer quality of the served pipeline: correct (judge v3, v2, v4), grounded, citing the gold, declining (`--set labor | re | heldout`); references corrected in `data/eval/reference_fixes.json` take precedence |
+| `answers.py` | answer quality of the served pipeline: correct (judge v3, v2, v4), grounded, citing the gold, declining (`--set labor | realestate | mixed_real_dev2 | fresh`); references corrected in `data/eval/reference_fixes.json` take precedence |
 | `jurisdiction_check.py` | answers citing the other country's law, per answer version |
 | `judges.py` | the correctness judge's prompts (v1, v2, v3) and judge v4's passage (`wide_passage`: gold chunks widened to split tables and the next article), shared by the answer scripts |
 | `rejudge.py` | re-grades every stored answer version with the current judge |

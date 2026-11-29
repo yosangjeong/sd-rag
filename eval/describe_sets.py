@@ -8,9 +8,9 @@ from collections import Counter
 from evalset import DATA, doc_texts, load_items
 
 README = DATA / "eval" / "README.md"
-SETS = ("labor_gen_test", "labor_gen_dev", "labor_real_test", "labor_real_unanswerable",
-        "realestate_gen_test", "realestate_gen_dev", "realestate_real_test",
-        "realestate_real_unanswerable")  # fmt: skip
+SETS = ("labor_gen_dev2", "labor_gen_dev", "labor_real_dev2", "labor_real_dev2_unanswerable",
+        "realestate_gen_dev2", "realestate_gen_dev", "realestate_real_dev2",
+        "realestate_real_dev2_unanswerable")  # fmt: skip
 
 
 def main() -> None:

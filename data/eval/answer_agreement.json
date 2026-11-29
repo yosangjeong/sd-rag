@@ -9,7 +9,7 @@
    "both_wrong": 2,
    "ambiguous": 1
   },
-  "labor_gen_test": {
+  "labor_gen_dev2": {
    "same": 309,
    "a_wrong": 12,
    "b_wrong": 13,
@@ -20,19 +20,19 @@
    "same": 20,
    "a_wrong": 1
   },
-  "realestate_gen_test": {
+  "realestate_gen_dev2": {
    "same": 78,
    "b_wrong": 1,
    "both_wrong": 2,
    "a_wrong": 1
   },
-  "mixed_gen_fresh": {
+  "mixed_gen_test": {
    "a_wrong": 26,
    "b_wrong": 17,
    "same": 347,
    "both_wrong": 6
   },
-  "mixed_gen_fresh_supplement": {
+  "mixed_gen_test_supplement": {
    "same": 18,
    "a_wrong": 1
   }

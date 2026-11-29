@@ -12,7 +12,7 @@
 > - **핵심 숫자** (아래 표): 서비스 검색 hit@10 / MRR, 노동 생성 시험 0.96 / 0.90, 노동 실제 질문 0.98 / 0.90,
 >   부동산 생성 시험 0.99 / 0.94, 부동산 실제 질문 0.95 / 0.93 (일반 hybrid는 노동 생성 시험에서 0.78 / 0.54).
 >   11/14에 따로 모은 실제 질문 97개: 0.91 / 0.81 (두 번 쓰였고 일부는 다른 셋과 정답 조문이 겹침, 본문 참조).
->   위 숫자는 예전 테스트셋 기준이고, 보고 숫자는 전부 마지막 변경 뒤에 만든 새 테스트셋(`mixed_gen_fresh`, `mixed_real_fresh`)으로 최종 배포 때 한 번만 다시 잽니다. 답변 정확도 (자동 채점, 하한, 11/14 답변 버전) 노동 87%, 부동산 89%. 파일 하나 기준 같은 20문항에서 Claude·ChatGPT와 같은 수준.
+>   위 숫자는 예전 테스트셋 기준이고, 보고 숫자는 전부 마지막 변경 뒤에 만든 새 테스트셋(`mixed_gen_test`, `mixed_real_test`)으로 최종 배포 때 한 번만 다시 잽니다. 답변 정확도 (자동 채점, 하한, 11/14 답변 버전) 노동 87%, 부동산 89%. 파일 하나 기준 같은 20문항에서 Claude·ChatGPT와 같은 수준.
 > - **어디를 읽나**: 설계·보안·한계 `docs/design.md` → 결정과 근거(측정 포함) `docs/decisions.md` →
 >   평가 방법·채점 모델과 프롬프트 `data/eval/README.md` → 문항별 결과 `data/eval/results/`.
 >   로그 조회 방법은 `docs/operations.md`.
@@ -24,17 +24,17 @@ regulations (Korean labor and real-estate acts with their decrees and rules; US 
 CFR, Federal Register), and each user's uploads are searched only for that user.
 
 The focus is retrieval accuracy (`data/eval/`). Choices were made on the dev sets; the
-test sets below were kept apart from them, but they are not untouched: their results were
+test sets below (renamed `_dev2` on 2026-11-29 for this reason) were kept apart from them, but they are not untouched: their results were
 read and their errors analysed after each measurement, a few decisions were checked on
 them too, and the answer versions were compared on a fixed sample of the labor test set
 (`docs/decisions.md`). A set made after the last retrieval change, 396 questions over articles no other set uses, is
-scored once on the final deploy (`data/eval/mixed_gen_fresh.jsonl`, rules in `docs/decisions.md`).
+scored once on the final deploy (`data/eval/mixed_gen_test.jsonl`, rules in `docs/decisions.md`).
 Until then, the closest to held-out is the set of real questions collected on 11-14 after the
 retrieval changes of that day (below: hit@10 0.91, MRR 0.81). It is not clean: it was used
 twice (the second time to reject doc2query), 5 of its questions were re-run after the 11/27
 OCR clean-up, retrieval changed after it (11-16 to 11-28), and 11 of its 33 answerable
 questions share a gold passage with an item of another set: 1 with a tuning set
-(`labor_real_dev`), 10 with test sets (mostly `realestate_real_test`); served 1.00 / 0.94 on
+(`labor_real_dev`), 10 with the former test sets (mostly `realestate_real_dev2`); served 1.00 / 0.94 on
 those 11, 0.86 / 0.75 on the other 22 (corrected 2026-11-29: it said 9, all "tuning"). hit@10 / MRR of
 the served system against plain hybrid search (gold spans pooled from every reported
 system's top 5, TREC-style, `eval/repool.py`):
@@ -58,8 +58,8 @@ answer, 78% were declined.
 
 Answers (automatic judge, a lower bound; answer version v11 of 11-14, before the later
 answer-prompt changes: scope rule, dates and digits, yes/no; re-measured at the final deploy;
-labor: a fixed sample of 100 of `labor_gen_test` plus its 27 unanswerable questions, real
-estate: all 82 of `realestate_gen_test` plus its 30; the later changes v12-v18 were checked
+labor: a fixed sample of 100 of `labor_gen_dev2` plus its 27 unanswerable questions, real
+estate: all 82 of `realestate_gen_dev2` plus its 30; the later changes v12-v18 were checked
 on 50 labor items and the 27 to save cost, so real estate was last measured at v11):
 87% correct on labor, 89% on real estate (judge v3,
 which also reads the cited sources; the stricter v2 gave 78% / 77%); 96% / 98% cite the gold
@@ -85,7 +85,7 @@ trusted, and every choice behind these numbers: `docs/decisions.md`.
 ### Ablations (the brief's comparisons)
 
 Labor test set (338 generated questions, choices made on dev; pooled gold), retrieval only;
-the same systems on `realestate_gen_test` are in its `summary.md` (served 0.99 / 0.94, hybrid 0.85 / 0.58).
+the same systems on `realestate_gen_dev2` are in its `summary.md` (served 0.99 / 0.94, hybrid 0.85 / 0.58).
 Latency p50 and LLM cost per query (query embeddings, about $0.00001, not counted):
 
 | Chunking | Search | hit@1 | hit@10 | MRR | nDCG@10 | p50 | $/query |
@@ -107,7 +107,7 @@ the fixed windows, which favors the pooled systems slightly; the first pool incl
 
 Agent against the basic (served) search, real-estate sets. The agent costs two to three
 times as much a question, so it was compared on the two smaller real-estate test sets first;
-the final deploy scores the served agent mode on `labor_gen_test` and `mixed_gen_fresh` too
+the final deploy scores the served agent mode on `labor_gen_dev2` and `mixed_gen_test` too
 (`docs/decisions.md`, "A fresh test set"). The "agent on the wide pool" rows come from a run on
 2026-11-16 whose per-question files were not kept (the other rows' are in
 `data/eval/results/retrieval-70docs/`); the final re-measure saves them. The basic rows are the
@@ -115,10 +115,10 @@ re-pooled result files (decisions.md's 11-16 table predates the re-pooling, henc
 
 | Set | System | hit@1 | hit@10 | MRR | p50 | $/query |
 |---|---|---|---|---|---|---|
-| realestate_gen_test (82) | basic | 0.91 | 0.99 | 0.94 | 5.6 s | 0.012 |
+| realestate_gen_dev2 (82) | basic | 0.91 | 0.99 | 0.94 | 5.6 s | 0.012 |
 | | agent + reranker (until 2026-11-16) | 0.87 | 0.99 | 0.92 | 5.0 s | 0.016 |
 | | **agent on the wide pool** (served agent mode) | 0.90 | 0.99 | 0.94 | 8.8 s | 0.026 |
-| realestate_real_test (83 real questions) | basic | 0.92 | 0.95 | 0.93 | 5.7 s | 0.012 |
+| realestate_real_dev2 (83 real questions) | basic | 0.92 | 0.95 | 0.93 | 5.7 s | 0.012 |
 | | agent + reranker (until 2026-11-16) | 0.86 | 0.95 | 0.88 | 9.6 s | 0.023 |
 | | **agent on the wide pool** (served agent mode) | 0.90 | **0.99** | 0.93 | 12.4 s | 0.032 |
 
@@ -142,7 +142,7 @@ The agent is kept as a mode, not the default: it costs more and ranks no better.
 | scanned PDF (OCR) | 54 | 0.72 / 0.44 | 0.93 / 0.83 |
 | answer in a table | 36 | 0.75 / 0.43 | 0.94 / 0.88 |
 
-Real-estate test set (`realestate_gen_test`, 82; small cells, so read them as a check, not a measurement):
+Real-estate former test set (`realestate_gen_dev2`, 82; small cells, so read them as a check, not a measurement):
 
 | Slice | n | hybrid | served |
 |---|---|---|---|
@@ -258,7 +258,7 @@ repos/<owner>/<repo>/actions/oidc/customization/sub`). Behind a TLS-inspecting p
 
 ```bash
 cd backend
-AWS_PROFILE=<profile> uv run python ../eval/run_retrieval.py --set ../data/eval/labor_gen_test.jsonl \
+AWS_PROFILE=<profile> uv run python ../eval/run_retrieval.py --set ../data/eval/labor_gen_dev2.jsonl \
   --systems hybrid@chunks-structure wide+rerank+jur@chunks-structure agent+rerank@chunks-structure
 ```
 

@@ -82,7 +82,7 @@ def main(models: list[str], budget: int = 1200) -> None:
 
     rows = list(csv.DictReader(CSV.open(encoding="utf-8")))
     items = {
-        i.qid: i for s in ("labor_gen_test.jsonl", "realestate_gen_test.jsonl") for i in load_items(DATA / "eval" / s)
+        i.qid: i for s in ("labor_gen_dev2.jsonl", "realestate_gen_dev2.jsonl") for i in load_items(DATA / "eval" / s)
     }
     sources = sources_for(rows, items)
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)

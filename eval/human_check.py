@@ -24,7 +24,7 @@ from evalset import DATA, doc_texts, load_items, reference
 
 N = 25
 GRADES = ("correct", "partial", "wrong", "no_answer")
-SETS = ("mixed_gen_fresh", "mixed_real_fresh", "mixed_gen_fresh_supplement")
+SETS = ("mixed_gen_test", "mixed_real_test", "mixed_gen_test_supplement")
 
 
 def export(version: str) -> None:
@@ -32,7 +32,7 @@ def export(version: str) -> None:
     rows = {
         r["qid"]: r
         for r in (
-            json.loads(x) for x in (out / "mixed_fresh.jsonl").read_text("utf-8").splitlines() if x
+            json.loads(x) for x in (out / "mixed_test.jsonl").read_text("utf-8").splitlines() if x
         )
     }
     texts = doc_texts()

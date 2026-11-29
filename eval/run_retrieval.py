@@ -26,8 +26,8 @@ system pays its own call, as a deployed service would).
         --set ../data/eval/labor_gen_dev.jsonl --systems bm25@chunks-structure hybrid@chunks-structure
 
 The untouched test set is three files, each run and summarized on its own:
-mixed_gen_fresh.jsonl, mixed_gen_fresh_supplement.jsonl (its scanned tables and US
-statute + regulation pairs, 2026-11-29) and mixed_real_fresh.jsonl.
+mixed_gen_test.jsonl, mixed_gen_test_supplement.jsonl (its scanned tables and US
+statute + regulation pairs, 2026-11-29) and mixed_real_test.jsonl.
 """
 
 import argparse

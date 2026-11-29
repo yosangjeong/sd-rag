@@ -4,12 +4,12 @@ Each entry: what was decided, what else was considered, and the measurement behi
 Scripts named here are in the repository; their raw outputs are kept under
 `data/raw/` (not committed).
 
-Evaluation sets were renamed on 2026-11-29 to `<field>_<gen|real>_<dev|test>`; entries below
-use the new names: dev → labor_gen_dev, test → labor_gen_test, real → labor_real_test,
-real_unanswerable → labor_real_unanswerable, real_dev → labor_real_dev, dev_re →
-realestate_gen_dev, test_re → realestate_gen_test, real_re → realestate_real_test,
-real_re_unanswerable → realestate_real_unanswerable, real_heldout → mixed_real_heldout,
-fresh_test → mixed_gen_fresh; answer samples test_sample → labor_gen_test_sample.
+Evaluation sets were renamed twice on 2026-11-29, finally to `<field>_<gen|real>_<dev|dev2|test>`
+("Set names follow their role"); entries below use the current names: dev → labor_gen_dev, test → labor_gen_dev2, real → labor_real_dev2,
+real_unanswerable → labor_real_dev2_unanswerable, real_dev → labor_real_dev, dev_re →
+realestate_gen_dev, test_re → realestate_gen_dev2, real_re → realestate_real_dev2,
+real_re_unanswerable → realestate_real_dev2_unanswerable, real_heldout → mixed_real_dev2,
+fresh_test → mixed_gen_test; answer samples test_sample → labor_gen_dev2_sample.
 
 ## Data
 
@@ -124,10 +124,10 @@ Retrieval re-run after the rebuild (public-only index, labor test set, BM25 and 
 no LLM): top 10 changed on 4 and 10 of 338 questions, hit@1/hit@10/MRR/nDCG unchanged at
 two decimals (BM25 MRR 0.423 -> 0.424); fixed windows likewise. The LLM systems were then
 re-run on the 104 questions whose stored results or gold touch the 5 changed pages (served
-system on labor_gen_test, labor_real_test, mixed_real_heldout, realestate_gen_test and realestate_real_test; hybrid + reranker on labor_gen_test; about
+system on labor_gen_dev2, labor_real_dev2, mixed_real_dev2, realestate_gen_dev2 and realestate_real_dev2; hybrid + reranker on labor_gen_dev2; about
 $1.5), the other questions' rows kept, latency and cost kept from the original runs:
 served test hit@10 0.968 -> 0.965 (MRR 0.899 unchanged), real MRR 0.910 -> 0.896, held-out
-MRR 0.816 -> 0.810, realestate_real_test hit@10 0.964 -> 0.952 / MRR 0.941 -> 0.929, realestate_gen_test unchanged;
+MRR 0.816 -> 0.810, realestate_real_dev2 hit@10 0.964 -> 0.952 / MRR 0.941 -> 0.929, realestate_gen_dev2 unchanged;
 hybrid + reranker unchanged at two decimals. Most of it is the LLM reranker's run-to-run
 variation, not the clean-up: of the 11 served questions whose score moved, 9 have their
 gold in documents the clean-up did not touch (moves both ways). README and the slices
@@ -472,9 +472,9 @@ format; many take effect on 2026-12-08, during the interview week.
 
 Everything measured on the labor statutes was repeated for the real-estate ones.
 
-**Real questions** (`data/eval/realestate_real_test.jsonl`, `eval/realestate_real.py`, sources in
+**Real questions** (`data/eval/realestate_real_dev2.jsonl`, `eval/realestate_real.py`, sources in
 `data/eval/README.md`): 83 answerable (43 Korean easylaw, 40 English CFPB and HUD /
-DOJ), 30 unanswerable. hit@10 / MRR (`results/retrieval-70docs/realestate_real_test/`):
+DOJ), 30 unanswerable. hit@10 / MRR (`results/retrieval-70docs/realestate_real_dev2/`):
 
 | System | real-estate real (83) | labor real (137) | p50 | $/query |
 |---|---|---|---|---|
@@ -628,8 +628,8 @@ hit@10 / MRR, previous served system -> wide (`results/retrieval-70docs/<set>/`)
 | realestate_gen_dev | 21 | 0.905 / 0.843 | 1.000 / 0.914 | 3.4 -> 4.5 s | |
 | test | 338 | 0.947 / 0.884 | 0.962 / 0.882 | 3.5 -> 4.6 s | |
 | real | 137 | 0.949 / 0.893 | 0.964 / 0.894 | 3.4 -> 4.5 s | |
-| realestate_gen_test | 82 | 0.976 / 0.908 | 0.988 / 0.916 | | |
-| realestate_real_test | 83 | 0.868 / 0.829 | **0.928 / 0.866** | 3.6 -> 4.4 s | |
+| realestate_gen_dev2 | 82 | 0.976 / 0.908 | 0.988 / 0.916 | | |
+| realestate_real_dev2 | 83 | 0.868 / 0.829 | **0.928 / 0.866** | 3.6 -> 4.4 s | |
 
 The gain is largest where the previous system was weakest (real-estate real questions,
 situation questions whose answer is a rule they do not name). hit@1 fell on the labor
@@ -798,14 +798,14 @@ hit@10 / MRR (hit@1), pooled gold:
 |---|---|---|---|---|---|
 | test | 338 | 0.784 / 0.539 | 0.956 / 0.897 (0.858) | **0.968 / 0.899 (0.852)** | - |
 | real | 137 | 0.890 / 0.604 | 0.949 / 0.902 (0.869) | **0.978 / 0.910 (0.869)** | - |
-| realestate_gen_test | 82 | 0.854 / 0.582 | 0.988 / 0.933 (0.902) | **0.988 / 0.945 (0.915)** | 0.988 / 0.921 |
-| realestate_real_test | 83 | 0.759 / 0.520 | 0.892 / 0.859 (0.843) | **0.964 / 0.941 (0.928)** | 0.952 / 0.884 |
+| realestate_gen_dev2 | 82 | 0.854 / 0.582 | 0.988 / 0.933 (0.902) | **0.988 / 0.945 (0.915)** | 0.988 / 0.921 |
+| realestate_real_dev2 | 83 | 0.759 / 0.520 | 0.892 / 0.859 (0.843) | **0.964 / 0.941 (0.928)** | 0.952 / 0.884 |
 | dev | 85 | 0.788 / 0.504 | 0.953 / 0.911 | 1.000 / 0.956 | - |
 | realestate_gen_dev | 21 | 0.857 / 0.604 | 0.952 / 0.867 | 1.000 / 0.938 | - |
 
 On real-estate real questions the basic mode now beats the agent (0.964 / 0.941 against
 0.952 / 0.884) at about half its latency. The statute-terms query alone (without it,
-realestate_real_test 0.952 / 0.882, hit@1 0.843) moves answers up rather than finding new ones.
+realestate_real_dev2 0.952 / 0.882, hit@1 0.843) moves answers up rather than finding new ones.
 Cost and latency per query: about $0.012 and 5.7 s p50 for retrieval with reranking
 (was $0.006 and 3.5 s), 7.7-8.1 s p50 with the answer.
 
@@ -821,18 +821,18 @@ Every earlier real-question set was in use while the system was tuned (several i
 from their misses, said where they were made), so their numbers may be optimistic. This
 set was collected after the last retrieval change and measured once.
 
-**The set** (`data/eval/mixed_real_heldout.jsonl`, 33 answerable; `mixed_real_heldout_unanswerable.json`,
+**The set** (`data/eval/mixed_real_dev2.jsonl`, 33 answerable; `mixed_real_dev2_unanswerable.json`,
 64): easylaw 백문백답 topics no other set uses (부동산 경매, 이사, 전세사기 피해자 지원,
 배달앱종사자, 가사근로자, 고령자 고용, 요양보호사, and the labor and lease questions of
 business and welfare topics such as 음식점 운영, 예술인 지원, 저출생 지원), 29 + 59
 Korean questions, and the HUD/DOJ Joint Statement on reasonable accommodations (2004), 4
 + 5 English ones. Three of its questions repeat the 2008 modifications statement's in
-realestate_real_test and were left out; "the Act" is written "the Fair Housing Act", since the
+realestate_real_dev2 and were left out; "the Act" is written "the Fair Housing Act", since the
 question stands alone. Most of the unanswerable ones are under statutes outside the
 corpus (민사집행법, 전세사기피해자법, 가사근로자법, 고령자고용법, 노인복지법, tax and
 food-safety law). Gold spans were chosen by reading the statutes (`data/raw/heldout/`,
 not committed: questions.csv, labels.json, build.py), each quote checked verbatim, then
-pooled once with `eval/repool.py --sets mixed_real_heldout` before reporting (9 spans for 7
+pooled once with `eval/repool.py --sets mixed_real_dev2` before reporting (9 spans for 7
 questions, which raised hybrid and left the served numbers unchanged).
 
 | | hit@1 | hit@5 | hit@10 | MRR |
@@ -840,7 +840,7 @@ questions, which raised hybrid and left the served numbers unchanged).
 | hybrid | 0.424 | 0.576 | 0.727 | 0.526 |
 | **served (wide + rerank + jurisdiction)** | **0.758** | **0.909** | **0.909** | **0.816** |
 
-Lower than realestate_real_test (0.964 / 0.941), as a set no decision saw should be. Three of 33 are
+Lower than realestate_real_dev2 (0.964 / 0.941), as a set no decision saw should be. Three of 33 are
 not in the top 10: the delivery rider's accident (elh-039) and the employer of an older
 part-timer (elh-056) got articles that answer them as well (산재법 제91조의18/20 on
 노무제공자 accidents; 고용보험법 시행령 제17조 on job-creation support, arguably better
@@ -884,14 +884,14 @@ Cost $1.9 to generate, $1.8 to measure.
 | labor_real_dev (31, decides) | hybrid | 0.194 -> 0.355 | 0.839 -> 0.839 | 0.430 -> 0.521 |
 | | served | 0.806 -> 0.806 | 0.903 -> 0.935 | 0.840 -> 0.852 |
 | real (137) | hybrid | 0.474 -> 0.489 | 0.890 -> 0.898 | 0.604 -> 0.632 |
-| realestate_real_test (83) | hybrid | 0.410 -> 0.458 | 0.759 -> 0.807 | 0.520 -> 0.569 |
+| realestate_real_dev2 (83) | hybrid | 0.410 -> 0.458 | 0.759 -> 0.807 | 0.520 -> 0.569 |
 | | served | 0.928 -> 0.916 | 0.964 -> 0.988 | 0.941 -> 0.936 |
-| mixed_real_heldout (33) | hybrid | 0.424 -> 0.364 | 0.727 -> 0.818 | 0.526 -> 0.518 |
+| mixed_real_dev2 (33) | hybrid | 0.424 -> 0.364 | 0.727 -> 0.818 | 0.526 -> 0.518 |
 | | served | 0.758 -> 0.667 | 0.909 -> 0.939 | 0.816 -> 0.777 |
 
 The keyword search gains on every real set (it finds the article from everyday words, as
 intended) and the served system finds more answers in its top 10 everywhere; but the
-article ranked first got worse on the two reported sets (one question on realestate_real_test, three
+article ranked first got worse on the two reported sets (one question on realestate_real_dev2, three
 on the held-out set), so MRR fell. Adopted only if clearly better; it is not, so the
 served index stays `chunks-structure`. A likely cause: the generated questions also match
 neighbouring articles of the same statute, so more look-alike candidates reach the
@@ -1114,8 +1114,8 @@ union. hit@1 / hit@10 / MRR, p50, $/query:
 
 | Set | basic | agent before | agent on the pool |
 |---|---|---|---|
-| realestate_gen_test (82) | 0.915 / 0.988 / 0.945, 5.6 s, 0.012 | 0.866 / 0.988 / 0.921, 5.0 s, 0.016 | 0.902 / 0.988 / 0.939, 8.8 s, 0.026 |
-| realestate_real_test (83) | 0.928 / 0.964 / 0.941, 5.7 s, 0.012 | 0.855 / 0.952 / 0.884, 9.6 s, 0.023 | 0.904 / **0.988** / 0.931, 12.4 s, 0.032 |
+| realestate_gen_dev2 (82) | 0.915 / 0.988 / 0.945, 5.6 s, 0.012 | 0.866 / 0.988 / 0.921, 5.0 s, 0.016 | 0.902 / 0.988 / 0.939, 8.8 s, 0.026 |
+| realestate_real_dev2 (83) | 0.928 / 0.964 / 0.941, 5.7 s, 0.012 | 0.855 / 0.952 / 0.884, 9.6 s, 0.023 | 0.904 / **0.988** / 0.931, 12.4 s, 0.032 |
 
 Better than the agent before on every measure, so the agent mode now works this way; it
 finds more than the basic mode on real questions (hit@10) and ranks a little lower (MRR
@@ -1212,7 +1212,7 @@ the others' conclusions; every high finding was reproduced before it was fixed. 
   "No"; clause openers are now excluded. A heading with an impossible date ("2026. 13. 1.")
   made every answer citing it fail. With no sources the answer step no longer calls the model.
 - Docs: "never used for tuning" was overstated (test results were read and analysed, and
-  the answer versions were compared on a test sample; the untouched check is mixed_real_heldout);
+  the answer versions were compared on a test sample; the untouched check is mixed_real_dev2);
   "re-read by hand" was Claude Code, not blind; two README figures were from the 53-document
   corpus and one MRR was rounded up; the table-chunk limitation described code that had
   long repeated the header row. Responses (answer text) and an estimated cost are now logged.
@@ -1393,7 +1393,7 @@ Fixed, with what they changed:
   none lost against the morning's code.
 - **Eval spans**: the circled-number spacing moved 6 test-set quotes in
   kr-occupational-safety-rul ("진찰①" -> "진찰 ①"); their quotes were re-spaced and
-  re-anchored (data/eval/labor_gen_test.jsonl, SHA256SUMS updated), and the canonical-text cache
+  re-anchored (data/eval/labor_gen_dev2.jsonl, SHA256SUMS updated), and the canonical-text cache
   rebuilt; every gold and also span is found again.
 
 Checked, not a problem: GLM-4.7 allows 100M tokens a minute in ap-southeast-2 (a question
@@ -1415,7 +1415,7 @@ last retrieval change, by the same pipeline as the labor and real-estate sets
   of any other set** (780 left out), so no item shares an answer with a tuning item;
 - gold from generation and the check (another model family), `also` from pooling the
   eight cheap systems (bm25, dense, hybrid, per_language; not the served system);
-- all test (`data/eval/mixed_gen_fresh.jsonl`), its hash in `SHA256SUMS` committed before any
+- all test (`data/eval/mixed_gen_test.jsonl`), its hash in `SHA256SUMS` committed before any
   system is scored on it.
 
 Made: 640 passages, 384 passed generation and the check, 376 after cleaning, and 2 more
@@ -1450,7 +1450,7 @@ type and field slices, latency and cost, agent, answer accuracy) are all re-meas
 on the fresh set, which gets a real-question part too: questions from the same public FAQ
 sources that no set has used, gold by the same pooling and judge, all test. The earlier sets
 are kept (not deleted) under a "development record" section with what was learned from
-them; the decisions above keep their dev-set evidence. Real-question part, collected the same day: `mixed_real_fresh.jsonl`, 79 answerable
+them; the decisions above keep their dev-set evidence. Real-question part, collected the same day: `mixed_real_test.jsonl`, 79 answerable
 (labor 42, real estate 37; Korean only 14, as few unused easylaw topics touch the corpus)
 and 21 unanswerable, from 102 FAQ titles no set had used (`eval/fresh_real.py`). No re-tuning: the dev sets stay as
 they are (a real-estate real-question dev set was not made; tuning used the generated dev
@@ -1523,7 +1523,7 @@ be better? Gold in the pool, 7 sets (777 questions), no reranker, about $0:
 | 10 / 10 / 10 / 10 | 83 / 98 | 6 (+g0563, elr-030) |
 | 20 / 5 / 5 / 10 | 91 / 98 | 6 (+g0485, elr-030) |
 
-None lost any gold. Every gain is on a test set (labor_gen_test, realestate_real_test); the tuning sets (labor_gen_dev,
+None lost any gold. Every gain is on a test set (labor_gen_dev2, realestate_real_dev2); the tuning sets (labor_gen_dev,
 realestate_gen_dev, labor_real_dev) are the same under all four, so they give no ground to choose, and
 choosing from these test-set gains would be tuning on the test sets. A gain in the pool
 is also not a gain in the answer's six sources, while a larger pool costs every
@@ -1589,7 +1589,7 @@ answer, and the fresh rule leaves out whole annexes) and its two-passage items a
 Korean act + decree pairs. A small supplement, also all test and also made before any
 scoring, covers both (`sample_passages.py --set supplement`, seed 20261129, then
 `generate_qa.py` and `finalize_qa.py --set supplement`, the same models and prompts;
-`data/eval/mixed_gen_fresh_supplement.jsonl`, hash in `SHA256SUMS`):
+`data/eval/mixed_gen_test_supplement.jsonl`, hash in `SHA256SUMS`):
 
 - **Exclusion is passage-level**, looser than the fresh set's article-level rule: a
   passage must not share a character with any gold or also span of any set (the fresh
@@ -1624,9 +1624,9 @@ of model calls.
 - **The old test sets are development sets now.** Their results were read and analysed,
   so they are no longer reported as test results; for any further tuning they serve as
   development sets beside the `_dev` ones: 777 questions instead of 137, and the first
-  development set of real-estate real questions (`labor_gen_test`, `realestate_gen_test`,
-  `labor_real_test`, `realestate_real_test`; file names unchanged, so every result file
-  and reference still resolves). The CI gate keeps the `_dev` sets (a run over all 777
+  development set of real-estate real questions (`labor_gen_dev2`, `realestate_gen_dev2`,
+  `labor_real_dev2`, `realestate_real_dev2`; renamed from `_test` in the next entry, with
+  every result file and reference). The CI gate keeps the `_dev` sets (a run over all 777
   would cost about five times as much, and no retrieval change is planned before the
   final deploy). Only the fresh set and its supplement are test sets.
 - **A person checks the answer judge on the fresh set, after scoring.** 25 answerable
@@ -1635,6 +1635,28 @@ of model calls.
   (`eval/human_check.py export`, then `compare`). Fixed now, before the fresh set is
   scored, so the sample cannot be chosen after seeing the grades. The comparison is
   reported next to the judge's numbers.
+
+## Set names follow their role (2026-11-29)
+
+The old test sets became development sets (above), so their names said the wrong role,
+and the test sets were named "fresh", not "test". Files renamed (contents unchanged, the
+same hashes; `answer_agreement.json` changed only in its per-set count keys):
+
+| old | new |
+|---|---|
+| `labor_gen_test` | `labor_gen_dev2` |
+| `realestate_gen_test` | `realestate_gen_dev2` |
+| `labor_real_test`, `labor_real_unanswerable` | `labor_real_dev2`, `labor_real_dev2_unanswerable` |
+| `realestate_real_test`, `realestate_real_unanswerable` | `realestate_real_dev2`, `realestate_real_dev2_unanswerable` |
+| `mixed_real_heldout` (+ `_unanswerable`) | `mixed_real_dev2` (+ `_unanswerable`) |
+| `mixed_gen_fresh`, `mixed_gen_fresh_supplement` | `mixed_gen_test`, `mixed_gen_test_supplement` |
+| `mixed_real_fresh` (+ `_unanswerable`, `_candidates`) | `mixed_real_test` (+ the same) |
+
+The rule is now `<field>_<gen|real>_<dev|dev2|test>`: `_dev` and `_dev2` are tuned and
+analysed on, `_test` is scored once on the final system. Result folders and files follow
+the same names; the text of earlier entries above uses the new names too. "Fresh" stays
+as the name of the generation batch (`sample_passages.py --set fresh`) and of the
+answers.py mode that scores the test sets.
 
 ## Constraints that shaped the above
 

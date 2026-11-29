@@ -27,7 +27,7 @@ from sdrag.retrieval.index import PUBLIC
 
 INDEX = "chunks-structure"
 K = 10
-SETS = ("labor_gen_test", "labor_real_test", "realestate_gen_test", "realestate_real_test")
+SETS = ("labor_gen_dev2", "labor_real_dev2", "realestate_gen_dev2", "realestate_real_dev2")
 OUT = DATA / "eval" / "results" / "ann-recall.md"
 FIELDS = ["doc_id", "start", "end"]
 

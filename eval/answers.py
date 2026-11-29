@@ -88,8 +88,8 @@ def main() -> None:
     )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--version", required=True, help="folder name under results/answers/")
-    parser.add_argument("--set", choices=("labor", "realestate", "mixed_real_heldout", "fresh"), default="labor",
-                        help="fresh: the untouched test set (mixed_gen_fresh, its supplement and its real-question part)")  # fmt: skip
+    parser.add_argument("--set", choices=("labor", "realestate", "mixed_real_dev2", "fresh"), default="labor",
+                        help="fresh: the untouched test set (mixed_gen_test, its supplement and its real-question part)")  # fmt: skip
     parser.add_argument(
         "--n-test", type=int, help="test items to run (default --n; 0: unanswerable only)"
     )
@@ -99,29 +99,29 @@ def main() -> None:
     args = parser.parse_args()
     texts = doc_texts()
     if args.set == "labor":
-        test = sample(load_items(DATA / "eval" / "labor_gen_test.jsonl"), texts, args.n or 100)
-        unanswerable = load_items(DATA / "eval" / "labor_real_unanswerable.jsonl")
+        test = sample(load_items(DATA / "eval" / "labor_gen_dev2.jsonl"), texts, args.n or 100)
+        unanswerable = load_items(DATA / "eval" / "labor_real_dev2_unanswerable.jsonl")
     elif args.set == "realestate":
-        test = sample(load_items(DATA / "eval" / "realestate_gen_test.jsonl"), texts, args.n or 100)
-        unanswerable = load_items(DATA / "eval" / "realestate_real_unanswerable.jsonl")
+        test = sample(load_items(DATA / "eval" / "realestate_gen_dev2.jsonl"), texts, args.n or 100)
+        unanswerable = load_items(DATA / "eval" / "realestate_real_dev2_unanswerable.jsonl")
     elif args.set == "fresh":  # every reported answer number (2026-11-29): the untouched set
-        test = load_items(DATA / "eval" / "mixed_gen_fresh.jsonl")
+        test = load_items(DATA / "eval" / "mixed_gen_test.jsonl")
         # its supplement (scanned tables, US statute + regulation pairs; 2026-11-29)
-        supplement_path = DATA / "eval" / "mixed_gen_fresh_supplement.jsonl"
+        supplement_path = DATA / "eval" / "mixed_gen_test_supplement.jsonl"
         test += load_items(supplement_path) if supplement_path.exists() else []
         # its real-question part, once collected
-        real_path = DATA / "eval" / "mixed_real_fresh.jsonl"
+        real_path = DATA / "eval" / "mixed_real_test.jsonl"
         test += load_items(real_path) if real_path.exists() else []
         if args.n is not None:  # a sample spread over language and file type
             test = sample(test, texts, args.n)
-        unanswerable_path = DATA / "eval" / "mixed_real_fresh_unanswerable.jsonl"
+        unanswerable_path = DATA / "eval" / "mixed_real_test_unanswerable.jsonl"
         unanswerable = load_items(unanswerable_path) if unanswerable_path.exists() else []
     else:  # the held-out real questions (2026-11-14): labor and real estate together
-        test = load_items(DATA / "eval" / "mixed_real_heldout.jsonl")
+        test = load_items(DATA / "eval" / "mixed_real_dev2.jsonl")
         unanswerable = [
             Item(x["qid"], x["question"], "en" if x["qid"].startswith("enh") else "ko", [],
                  "real", "heldout", {"reason": x["reason"]})
-            for x in json.loads((DATA / "eval" / "mixed_real_heldout_unanswerable.json").read_text("utf-8"))
+            for x in json.loads((DATA / "eval" / "mixed_real_dev2_unanswerable.json").read_text("utf-8"))
         ]  # fmt: skip
     # the judge's prompt names the item's field, read from its gold documents: the held-out
     # set mixes both (it used the labor prompt for all until 2026-11-29)
@@ -187,10 +187,10 @@ def main() -> None:
     OUT = RESULTS / args.version
     OUT.mkdir(parents=True, exist_ok=True)
     names = {
-        "labor": ("labor_gen_test_sample", "labor_real_unanswerable"),
-        "realestate": ("realestate_gen_test", "realestate_real_unanswerable"),
-        "mixed_real_heldout": ("mixed_real_heldout", "mixed_real_heldout_unanswerable"),
-        "fresh": ("mixed_fresh", "mixed_fresh_unanswerable"),
+        "labor": ("labor_gen_dev2_sample", "labor_real_dev2_unanswerable"),
+        "realestate": ("realestate_gen_dev2", "realestate_real_dev2_unanswerable"),
+        "mixed_real_dev2": ("mixed_real_dev2", "mixed_real_dev2_unanswerable"),
+        "fresh": ("mixed_test", "mixed_test_unanswerable"),
     }[args.set]
 
     def kept(name: str) -> list[dict] | None:

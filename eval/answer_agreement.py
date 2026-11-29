@@ -28,8 +28,8 @@ from sdrag.common.config import settings
 from sdrag.common.llm import BedrockChat, CachedChat, parse_json
 
 MODEL = "openai.gpt-oss-120b-1:0"
-SETS = ("labor_gen_dev", "labor_gen_test", "realestate_gen_dev", "realestate_gen_test",
-        "mixed_gen_fresh", "mixed_gen_fresh_supplement")  # fmt: skip
+SETS = ("labor_gen_dev", "labor_gen_dev2", "realestate_gen_dev", "realestate_gen_dev2",
+        "mixed_gen_test", "mixed_gen_test_supplement")  # fmt: skip
 OUT = DATA / "eval" / "answer_agreement.json"
 VERDICTS = ("same", "ambiguous", "a_wrong", "b_wrong", "both_wrong")
 

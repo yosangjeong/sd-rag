@@ -39,8 +39,8 @@ Judge the item, not any system's answer:
 Return only JSON: {"reference": "ok" | "wrong" | "incomplete", "question": "ok" | "unclear", "why": "<one sentence>"}"""
 
 
-REAL_SETS = ("labor_real_dev", "labor_real_test", "realestate_real_test", "mixed_real_heldout",
-             "mixed_real_fresh")  # fmt: skip
+REAL_SETS = ("labor_real_dev", "labor_real_dev2", "realestate_real_dev2", "mixed_real_dev2",
+             "mixed_real_test")  # fmt: skip
 
 
 def main() -> None:
@@ -57,12 +57,12 @@ def main() -> None:
     else:
         items = {
             i.qid: i
-            for s in ("labor_gen_test", "realestate_gen_test")
+            for s in ("labor_gen_dev2", "realestate_gen_dev2")
             for i in load_items(DATA / "eval" / f"{s}.jsonl")
         }
         answers = DATA / "eval" / "results" / "answers" / "v6-country-filter"
         qids = []
-        for name in ("labor_gen_test_sample", "realestate_gen_test"):
+        for name in ("labor_gen_dev2_sample", "realestate_gen_dev2"):
             qids += [
                 json.loads(x)["qid"]
                 for x in (answers / f"{name}.jsonl").read_text("utf-8").splitlines()
