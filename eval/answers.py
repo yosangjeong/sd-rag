@@ -87,7 +87,9 @@ REF_FIXES = json.loads((DATA / "eval" / "reference_fixes.json").read_text("utf-8
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--n", type=int, help="items to sample (labor: 100 unless given; others: all)")
+    parser.add_argument(
+        "--n", type=int, help="items to sample (labor: 100 unless given; others: all)"
+    )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--version", required=True, help="folder name under results/answers/")
     parser.add_argument("--set", choices=("labor", "realestate", "mixed_real_heldout", "fresh"), default="labor",
@@ -108,12 +110,13 @@ def main() -> None:
         unanswerable = load_items(DATA / "eval" / "realestate_real_unanswerable.jsonl")
     elif args.set == "fresh":  # every reported answer number (2026-11-29): the untouched set
         test = load_items(DATA / "eval" / "mixed_gen_fresh.jsonl")
-        real = DATA / "eval" / "mixed_real_fresh.jsonl"  # its real-question part, once collected
-        test += load_items(real) if real.exists() else []
+        # its real-question part, once collected
+        real_path = DATA / "eval" / "mixed_real_fresh.jsonl"
+        test += load_items(real_path) if real_path.exists() else []
         if args.n is not None:  # a sample spread over language and file type
             test = sample(test, texts, args.n)
-        none = DATA / "eval" / "mixed_real_fresh_unanswerable.jsonl"
-        unanswerable = load_items(none) if none.exists() else []
+        unanswerable_path = DATA / "eval" / "mixed_real_fresh_unanswerable.jsonl"
+        unanswerable = load_items(unanswerable_path) if unanswerable_path.exists() else []
     else:  # the held-out real questions (2026-11-14): labor and real estate together
         test = load_items(DATA / "eval" / "mixed_real_heldout.jsonl")
         unanswerable = [
@@ -163,7 +166,9 @@ def main() -> None:
         # kept beside it so this version compares with the earlier ones
         row["today"] = today
         row["correct"] = judge(
-            jllm, correct_prompt(field_of(it), 3), correct_user_v3(it.question, ref, g.quote, ans.text, sources, today)
+            jllm,
+            correct_prompt(field_of(it), 3),
+            correct_user_v3(it.question, ref, g.quote, ans.text, sources, today),
         )
         row["correct_v2"] = judge(
             jllm, correct_prompt(field_of(it)), correct_user(it.question, ref, g.quote, ans.text)
