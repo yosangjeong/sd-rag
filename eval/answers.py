@@ -27,7 +27,7 @@ import statistics
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
-from evalset import DATA, LLM_CACHE, Item, doc_texts, load_items, overlaps
+from evalset import DATA, LLM_CACHE, Item, disagreeing, doc_texts, load_items, overlaps
 from judges import correct_prompt, correct_user, correct_user_v3, wide_passage
 from sample_passages import set_docs
 
@@ -215,6 +215,17 @@ def main() -> None:
         c = Counter(r[key]["grade"] for r in rs)
         return ", ".join(f"{k} {v / len(rs):.0%}" for k, v in c.most_common())
 
+    # generated items whose two answers disagree are reported apart, never removed
+    # (eval/answer_agreement.py); real questions have one answer and always count
+    disagree = disagreeing() or set()
+    agree = [r for r in rows if r["qid"] not in disagree]
+    agree_line = (
+        [
+            f"| correctness, without items whose two answers disagree ({len(agree)} of {len(rows)}) | {share(agree, 'correct')} |"
+        ]
+        if disagree
+        else []
+    )
     lines = [
         (
             "# Answer quality (served pipeline: wide pool + rerank + "
@@ -232,6 +243,7 @@ def main() -> None:
         f"| correctness (vs reference) | {share(rows, 'correct')} |",
         f"| correctness, judge v4 (whole articles) | {share([r for r in rows if 'correct_v4' in r], 'correct_v4')} |",
         f"| groundedness (vs cited sources) | {share(rows, 'grounded')} |",
+        *agree_line,
         f"| a citation overlaps the gold | {sum(r['citation_hit'] for r in rows) / max(len(rows), 1):.0%} |",
         f"| unanswerable: declined | {share(un, 'decline')} |",
         f"| latency p50 | {statistics.median(r['latency_ms'] for r in rows + un) / 1000:.1f} s |",

@@ -1540,6 +1540,25 @@ on the 7 sets, 303 pools changed. Not taken, for the reason above (one test-set 
 the reranked effect of 303 changed pools unmeasured). The same-title link is listed as a
 limitation (design.md).
 
+## Answer agreement, reported apart (2026-11-29)
+
+Asked while studying: a generated item has two answers, the question writer's (Qwen)
+and the checker's (DeepSeek, which saw only the question and the passage; it is the
+reference). Nothing compared them, so a question that reads two ways could stay in a
+set and mark a correct answer or retrieval wrong (f0002 is one: "what is requested" vs
+"who is asked").
+
+- **Check**: gpt-oss-120b, which wrote neither answer, compares the two with the gold
+  passage: same / ambiguous / one wrong / both wrong (`eval/answer_agreement.py`).
+- **Not removed**: the sets are hashed and the fresh test set is scored once, so
+  dropping items would change what was fixed before scoring. The verdicts go to
+  `data/eval/answer_agreement.json` (hash committed before the fresh set is scored), and
+  every reported number is given in full and without the disagreeing items; a
+  conclusion is drawn only if it holds both ways. The same treatment as the faulty
+  references in `item_flags.json`.
+- Set before any fresh-set scoring, so it is part of the pre-registered reporting rule
+  (see "A fresh test set").
+
 ## Constraints that shaped the above
 
 - AWS project on the free plan, single Region ap-southeast-2, no cross-Region

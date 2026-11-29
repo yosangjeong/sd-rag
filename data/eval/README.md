@@ -150,6 +150,15 @@ gpt-oss; its flags were then checked against the statutes by Claude Code); the 8
 found faulty, with reasons, are in `item_flags.json`. A random sample graded the same
 way found 2 of them, so about 5-10% of
 references may be faulty; retrieval scores are unaffected (the gold spans are right).
+
+Each generated item carries two answers written independently from the same passage:
+the question model's (`meta.answer`) and the checking model's (`meta.check_answer`, the
+reference). Where they differ the question may read two ways. `eval/answer_agreement.py`
+has a third family (gpt-oss) compare them for every generated item; the verdicts are in
+`answer_agreement.json` (hashed in `SHA256SUMS`). No item is removed: retrieval and
+answer results are reported in full and without the items whose answers disagree
+(the `answers=agree` / `answers=disagree` cells of the retrieval summaries, and a
+correctness row in the answer summaries).
 The correctness judge's prompts and its agreement with the reference grading:
 `eval/judges.py`, `results/answers/judge-agreement.md`.
 

@@ -226,6 +226,15 @@ def locate(text: str, quote: str) -> tuple[int, int] | None:
 # ---------- scoring ----------
 
 
+def disagreeing() -> set[str] | None:
+    """Generated items whose two independent answers disagree (eval/answer_agreement.py);
+    reported apart, never removed. None until that check has run."""
+    path = DATA / "eval" / "answer_agreement.json"
+    if not path.exists():
+        return None
+    return set(json.loads(path.read_text("utf-8"))["flags"])
+
+
 def overlaps(src: dict, g: Gold) -> bool:
     return src["doc_id"] == g.doc_id and src["start"] < g.end and g.start < src["end"]
 

@@ -34,7 +34,7 @@ from collections import defaultdict
 from dataclasses import asdict
 from pathlib import Path
 
-from evalset import LLM_CACHE, doc_texts, load_items, score
+from evalset import LLM_CACHE, disagreeing, doc_texts, load_items, score
 from opensearchpy import OpenSearch
 
 from sdrag.agent.search import SearchAgent, add_agent_hits
@@ -113,18 +113,24 @@ def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
             if country:  # as served: the agent's document list matches what it can search
                 agent.documents = [d for d in all_docs if not is_other_country(d, country)]
             pool = None
-            if "pool" in stages:  # agent+pool: on top of the basic mode'searcher wide pool, as served
+            if (
+                "pool" in stages
+            ):  # agent+pool: on top of the basic mode'searcher wide pool, as served
                 pool = searcher.wide(item.question, size=DEPTH)
                 queries = list(searcher.last_queries)
             res = agent.run(item.question)
             hits, steps = res.hits[:DEPTH], res.steps
             if pool is not None:
                 hits = add_agent_hits(pool, hits)
-                searcher.last_queries = queries + [q for q in searcher.last_queries if q not in queries]
+                searcher.last_queries = queries + [
+                    q for q in searcher.last_queries if q not in queries
+                ]
             chat.input_tokens += res.input_tokens  # the agent calls Converse itself
             chat.output_tokens += res.output_tokens
         elif mode.removeprefix("bilingual")[:1].isdigit():  # bilingual0.5: translation weight 0.5
-            hits = searcher.bilingual(item.question, size=DEPTH, translation_weight=float(mode.removeprefix("bilingual")))
+            hits = searcher.bilingual(
+                item.question, size=DEPTH, translation_weight=float(mode.removeprefix("bilingual"))
+            )
         else:
             hits = getattr(searcher, mode)(item.question, size=DEPTH)
         if reranker:
@@ -148,12 +154,19 @@ def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
     return rows
 
 
+DISAGREE = disagreeing()
+
+
 def groups(item, texts) -> dict[str, str]:
     """The report's breakdowns: question -> answer language, file type, kind."""
     a_langs = "+".join(sorted(item.answer_langs(texts)))
     ftypes = "+".join(sorted(item.file_types(texts)))
-    return {"all": "all", "lang": f"{item.q_lang}->{a_langs}", "file_type": ftypes,
-            "kind": item.kind}  # fmt: skip
+    out = {"all": "all", "lang": f"{item.q_lang}->{a_langs}", "file_type": ftypes,
+           "kind": item.kind}  # fmt: skip
+    # generated items: do the writer's and the checker's answers agree (answer_agreement.py)
+    if DISAGREE is not None and item.source.startswith("generated"):
+        out["answers"] = "disagree" if item.qid in DISAGREE else "agree"
+    return out
 
 
 METRICS = [("span_hit", 1), ("span_hit", 5), ("span_hit", 10), ("span_recall", 10),
@@ -213,7 +226,9 @@ def main() -> None:
         "--out", type=Path, help="default: ../data/eval/results/retrieval-70docs/<set name>"
     )
     parser.add_argument("--llm", default="zai.glm-4.7", help="reranker and translator model")
-    parser.add_argument("--rerank-llm", help="another model for the reranker only (labels ~rr-<model>)")
+    parser.add_argument(
+        "--rerank-llm", help="another model for the reranker only (labels ~rr-<model>)"
+    )
     parser.add_argument("--cache-aux", action="store_true",
                     help="cache translation, jurisdiction and statute-terms replies (LLM_CACHE), "
                          "so runs comparing rerankers share them")  # fmt: skip
