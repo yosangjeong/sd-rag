@@ -1,0 +1,418 @@
+{
+ "note": "Two independent answers per generated item compared by gpt-oss-120b (eval/answer_agreement.py): A = the question writer's (meta.answer, Qwen), B = the checker's (meta.check_answer, DeepSeek; the reference answer). Items not 'same' are reported apart; none is removed.",
+ "model": "openai.gpt-oss-120b-1:0",
+ "counts": {
+  "labor_gen_dev": {
+   "same": 73,
+   "a_wrong": 5,
+   "b_wrong": 4,
+   "both_wrong": 2,
+   "ambiguous": 1
+  },
+  "labor_gen_test": {
+   "same": 309,
+   "a_wrong": 12,
+   "b_wrong": 13,
+   "both_wrong": 3,
+   "ambiguous": 1
+  },
+  "realestate_gen_dev": {
+   "same": 20,
+   "a_wrong": 1
+  },
+  "realestate_gen_test": {
+   "same": 78,
+   "b_wrong": 1,
+   "both_wrong": 2,
+   "a_wrong": 1
+  },
+  "mixed_gen_fresh": {
+   "a_wrong": 26,
+   "b_wrong": 17,
+   "same": 347,
+   "both_wrong": 6
+  }
+ },
+ "flags": {
+  "f0002": {
+   "verdict": "a_wrong",
+   "why": "Answer A lists the information types rather than the request target, which is the retirement‑pension business operator per the passage."
+  },
+  "f0004": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly states that only the tasks listed in the presidential decree (Table 1) may be dispatched, whereas the passage actually prohibits dispatch for those listed tasks."
+  },
+  "f0041": {
+   "verdict": "a_wrong",
+   "why": "The passage lists a 5 million‑won fine for refusal to submit the asset list, while Answer A incorrectly states 8 million won."
+  },
+  "f0062": {
+   "verdict": "a_wrong",
+   "why": "Answer A fails to identify the specific person (the safety‑health management supervisor or, if none, the overall site manager) required by the statute."
+  },
+  "f0063": {
+   "verdict": "a_wrong",
+   "why": "Answer A only states the monthly average unfair amount, but the passage specifies the fine is calculated as twice the product of that monthly average and the number of months of the restriction period."
+  },
+  "f0077": {
+   "verdict": "a_wrong",
+   "why": "Answer A incorrectly calls the 고용노동부장관 a 'Commissioner' instead of the correct title 'Minister', while Answer B matches the passage."
+  },
+  "f0115": {
+   "verdict": "b_wrong",
+   "why": "Answer B lists specific contents not mentioned in the passage, whereas the passage only requires the application form and attached documents with the required items."
+  },
+  "f0119": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds unsupported details about monthly requests to the Korea Real Estate Agency, which are not in the passage, while Answer A correctly states the Ministry investigates at least once a year."
+  },
+  "f0127": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly adds a residency restriction and 24‑month limitation that the passage does not impose for an owner who currently lives in the house."
+  },
+  "f0129": {
+   "verdict": "b_wrong",
+   "why": "Answer B describes the full‑time care (상시간병급여) criteria, not the daily nursing care (수시간병급여) eligibility outlined in the passage."
+  },
+  "f0174": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits many required items (e.g., confirmation number, date, lease purpose, rent details) and does not match the full list in the passage, while Answer B correctly lists them."
+  },
+  "f0188": {
+   "verdict": "a_wrong",
+   "why": "Answer A incorrectly adds the domestic‑residence certificate as an option and does not specify the required Foreigner Registration Fact Certificate, misreading the passage."
+  },
+  "f0191": {
+   "verdict": "b_wrong",
+   "why": "Answer B lists additional requirements not found in the passage, whereas the passage only mandates the description of activities, costs, and schedule (and other specific items)."
+  },
+  "f0219": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the required personal details of the tenant, which the passage lists alongside the tenant’s business name and registration number."
+  },
+  "f0235": {
+   "verdict": "b_wrong",
+   "why": "The passage only requires inclusion of the housing’s area and public price, but Answer B adds extra items not specified in the text."
+  },
+  "f0250": {
+   "verdict": "a_wrong",
+   "why": "Answer A incorrectly describes the required professional as a generic licensed law professional rather than specifically a judicial scrivener (법무사) as stated in the passage."
+  },
+  "f0253": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds \"공공기관의 운영에 관한 법률에 따른 공공기관\" which is not stated in the passage, whereas the passage only lists the specific public groups."
+  },
+  "f0273": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the second required item ('그 밖에 비주거용 개별부동산가격 공시에 필요한 사항'), which the passage lists as part of the mandatory disclosure information."
+  },
+  "f0296": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly states the upper limit as 750 million won instead of the correct 7.5 million won."
+  },
+  "f0297": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly states that table‑funded broker deals and dealer loan creations are conditions exempt from RESPA, whereas the passage says those are NOT secondary‑market transactions and thus are not covered by the exemption."
+  },
+  "f0324": {
+   "verdict": "b_wrong",
+   "why": "The fifth column (including the month column) for June is 30, not 0."
+  },
+  "f0335": {
+   "verdict": "a_wrong",
+   "why": "Answer A only lists the land use plan and financing plan, omitting the required application form (별지 제9호서식) specified in the passage."
+  },
+  "f0339": {
+   "verdict": "a_wrong",
+   "why": "Answer A only mentions the rule for leave required until the end of an academic term and omits the intermittent/reduced‑schedule rule, so it does not fully reflect the passage’s complete guidance on FMLA leave duration for school employees."
+  },
+  "f0345": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the requirement that the three‑or‑more‑fingers condition must include the thumb or index finger, which is specified in the passage."
+  },
+  "f0348": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the required exception that the contract unit must not include other work besides the product installation, which is stated in the passage."
+  },
+  "f0372": {
+   "verdict": "a_wrong",
+   "why": "Answer A only mentions judges, prosecutors, or lawyers with 6+ years and a vague “related field” expert, omitting the academic and appraisal/accounting categories required by the passage."
+  },
+  "f0381": {
+   "verdict": "a_wrong",
+   "why": "Answer A adds a requirement of a written, sworn certification, which the passage does not require, misreading the good‑faith defense criteria."
+  },
+  "f0383": {
+   "verdict": "both_wrong",
+   "why": "Both answers misstate the statutory disqualification: A incorrectly limits it to imprisonment over one year, while B incorrectly adds a condition of still serving the sentence, neither matching the passage."
+  },
+  "f0385": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds a rule for 휴업 that is not stated in the passage, while the passage only says previously received amounts are deducted for wage‑non‑payment claims."
+  },
+  "f0395": {
+   "verdict": "a_wrong",
+   "why": "Answer A says the company must always be fined, ignoring the statutory exception that exempts a company that exercised reasonable care and supervision."
+  },
+  "f0403": {
+   "verdict": "both_wrong",
+   "why": "The passage authorizes only the Minister of Employment and Labor (or delegate), not employers, to process ID numbers for parental‑leave support, so both answers misread the provision."
+  },
+  "f0407": {
+   "verdict": "b_wrong",
+   "why": "The question asks only for the land‑specific details, which are the location, lot number, land category, area, zoning and usage status; Answer B adds unrelated required items, exceeding the scope of the question."
+  },
+  "f0421": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the required record of hours worked each workweek in charter activities, which the passage mandates."
+  },
+  "f0433": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the required inclusion of the records mandated by § 516.2, which the passage specifies must also be kept."
+  },
+  "f0452": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the sale component of the definition, limiting the criteria to rental transactions only, whereas the passage requires three or more sale or rental transactions."
+  },
+  "f0458": {
+   "verdict": "both_wrong",
+   "why": "The passage specifies a 500 만원 fine for the first detection of non‑compliance with a correction order on labor‑condition discrimination, but A says no amount is listed and B merely points to the empty cell without giving the correct figure."
+  },
+  "f0473": {
+   "verdict": "both_wrong",
+   "why": "Both answers ignore the statute’s 1‑year unpaid‑amount requirement, so they do not correctly answer whether disclosure is permitted under the given facts."
+  },
+  "f0500": {
+   "verdict": "b_wrong",
+   "why": "Answer B describes a dismissal reason (leaking secrets or misconduct) not mentioned in the passage, which only lists loss of worker status due to retirement."
+  },
+  "f0533": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly adds '가격현황도면' which is not mentioned in the passage, while the passage only defines the verification documents as the calculation statement and land‑use‑planning materials."
+  },
+  "f0545": {
+   "verdict": "a_wrong",
+   "why": "Answer A incorrectly says the fines are paid to the Secretary of State, while the passage specifies they are paid to the Secretary (of Labor) for deposit into the Treasury."
+  },
+  "f0547": {
+   "verdict": "a_wrong",
+   "why": "Answer A only mentions the industrial engineer qualification with experience, ignoring the other qualifying categories listed in the passage."
+  },
+  "f0551": {
+   "verdict": "both_wrong",
+   "why": "Both answers omit parts of the passage (A leaves out college‑provided meals, B leaves out hospital/hotel meals), so neither fully matches the listed “other facilities.”"
+  },
+  "f0559": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds designation cancellation as a penalty for falsifying safety inspection documents, which the passage does not list for that specific violation."
+  },
+  "f0570": {
+   "verdict": "a_wrong",
+   "why": "The third column value for December is the third number in the row (200), but Answer A incorrectly gives 700, the second column."
+  },
+  "f0578": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds a 7‑day notice requirement that is not stated in the passage, whereas the passage only requires a written request from a labor or management representative."
+  },
+  "f0592": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the required records under §516.14(b) (information demonstrating the ‘area of production’ requirements), which are part of the employer’s record‑keeping obligations."
+  },
+  "f0610": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits that the research institute must also be designated by the minister, misreading the passage’s requirement."
+  },
+  "f0613": {
+   "verdict": "both_wrong",
+   "why": "The passage sets the maximum commission at 1‰ 7 (0.7%) for sales of 15 billion won or more, so a 13 billion‑won house falls in that bracket, not 1‰ 6 (0.6%)."
+  },
+  "f0639": {
+   "verdict": "a_wrong",
+   "why": "Answer A leaves out the required condition to provide an estimate of the settlement company's charges to each referred client, which is required by the regulation."
+  },
+  "g0014": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits several categories listed in the passage (e.g., article 편성, research in humanities/social sciences, and the minister‑designated tasks), so it does not fully match the specified target work."
+  },
+  "g0017": {
+   "verdict": "a_wrong",
+   "why": "Answer A only mentions the employer, omitting the employer group that can also receive support under the statute."
+  },
+  "g0048": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds many tasks not specified in the passage, which only requires payment of benefits upon member retirement."
+  },
+  "g0080": {
+   "verdict": "b_wrong",
+   "why": "Answer B includes additional items (협의회에서 의결된 보고 사항, 근로자가 정당하게 요구한 보고 사항) that are not listed in the passage."
+  },
+  "g0083": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the requirement to keep all records required by § 516.2 (except paragraph (a)(6)), which the passage explicitly states must be retained in addition to the hourly/piece/commission rates and the basic rate computation."
+  },
+  "g0106": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds procedural details not stated in the passage, while the passage only says a permit is required for artistic performances."
+  },
+  "g0114": {
+   "verdict": "a_wrong",
+   "why": "Answer A fails to name the specific law (FMLA/29 CFR Part 825 § 825.200) that requires the employer to use the most beneficial leave calculation method."
+  },
+  "g0125": {
+   "verdict": "both_wrong",
+   "why": "Both answers misinterpret the table: the sanction for a 180 만원 monthly average depends on the fraud ratio, which neither answer correctly reflects."
+  },
+  "g0141": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly claims that any portion of the emergency call‑back pay can be treated as overtime, whereas the passage states the call‑back premium cannot be credited toward overtime compensation."
+  },
+  "g0154": {
+   "verdict": "a_wrong",
+   "why": "Answer A only mentions the care statement and time estimate, omitting other required certification details such as condition start date, probable duration, medical facts, and treatment dates."
+  },
+  "g0170": {
+   "verdict": "b_wrong",
+   "why": "Answer B cites omitting inspection items or non‑compliance with methods, which is not listed in the passage; the passage only mentions falsifying inspection documents as a ground for revocation."
+  },
+  "g0190": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds unsupported exceptions about fixed‑term or dispatched workers, which are not mentioned in the passage."
+  },
+  "g0192": {
+   "verdict": "both_wrong",
+   "why": "Both answers misinterpret the passage; the passage states these workers are not exempt and thus entitled to overtime, yet Answer A says they must receive overtime (failing to explain why they wouldn't) and Answer B incorrectly claims they are exempt from overtime."
+  },
+  "g0198": {
+   "verdict": "both_wrong",
+   "why": "Both answers omit the passport copy required by the regulation (and A also omits the mandatory application form)."
+  },
+  "g0199": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the essential condition that the employer must not be delinquent on the fine, which is required for the half‑fine reduction."
+  },
+  "g0222": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds a requirement for a specific form (별지 제7호의3) that is not mentioned in the passage, whereas the passage only lists the two documents."
+  },
+  "g0224": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly states the threshold as 150 million KRW, whereas the passage indicates the correct threshold is 150 만원 (1.5 million KRW)."
+  },
+  "g0226": {
+   "verdict": "ambiguous",
+   "why": "Both answers provide different but valid exceptions that allow the employer to refuse, and the question permits any one of the listed cases."
+  },
+  "g0238": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds procedural details (witnesss, evidence submission, etc.) not stated in the passage, whereas the passage only requires prompt necessary investigation and interrogation of the parties."
+  },
+  "g0265": {
+   "verdict": "ambiguous",
+   "why": "The question can be read as asking for any one duty, so Answer B gives a single duty while Answer A lists all duties, leading to different but both valid responses."
+  },
+  "g0269": {
+   "verdict": "a_wrong",
+   "why": "Answer A incorrectly states that leave is not allowed when the grandparent's child or grandchild's parent has disease, old age, disability, or is a minor, whereas the passage says leave is allowed in that situation."
+  },
+  "g0291": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds duties (notifications, fund management, etc.) not required by the passage, which only mandates continuing participant education."
+  },
+  "g0303": {
+   "verdict": "a_wrong",
+   "why": "Answer A only gives 300 만원, ignoring the other possible fine levels (600 만원 and 1,000 만원) listed in the passage."
+  },
+  "g0306": {
+   "verdict": "both_wrong",
+   "why": "The passage only states that members are chosen from persons meeting the listed categories, but does not specify those categories; both answers invent qualifications not present in the text."
+  },
+  "g0347": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the required detail about the safety‑protection facility’s type (종목) and only mentions the degree of interruption, which does not fully match the five items listed in the passage."
+  },
+  "g0348": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the required 별지 제5호서식 application form, which the passage explicitly states must be submitted along with the attachments."
+  },
+  "g0365": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the employee’s comprehensive income data that the tax authority can also receive, which is specified in the passage."
+  },
+  "g0383": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the specific limitation to spouses (including de facto) and relatives within the fourth degree, overstating who may join the insurance."
+  },
+  "g0443": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits several required additional tests (e.g., hepatitis C antibody and the specific slit‑lamp, KOH, and skin‑prick examinations) that are listed in the passage, while Answer B includes them."
+  },
+  "g0450": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds a corrective application form not required by the passage, while the passage only requires the copy of the written request and proof of the employer's incorrect announcement."
+  },
+  "g0462": {
+   "verdict": "both_wrong",
+   "why": "The passage excludes health information for the job‑seeker registration task (likely item 1) but does not exclude criminal‑record data, yet both answers claim that both types of information are excluded."
+  },
+  "g0478": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly claims the wage condition cannot be confirmed and says the company is not eligible, despite the passage and question stating the wage is below the required threshold, which makes the company eligible."
+  },
+  "g0483": {
+   "verdict": "b_wrong",
+   "why": "Answer B includes additional activities (business visits, phone calls, newspaper ads, etc.) not mentioned in the passage, whereas the passage only requires cooperation with local governments and schools, identifying job seekers, holding job explanation sessions, and promotion."
+  },
+  "g0485": {
+   "verdict": "a_wrong",
+   "why": "Answer A conflates two separate administrative tasks and does not correctly identify the specific task that provides procedural guidance, whereas the passage specifies '급여의 지급 절차 안내' as the correct answer."
+  },
+  "g0493": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly adds exceptions not present in the passage, contradicting the rule that direct production tasks are excluded from temporary worker use."
+  },
+  "g0529": {
+   "verdict": "b_wrong",
+   "why": "Answer B adds elements (violation count, company size) not mentioned in the passage, whereas the passage only lists the three specific factors."
+  },
+  "g0537": {
+   "verdict": "a_wrong",
+   "why": "Answer A only mentions job guidance and training/reemployment, omitting other support duties for job seekers listed in the passage such as job introduction, employment information provision, and promotion for those with difficult employment."
+  },
+  "g0584": {
+   "verdict": "b_wrong",
+   "why": "Answer B omits the refresher‑training (보수교육) condition and therefore does not fully reflect the passage’s requirements."
+  },
+  "g0592": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the required reference to §516.2(a) (excluding paragraphs 6‑10) and the detailed wage‑basis requirement, which are explicitly stated in the passage."
+  },
+  "g0602": {
+   "verdict": "a_wrong",
+   "why": "Answer A omits the required job‑search application form, which the passage states must be submitted together with the copies of the alien registration card/passport and H‑2 visa"
+  },
+  "g0635": {
+   "verdict": "b_wrong",
+   "why": "Answer B fails to state the actual agency (Minister of Employment and Labor or Labor Relations Commission) where the application is made, while Answer A correctly indicates it should be submitted to the relevant authority handling the matter."
+  },
+  "r0016": {
+   "verdict": "b_wrong",
+   "why": "Answer B incorrectly states that a passport-sized photo is required, which is not mentioned in the passage; the passage specifies a copy of the practical training completion certificate."
+  },
+  "r0024": {
+   "verdict": "both_wrong",
+   "why": "The passage lists multiple standards that qualify if adopted without modification (2000 ICC CRHA, 2000 IBC with 2001 supplement, and 2003 IBC), but Answer A mentions only one and Answer B incorrectly includes standards that lack the ‘without changes’ condition."
+  },
+  "r0035": {
+   "verdict": "a_wrong",
+   "why": "Answer A only mentions document requests and omits the provision that the office can also require the reporter to supplement the report, which is stated in the passage."
+  },
+  "r0081": {
+   "verdict": "both_wrong",
+   "why": "Both answers list items 1‑5 but omit the sixth category of persons with equivalent status or rights as defined by a Ministry of Justice ordinance."
+  },
+  "r0153": {
+   "verdict": "a_wrong",
+   "why": "Answer A leaves out the required statement about optional flood‑insurance coverage and lender requirements, so it does not fully match the passage."
+  }
+ }
+}
