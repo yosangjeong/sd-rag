@@ -19,11 +19,12 @@ report with and without.
     cd backend && AWS_PROFILE=<profile> uv run python ../eval/check_items.py
 """
 
+import argparse
 import csv
 import json
 from concurrent.futures import ThreadPoolExecutor
 
-from evalset import CACHE, DATA, doc_texts, load_items
+from evalset import CACHE, DATA, doc_texts, load_items, reference
 
 from sdrag.common.config import settings
 from sdrag.common.llm import BedrockChat, CachedChat, parse_json
@@ -38,22 +39,38 @@ Judge the item, not any system's answer:
 Return only JSON: {"reference": "ok" | "wrong" | "incomplete", "question": "ok" | "unclear", "why": "<one sentence>"}"""
 
 
+REAL_SETS = ("labor_real_dev", "labor_real_test", "realestate_real_test", "mixed_real_heldout",
+             "mixed_real_fresh")  # fmt: skip
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--set", choices=("answers", "real"), default="answers",
+                        help="real: every real question, against the reference written "
+                             "for it (eval/real_references.py, 2026-11-29)")  # fmt: skip
+    args = parser.parse_args()
     texts = doc_texts()
-    items = {
-        i.qid: i for s in ("labor_gen_test", "realestate_gen_test") for i in load_items(DATA / "eval" / f"{s}.jsonl")
-    }
-    answers = DATA / "eval" / "results" / "answers" / "v6-country-filter"
-    qids = []
-    for name in ("labor_gen_test_sample", "realestate_gen_test"):
-        qids += [
-            json.loads(x)["qid"]
-            for x in (answers / f"{name}.jsonl").read_text("utf-8").splitlines()
-            if x
-        ]
-    with (DATA / "eval" / "single_file" / "compare.csv").open(encoding="utf-8") as f:
-        qids += [r["qid"] for r in csv.DictReader(f)]
-    qids = sorted(set(qids))
+    out_path = OUT if args.set == "answers" else OUT.with_name("item-check-real.jsonl")
+    if args.set == "real":
+        items = {i.qid: i for s in REAL_SETS for i in load_items(DATA / "eval" / f"{s}.jsonl")}
+        qids = sorted(items)
+    else:
+        items = {
+            i.qid: i
+            for s in ("labor_gen_test", "realestate_gen_test")
+            for i in load_items(DATA / "eval" / f"{s}.jsonl")
+        }
+        answers = DATA / "eval" / "results" / "answers" / "v6-country-filter"
+        qids = []
+        for name in ("labor_gen_test_sample", "realestate_gen_test"):
+            qids += [
+                json.loads(x)["qid"]
+                for x in (answers / f"{name}.jsonl").read_text("utf-8").splitlines()
+                if x
+            ]
+        with (DATA / "eval" / "single_file" / "compare.csv").open(encoding="utf-8") as f:
+            qids += [r["qid"] for r in csv.DictReader(f)]
+        qids = sorted(set(qids))
     llm = CachedChat(BedrockChat(CHECK_MODEL, settings.aws_region), CACHE / "llm")
 
     def one(qid: str) -> dict:
@@ -62,7 +79,12 @@ def main() -> None:
         d = texts[g.doc_id]
         b = d.block_at(g.start)
         context = d.text[max(b.start, g.start - 400) : min(b.end, g.end + 400)]
-        ref = it.meta.get("check_answer") or it.meta.get("answer", "")
+        # the answer-sample run (2026-11-13) used the item's own reference, as cached
+        ref = (
+            reference(it)
+            if args.set == "real"
+            else it.meta.get("check_answer") or it.meta.get("answer", "")
+        )
         user = (f"Question: {it.question}\nReference answer: {ref}\n\n"
                 f"Passage ({d.title} > {b.heading or ''}), the part the reference was written from:\n"
                 f"{g.quote}\n\nSurrounding text:\n{context}")  # fmt: skip
@@ -72,9 +94,9 @@ def main() -> None:
 
     with ThreadPoolExecutor(6) as ex:
         rows = list(ex.map(one, qids))
-    OUT.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
+    out_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
     flagged = [r for r in rows if r["check"]["reference"] != "ok" or r["check"]["question"] != "ok"]
-    print(f"{len(rows)} items checked, {len(flagged)} flagged -> {OUT}")
+    print(f"{len(rows)} items checked, {len(flagged)} flagged -> {out_path}")
     for r in flagged:
         c = r["check"]
         print(f"{r['qid']} ref={c['reference']} q={c['question']}: {c['why']}")

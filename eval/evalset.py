@@ -231,11 +231,12 @@ def reference(item: "Item") -> str:
     (reference_fixes.json), else the checker's answer (generated items), else the
     question writer's, else the one written for a real question (real_references.py)."""
     global _REFS
-    if _REFS is None:
-        _REFS = {}
+    if _REFS is None:  # built whole, then published: threads may call this at once
+        refs = {}
         for name, key in (("reference_fixes.json", "fixes"), ("real_references.json", "refs")):
             path = DATA / "eval" / name
-            _REFS[name] = json.loads(path.read_text("utf-8"))[key] if path.exists() else {}
+            refs[name] = json.loads(path.read_text("utf-8"))[key] if path.exists() else {}
+        _REFS = refs
     fix = _REFS["reference_fixes.json"].get(item.qid, {}).get("reference")
     return (fix or item.meta.get("check_answer") or item.meta.get("answer")
             or _REFS["real_references.json"].get(item.qid, ""))  # fmt: skip
