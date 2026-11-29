@@ -1690,6 +1690,15 @@ Fixed:
   first-stage order and is logged as a fallback; a chunk is flagged OCR if any of its
   pages was scanned, not only the first.
 
+- **Re-pooling the test sets** (`eval/repool.py`): run with no options it pools the six
+  development sets with four systems, not the plan for the test sets (every system they
+  are scored with). `--final` now pools the three test sets with `FINAL_SYSTEMS` and
+  stops, pooling nothing, if any of them has not been run yet. A candidate is also looked
+  up in the index it came from: chunk ids ("doc#12") are numbered per index, so a
+  fixed-window candidate was judged as the per-article chunk with the same id (no harm so
+  far: every system pooled before was per article). A passage found in both indexes is
+  added once.
+
 Checked, not changed (in the limitations table of docs/design.md): two upload requests
 at once both read the same daily count; a worker whose final status write fails after
 boto's own retries on the last receive leaves the file "processing" (the chunk clean-up

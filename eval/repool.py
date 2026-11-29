@@ -18,12 +18,19 @@ them, so a later reader sees what came from here.
 
     cd backend && uv run python ../eval/repool.py --dry-run            # count only
     cd backend && AWS_PROFILE=<profile> uv run python ../eval/repool.py
+
+The test sets are pooled once, after every system in FINAL_SYSTEMS has been run on them
+(run_retrieval.py), with all of those systems (docs/decisions.md, "A fresh test set"):
+
+    cd backend && uv run python ../eval/repool.py --final --dry-run    # every file there?
+    cd backend && AWS_PROFILE=<profile> uv run python ../eval/repool.py --final
 """
 
 import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
+from pathlib import Path
 
 from evalset import DATA, LLM_CACHE, doc_texts, load_items, overlaps, save_items, score
 from finalize_qa import CONFIRM_MODEL, JUDGE_MODEL, confirm, judge_generated, sha256
@@ -39,19 +46,49 @@ RESULTS = DATA / "eval" / "results" / "retrieval-70docs"
 # hybrid baseline, the agent
 REPORTED = ["wide+rerank+jur@chunks-structure", "bilingual_union+rerank+jur@chunks-structure",
             "hybrid@chunks-structure", "agent+rerank@chunks-structure"]  # fmt: skip
+# the test sets: scored once on the final code, pooled with every system reported on them
+# (the ablation table, the served basic and agent modes), fixed windows included
+FINAL_SETS = ("mixed_gen_test", "mixed_real_test", "mixed_gen_test_supplement")
+FINAL_SYSTEMS = [
+    *(f"{m}@{i}" for i in ("chunks-structure", "chunks-fixed") for m in ("bm25", "dense", "hybrid")),
+    "hybrid+rerank@chunks-structure",
+    "bilingual_union+rerank@chunks-structure", "bilingual_union+rerank@chunks-fixed",
+    "wide+rerank+jur@chunks-structure", "agent+pool+rerank+jur@chunks-structure",
+]  # fmt: skip
 
 
-def candidates(set_name: str, qid: str, item, depth: int, rows_by_file: dict) -> list[str]:
-    """Chunk ids in any system's top `depth` for this question, not already gold/also."""
+def system_of(path) -> str:
+    """"hybrid+rerank@chunks-structure~glm-4.7.jsonl" -> "hybrid+rerank@chunks-structure"."""
+    return path.name.split("~")[0].removesuffix(".jsonl")
+
+
+def missing_systems(results: Path, sets, systems) -> dict[str, list[str]]:
+    """Per set, the systems with no result file yet: pooling without them would score the
+    test sets on a pool that lacks their passages, and the test sets are scored once."""
+    out = {}
+    for name in sets:
+        have = {system_of(p) for p in (results / name).glob("*.jsonl")}
+        if lost := [s for s in systems if s not in have]:
+            out[name] = lost
+    return out
+
+
+def candidates(set_name: str, qid: str, item, depth: int,
+               rows_by_file: dict) -> list[tuple[str, str]]:  # fmt: skip
+    """(index, chunk id) in any system's top `depth` for this question, not already gold
+    or also. The index comes with the id: "doc#12" is a different passage in the per-article
+    and the fixed-window index."""
     seen, out = set(), []
-    for rows in rows_by_file.values():
+    for file_name, rows in rows_by_file.items():
+        index = file_name.split("~")[0].removesuffix(".jsonl").split("@")[1]
         r = rows.get(qid)
         for h in (r or {}).get("retrieved", [])[:depth]:
+            key = (index, h["chunk_id"])
             rel = [*item.gold, *item.also]
-            if h["chunk_id"] in seen or any(overlaps(h, g) for g in rel):
+            if key in seen or any(overlaps(h, g) for g in rel):
                 continue
-            seen.add(h["chunk_id"])
-            out.append(h["chunk_id"])
+            seen.add(key)
+            out.append(key)
     return out
 
 
@@ -66,17 +103,24 @@ def main() -> None:
     )
     parser.add_argument("--sets", nargs="*", default=list(SETS), help="sets to pool (default: all six)")
     parser.add_argument("--dry-run", action="store_true", help="count the candidates only")
+    parser.add_argument("--final", action="store_true",
+                        help="the test sets with every system in FINAL_SYSTEMS (all must have run)")  # fmt: skip
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
+    if args.final:
+        args.sets, args.systems = list(FINAL_SETS), FINAL_SYSTEMS
+        if lost := missing_systems(RESULTS, args.sets, args.systems):
+            raise SystemExit(f"not run yet, nothing pooled: {lost}")
     client = OpenSearch(hosts=[settings.opensearch_url], timeout=60)
     texts = doc_texts()
     judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)
     confirmer = CachedChat(BedrockChat(CONFIRM_MODEL, settings.aws_region), LLM_CACHE)
 
-    def chunk(cid: str) -> dict:
+    def chunk(key: tuple[str, str]) -> dict:
+        index, cid = key
         body = {"size": 1, "query": {"term": {"chunk_id": cid}},
                 "_source": ["doc_id", "title", "heading", "text", "start", "end"]}  # fmt: skip
-        hits = client.search(index="chunks-structure", body=body)["hits"]["hits"]
+        hits = client.search(index=index, body=body)["hits"]["hits"]
         return hits[0]["_source"] | {"chunk_id": cid} if hits else None  # re-chunked since
 
     log = {}
@@ -84,7 +128,7 @@ def main() -> None:
         path = DATA / "eval" / f"{name}.jsonl"
         items = load_items(path)
         files = sorted((RESULTS / name).glob("*.jsonl"))  # all are re-scored below
-        pooled = [p for p in files if p.name.split("~")[0].removesuffix(".jsonl") in args.systems]
+        pooled = [p for p in files if system_of(p) in args.systems]
         rows_by_file = {
             p.name: {
                 json.loads(x)["qid"]: json.loads(x) for x in p.read_text("utf-8").splitlines() if x
@@ -119,7 +163,12 @@ def main() -> None:
             results = list(ex.map(judge_one, todo))
         added = with_new = 0
         for it, new in results:
-            new = [g for g in new if not any(overlaps(vars(g), h) for h in [*it.gold, *it.also])]
+            # one passage found in both indexes (per article and fixed windows) is added once
+            kept = []
+            for g in new:
+                if not any(overlaps(vars(g), h) for h in [*it.gold, *it.also, *kept]):
+                    kept.append(g)
+            new = kept
             if new:
                 it.also = [*it.also, *new]
                 earlier = it.meta.get("also_repooled", [])

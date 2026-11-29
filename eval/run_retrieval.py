@@ -99,7 +99,7 @@ def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
     # the public corpus only: user uploads in the same index must not change the scores
     searcher = Searcher(client, index, embedder, LlmTranslator(aux), owners=[PUBLIC])
     reranker = LlmReranker(rerank_chat or chat) if "rerank" in stages else None
-    by_country = "jur" in stages  # the served filter: the question'searcher country only
+    by_country = "jur" in stages  # the served filter: the question's country only
     agent = None
     if mode == "agent":
         docs = list_documents(client, index, [PUBLIC])
@@ -119,7 +119,7 @@ def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
             pool = None
             if (
                 "pool" in stages
-            ):  # agent+pool: on top of the basic mode'searcher wide pool, as served
+            ):  # agent+pool: on top of the basic mode's wide pool, as served
                 pool = searcher.wide(item.question, size=DEPTH)
                 queries = list(searcher.last_queries)
             res = agent.run(item.question)
