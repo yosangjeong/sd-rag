@@ -1560,8 +1560,12 @@ set and mark a correct answer or retrieval wrong (f0002 is one: "what is request
   (see "A fresh test set").
 - **Result**: 827 of 922 agree; of the 95 apart, gpt-oss calls the writer's answer wrong
   in 45, the checker's (the reference) in 35, both in 13, the question ambiguous in 2.
-  The 48 where the reference may be wrong are to be checked against the statutes and,
-  where confirmed, corrected in `reference_fixes.json` before the fresh set is scored.
+  The 48 where the reference may be wrong, and the 2 ambiguous, were checked against
+  the statute text (Claude Code): 28 references are right (gpt-oss was too strict, mostly
+  where the reference adds correct items from the surrounding text), 9 wrong, 9
+  incomplete, 4 questions ambiguous (their fix states the answer for each reading).
+  The 22 corrections are in `reference_fixes.json` (32 in all), whose hash is now
+  committed with the sets, before the fresh set is scored.
 - **Real questions get reference answers the same way**: their items keep the FAQ
   title only, so answer grading had only the gold passage for them. The same checker
   (DeepSeek V3.2) writes one from the question and the gold passage alone for all 363

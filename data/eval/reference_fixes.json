@@ -1,15 +1,100 @@
 {
  "note": "Reference answers corrected against the statutes after the sets were written. eval/answers.py grades with these instead of the item's own reference (retrieval scores use the gold spans and are unaffected). A reference error found anywhere goes here at once (r0176's was noted on 2026-11-13 and applied only on 11-16).",
  "fixes": {
+  "f0004": {
+   "reference": "파견은 시행령 별표1의 업무에 대해서만 허용되며(법 제5조제1항), 특히 분진작업 업무, 「산업안전보건법」상 건강관리카드 발급대상 업무, 의료인·간호조무사의 업무, 의료기사의 업무, 여객자동차운송사업의 운전업무, 화물자동차 운송사업의 운전업무는 파견이 금지됩니다(시행령 제2조제2항).",
+   "why": "[incomplete] 시행령 제2조①은 파견 허용 업무를 별표1로 정하고, ②는 법 제5조제3항제5호의 파견 금지 업무 6가지를 나열한다. 기준 답은 '별표1 외 금지'라는 원칙은 맞지만 질문이 묻는 금지 업무 목록(②)을 빠뜨렸다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "f0127": {
+   "reference": "네. 24 CFR §100.10(c)(1)에 따라 소유자가 동시에 3채를 초과하는 단독주택을 소유하지 않고 중개인 등을 이용하지 않고 임대하면, 차별적 광고 금지를 제외한 공정주택법 규정이 적용되지 않습니다. '24개월에 1회' 제한은 소유자가 거주하지 않는(또는 직전 거주자가 아닌) 주택의 매매에만 해당하므로, 현재 거주 중인 집의 임대에는 해당하지 않습니다.",
+   "why": "[wrong] 조문은 3채 초과 비소유 + 중개인 미사용이면 면제되고, 24개월 1회 제한은 비거주 소유자의 '매매(sale)'에만 붙는다. 기준 답은 결론(허용)은 맞지만 24개월 제한을 임대에 적용하고 거주 조건도 '거주하지 않거나 직전 거주'로 잘못 서술했다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "f0129": {
+   "reference": "Daily (occasional, 수시) nursing care benefits go to a person who, with a Grade 2 disability remaining in nervous-system, mental, or thoracic/abdominal organ function, or with a Grade 1 disability (including Grade 1 after adjustment under Article 53(2)), needs another person's care from time to time for daily-life activities.",
+   "why": "[wrong] 별표 7에서 수시간병급여 대상은 신경계통·정신·흉복부 장기 기능 장해 제2급, 또는 장해등급 제1급(조정 포함)으로 '수시로' 간병이 필요한 사람이다. 기준 답은 상시간병급여(제1급, '항상' 간병) 기준을 적었다. (영어 'daily'가 상시/수시 어느 쪽인지 다소 모호하나 gold는 수시간병급여.)",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "f0296": {
+   "reference": "In Korea, the charge for not complying with a remedy order for an unjustified transfer (전직) or pay cut (감봉) is between 2 million won and 7.5 million won.",
+   "why": "[wrong] 별표 3에서 정당한 이유 없는 전직·감봉 구제명령 불이행의 이행강제금은 200만원 이상 750만원 이하다. 기준 답은 상한을 7억5천만원(750 million)으로 잘못 적었다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "f0324": {
+   "reference": "The question is ambiguous. In the final Jun row (Jun | 100 | 0 | 800 | 30 | 0 | 330), the fifth column is 30 if the month label counts as the first column, and 0 if only the numeric columns are counted (the first Jun row, Jun | 0 | 0 | 800 | 0 | 0 | 330, gives 0 either way).",
+   "why": "[ambiguous] 표에 Jun 행이 두 개 있고(첫 행·마지막 행), 월 이름 열을 세는지에 따라 다섯째 열 값이 30 또는 0이 된다. 열 제목도 없어 질문 자체가 모호하므로 문항을 고치거나 빼는 것이 낫다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "f0403": {
+   "reference": "This provision does not authorize employers; it allows the Minister of Employment and Labor (including those delegated or entrusted with the Minister's authority) to process data containing resident or alien registration numbers when unavoidable for guidance on and support for the parental leave system.",
+   "why": "[wrong] 시행령 제21조의2는 고용노동부장관(위임·위탁받은 자 포함)에게만 주민등록번호·외국인등록번호 처리를 허용한다. 질문은 '고용주'가 쓸 수 있는지 묻는데 기준 답은 '예'로 시작해 고용주에게 허용되는 것처럼 답했다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "f0458": {
+   "reference": "처음(1차) 위반 시 과태료는 배상을 내용으로 하는 시정명령 불이행이면 1억원의 범위에서 해당 배상 명령액, 근로시간·휴일·휴가 등 근로조건 차별 또는 시설 등 이용 차별에 대한 시정명령 불이행이면 500만원입니다.",
+   "why": "[incomplete] 별표 3 개별기준 가목의 하위 행에 1차 금액이 있다(배상 명령액 1억원 범위, 근로조건·시설 차별 500만원). 기준 답은 '표의 1차 열 금액'이라고만 하고 실제 금액을 주지 않았다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "f0533": {
+   "reference": "Verification uses the '가격현황도면' (a map showing, house by house, this year's and last year's individual home prices and this year's standard home price) and the '가격조사자료' (the individual home price calculation records and other land-use-plan materials).",
+   "why": "[incomplete] 시행규칙 제14조는 영 제36조①의 가격현황도면과 가격조사자료를 정의하며, gold는 가격조사자료=산정조서 및 토지이용계획 자료다. 기준 답은 두 서류 이름만 대고 내용(산정조서·토지이용계획 자료)을 빠뜨려, 내용으로 답한 정답이 오답 처리될 수 있다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "f0559": {
+   "reference": "Under [Table 26] of the Enforcement Rules of the Occupational Safety and Health Act, a safety inspection agency that falsely prepares safety-inspection documents has its designation cancelled on the first violation.",
+   "why": "[incomplete] 별표 26 카목(안전검사기관) 표에서 '5) 안전검사 관련 서류를 거짓으로 작성한 경우'의 1차 처분은 지정취소다(1차 열 값 순서와 2차 열에 해당 값이 없는 것으로 확인; 파목 자율안전검사기관의 서류 거짓도 1차 지정취소). 기준 답은 '1~6개월 업무정지 또는 지정취소'로 뭉뚱그려 구체 답을 주지 않았다. 표가 깨져 있어 열 대응은 추론에 근거함.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "f0613": {
+   "reference": "Read literally, a sale price of 13 billion won (130억원) falls in the '15억원 이상' bracket, so the cap is 0.7% (7 per 1,000). If 1.3 billion won (13억원) was meant, as the gold row suggests, it falls in '12억원 이상 15억원 미만' and the cap is 0.6% (6 per 1,000).",
+   "why": "[ambiguous] 별표 1에서 12억~15억 미만은 1천분의 6, 15억 이상은 1천분의 7이다. 질문의 '13 billion won'(130억)은 글자 그대로면 0.7%인데, gold 행은 13억(1.3 billion)을 가정해 기준 답이 0.6%가 됐다. 질문 숫자를 1.3 billion으로 고치는 것이 낫다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "g0048": {
+   "reference": "질문에 주체가 없어 두 가지로 읽힙니다. 퇴직연금사업자라면 가입자 퇴직 등에 따른 급여 지급, 위탁받은 가입자 교육 실시, 급여 지급·적립금 운용·운용현황 통지 등 법령·계약에서 정한 업무, 그 밖에 고용노동부장관이 정하는 업무를 유지해야 하고, 사용자라면 제도 중단 사유·중단일·재개시 일정·미납 부담금 납입 계획 등 처리방안 공지, 가입자 교육 실시, 급여지급 요청·적립금 운용 관련 법령상 업무 이행에 필요한 조치, 그 밖에 고용노동부장관이 정하는 업무를 해야 합니다.",
+   "why": "[ambiguous] 시행령 제39조는 사용자(제1호)와 퇴직연금사업자(제2호)의 업무를 따로 정한다. 기준 답은 사업자 업무만 맞게 나열했는데, 질문이 주체를 밝히지 않아 사용자 업무로 답한 정답이 오답 처리될 수 있다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "g0125": {
+   "reference": "월평균 부정금액 150만원 이상(180만원)에 해당하므로 부정비율에 따라 2% 이상 4% 미만이면 진료제한 6개월, 4% 이상 6% 미만이면 진료제한 9개월, 6% 이상 8% 미만이면 진료제한 12개월, 8% 이상이면 지정취소입니다.",
+   "why": "[wrong] 별표 2의 부정비율 구간은 2~4%, 4~6%, 6~8%, 8~10%, 10% 이상인데, 기준 답은 10~20%, 20~30% 등 존재하지 않는 구간을 썼습니다. 150만원 이상 행은 6개월/9개월/12개월/지정취소/지정취소입니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
   "g0170": {
    "reference": "Any one of the five reasons in Article 82 of the Enforcement Decree: falsifying inspection documents; refusing inspection work without good reason; taking fees without doing the inspection; omitting inspection items or not following inspection methods; not following the judgment criteria or not giving the safety-measure opinion.",
    "why": "질문은 사유 '하나'를 묻는데, 기준 답은 4호(검사 항목 생략)를, 정답 근거는 1호(서류 거짓 작성)를 가리켜 서로 달랐습니다. 제82조의 다섯 사유 중 어느 하나를 맞게 말하면 정답입니다.",
    "from": "hand-grading check v8, 2026-11-16 (data/raw/scratch/judge-check/fix_v8.py)"
   },
+  "g0192": {
+   "reference": "질문의 전제와 달리, 소방관·구조대원·응급구조요원 등은 직급이나 급여 수준과 관계없이 29 CFR Part 541의 13(a)(1) 면제 대상이 아니므로 초과근무 수당을 받을 수 있습니다. 이들의 주된 업무가 경영 관리가 아니어서 관리직 면제 요건을 충족하지 못하기 때문입니다.",
+   "why": "[wrong] §541.3(b)는 이들 직종에 13(a)(1) 면제가 적용되지 않는다(초과근무 수당 대상)고 규정하는데, 기준 답은 반대로 '면제 대상으로 명시'되었다고 했습니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "g0198": {
+   "reference": "The employer must submit the foreign worker employment permit extension application (Form No. 7) with a copy of the renewed employment contract, a copy of the alien registration card, and a copy of the passport; the business registration certificate is checked by the job center through shared administrative data (a copy is attached only if the applicant does not consent).",
+   "why": "[incomplete] 시행규칙 제9조①은 연장신청서에 갱신 근로계약서 사본, 외국인등록증 사본, 여권 사본을 첨부하라고 하는데, 기준 답은 여권 사본을 빠뜨렸습니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "g0222": {
+   "reference": "(해석 1: 교섭요구 노동조합 확정공고가 잘못된 경우, 시행규칙 제10조의4②) 별지 제7호의3서식 시정신청서에 사용자에게 이의를 신청한 서류 사본과 사용자가 신청 내용과 다르게 공고했다는 사실을 증명하는 자료를 첨부합니다. (해석 2: 교섭요구 사실 공고가 잘못된 경우, 제10조의3②) 별지 제7호의2서식 시정신청서에 사용자에게 교섭을 요구한 서면 사본과 사용자가 다르게 공고했다는 사실을 증명하는 자료를 첨부합니다.",
+   "why": "[ambiguous] '교섭 요구 공고'는 제10조의3의 교섭요구 사실 공고로도, 제10조의4의 확정공고로도 읽히며 첨부 서류 1호가 다릅니다(교섭 요구 서면 사본 vs 이의신청 서류 사본). 기준 답은 정답 근거인 제10조의4 해석으로는 맞습니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "g0224": {
+   "reference": "A 7-month treatment restriction applies when the monthly average improper payment is 1.5 million won (150만원) or more and the improper-payment ratio is 10% or more.",
+   "why": "[wrong] 표의 기준 금액은 150만원(150만 원 = 1.5 million won)인데 기준 답은 150 million KRW(1억 5천만 원)로 100배 틀렸고, 부당비율 10% 이상 조건도 빠졌습니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
   "g0276": {
    "reference": "사업주가 남녀 근로자 현황을 제출하지 않거나 거짓으로 제출하면 과태료 300만원이 부과됩니다(시행령 별표 과태료 부과기준 카목, 법 제39조제4항제3호). 벌금(형벌)이 아니라 과태료(행정처분)입니다.",
    "why": "The reference said 벌금 (a criminal fine); the table is 과태료 (an administrative fine). The amount, 300만원, is right.",
    "from": "one-file comparison audit, 2026-11-16 (data/eval/single_file/fixes20.json)"
+  },
+  "g0306": {
+   "reference": "재심사위원회 위원장과 위원은 다음 중 하나에 해당하는 사람 중에서 고용노동부장관의 제청으로 대통령이 임명합니다: 3급 이상 공무원 또는 고위공무원단 일반직 공무원(현직·전직), 판사·검사·변호사 또는 경력 10년 이상 공인노무사, 고등교육법상 학교의 부교수 이상(현직·전직), 노동 관계 또는 산재보험 관련 업무 15년 이상 종사자, 사회보험이나 산업의학에 관한 학식과 경험이 풍부한 사람.",
+   "why": "[incomplete] 제107조⑤는 자격을 다섯 가지로 정하는데 기준 답은 세 가지만 들고 제4호(15년 이상 종사자)와 제5호(사회보험·산업의학 전문가)를 빠뜨렸습니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
   },
   "g0330": {
    "reference": "Two kinds (Article 159(1), in force today): (1) violating Article 38, 39 or 63 and causing an accident set by Presidential Decree in which many workers die or that seriously harms the area near the workplace (Decree Article 110: two or more workers die at once, or an accident under Article 43(3)); (2) violating an order under Article 53(1) or (3) and a worker dies from work. An amended Article 159 takes effect on 2027-04-28.",
@@ -21,6 +106,21 @@
    "why": "기준 답이 '근로내용 확인신고서 제출 기한까지'라고 돌려 말할 뿐 기한을 말하지 않았습니다(사용자 지적, 11/16). 시행령 제7조① 후단의 '사유가 발생한 날의 다음 달 15일까지'를 넣었습니다. 기준 답은 맞지만, 정답 근거가 엉뚱한 조문(고용보험법 제10조의2, 신청이 있어야 적용된다는 내용)이었습니다. 신청 기한을 정한 시행규칙 제2조②로 바꿨습니다.",
    "from": "hand-grading check v8, 2026-11-16 (data/raw/scratch/judge-check/fix_v8.py)"
   },
+  "g0462": {
+   "reference": "구직 신청 사무(제37조의4 제2호)는 제외 대상이 아니므로, 직업안정기관 등은 불가피한 경우 건강에 관한 정보와 범죄경력자료에 해당하는 정보를 처리할 수 있습니다. 건강정보 제외는 제1호·제10호 사무에, 건강정보와 범죄경력 모두 제외는 제7호(폐업신고) 사무에만 적용됩니다.",
+   "why": "[wrong] 단서의 제외는 제1·10호(건강정보)와 제7호(건강정보·범죄경력)에만 적용되고 구직 신청(제2호)에는 적용되지 않는데, 기준 답은 구직 등록에서 둘 다 제외된다고 반대로 말했습니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "g0478": {
+   "reference": "상시근로자 30명 미만(25명)과 퇴직 전 월평균보수가 고시 금액 이하라는 두 기준을 충족하므로, 영 제5조제1항제2호·제3호에 해당하는 사업장에서 퇴직했거나 도산등사실인정을 신청했다는 요건까지 갖추면 대지급금 관련업무(공인노무사) 지원 대상이 됩니다.",
+   "why": "[wrong] 시행규칙 제8조의2는 세 기준을 모두 충족하면 지원 대상이라 하는데, 질문 조건은 2·3호를 충족합니다. 기준 답은 '대상이 되지 않는다'고 결론 내고 질문에 주어진 임금 조건도 확인할 수 없다고 해 자기모순입니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "g0584": {
+   "reference": "타워크레인 설치·해체 인력은 국가기술자격법에 따른 타워크레인 설치·해체기능사, 판금제관기능사 또는 비계기능사(2025년 12월 31일까지 취득한 사람만), 법 제140조제2항에 따른 지정 교육기관에서 교육을 이수하고 수료시험에 합격한 후 5년이 지나지 않은 사람, 또는 같은 교육기관에서 보수교육을 이수한 후 5년이 지나지 않은 사람 중 하나여야 합니다.",
+   "why": "[incomplete] 별표 22는 네 가지(가~라)를 인정하는데 기준 답은 가·다만 들고 판금제관·비계기능사(나)와 보수교육 이수 후 5년(라)을 빠뜨렸습니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
   "g0589": {
    "reference": "Under Article 15(1) of the Fixed-Term and Part-Time Workers Act, the Minister of Employment and Labor may require the employer to report on how a finalized correction order is being carried out; Article 5 of the Enforcement Decree delegates this power to the head of the regional employment and labor office. So the request is made by the head of the regional office, exercising the Minister's power.",
    "why": "정답 근거가 시행령 제5조의 1호 한 줄뿐이라, 누가 권한을 갖는지(본문: 장관이 지방고용노동관서의 장에게 위임)가 빠져 있었습니다. 권한의 근거인 법 제15조①도 함께 넣었습니다. 채점 기준: 위임 사실까지 말하면 정답, 장관만 말하면 부분 정답(틀린 말은 아니지만 실제로 요구하는 기관을 빠뜨림).",
@@ -30,6 +130,16 @@
    "reference": "Not as a rule for approving leave. 29 U.S.C. 2614(c) is about an employee who does not return to work after FMLA leave: the employer may recover the health-plan premiums it paid during unpaid leave, unless the employee failed to return because of the continuation, recurrence or onset of a serious health condition (or other circumstances beyond the employee's control). The employer may require a health care provider's certification of that claim, and for a family member's condition the certification is sufficient if it states that the employee is needed to care for the family member who has a serious health condition on the date the leave expired. So the certificate is enough to show that the failure to return was excused (no premium recovery); whether the leave itself is granted is governed by the leave certification rules (section 2613).",
    "why": "The reference answered 'yes, the leave is approved'. The sentence is the sufficiency rule of the certification in 2614(c)(3), which only applies to recovering health premiums from an employee who did not return; it says nothing about approving leave. Grading: correct if the answer places the certificate in the failure-to-return / premium context (or says it does not by itself approve leave and explains why); partial if it only says the certificate is sufficient without that context; wrong if it says the certificate alone approves the leave.",
    "from": "one-file comparison audit, 2026-11-16 (data/eval/single_file/fixes20.json)"
+  },
+  "g0635": {
+   "reference": "파견근로자의 차별적 처우 시정 신청은 법 제21조에 따라 노동위원회에 합니다(시행령 제6조의2는 이 시정 신청 사무를 고용노동부장관 또는 노동위원회가 수행한다고 규정합니다).",
+   "why": "[incomplete] 질문은 '어디에' 신청하는지 묻는데 기준 답은 사무 근거 조항만 말하고 신청 기관을 말하지 않았습니다. 보여준 문맥은 사무 수행 주체로 고용노동부장관·노동위원회를 들 뿐이고, 신청처가 노동위원회라는 문장(법 제21조)은 문맥 밖입니다.",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
+  },
+  "r0024": {
+   "reference": "The standards that qualify only if adopted without modification and without waiver are: the 2000 ICC Code Requirements for Housing Accessibility (CRHA); the 2000 International Building Code as amended by the 2001 IBC Supplement; the 2003 IBC (also conditioned on the ICC interpretive statement on Sections 1104.1 and 1107.4); and the 2006 IBC with the January 31, 2007 erratum (interpreted per the 2006 IBC Commentary).",
+   "why": "[incomplete] '수정 없이 채택된 경우' 조건이 붙은 것은 (iii)~(vi)인데, 기준 답은 조건이 없는 (i) 1991 지침과 (ii) 설계 매뉴얼을 넣고 (v) 2003 IBC와 (vi) 2006 IBC를 빠뜨렸습니다(문맥이 (vi) 중간에서 끊겨 그 뒤 항목은 확인 불가).",
+   "from": "answer-agreement check 2026-11-29 (eval/answer_agreement.py flagged it; checked against the statute text by Claude Code)"
   },
   "r0037": {
    "reference": "The Commercial Building Lease Protection Act applies to leases of commercial buildings (buildings subject to business registration, used mainly for business). It does not apply to leases whose deposit exceeds the amount set by Presidential Decree after deliberation by the Commercial Building Lease Committee (Article 2(1) proviso); when there is rent, the deposit includes the rent converted at the decree's rate (Article 2(2)). Even above that amount, some provisions still apply (Article 2(3): Article 3 on opposability, Article 10(1)-(3) on renewal, Articles 10-2 to 10-9 including premium protection, Article 11-2 and Article 19).",
