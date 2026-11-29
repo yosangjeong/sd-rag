@@ -1,0 +1,163 @@
+"""README's result tables, printed from the stored summaries (run_retrieval.py writes
+them), so no number is copied by hand.
+
+    cd backend && uv run python ../eval/report_tables.py            # the test sets (final)
+    cd backend && uv run python ../eval/report_tables.py --dev      # the development record
+
+Each table is a list of (label, set folder, system) rows; a system is the result-file
+label without its model suffix ("wide+rerank+jur@chunks-structure" for
+"...~glm-4.7"), and a missing one stops the script rather than leaving a blank cell.
+Formatting follows README: two decimals, p50 in seconds ("<0.1 s"), dollars a query to
+three places ("0" below half a tenth of a cent: only query embeddings).
+"""
+
+import json
+import sys
+
+from evalset import DATA
+
+RESULTS = DATA / "eval" / "results" / "retrieval-70docs"
+SERVED = "wide+rerank+jur@chunks-structure"
+HYBRID = "hybrid@chunks-structure"
+AGENT = "agent+pool+rerank+jur@chunks-structure"
+# chunking, search, system: the brief's comparisons, one row each
+ABLATION = [
+    ("fixed windows", "BM25", "bm25@chunks-fixed"),
+    ("fixed windows", "dense", "dense@chunks-fixed"),
+    ("fixed windows", "hybrid", "hybrid@chunks-fixed"),
+    ("per article", "BM25", "bm25@chunks-structure"),
+    ("per article", "dense", "dense@chunks-structure"),
+    ("per article", "hybrid", HYBRID),
+    ("per article", "hybrid + reranker", "hybrid+rerank@chunks-structure"),
+    ("per article", "+ translation candidates", "bilingual_union+rerank@chunks-structure"),
+    ("per article", "**served** (+ wider pool, jurisdiction)", SERVED),
+]
+SLICES = [
+    ("lang=ko->ko", "Korean question -> Korean document"),
+    ("lang=ko->en", "Korean -> English"),
+    ("lang=en->en", "English -> English"),
+    ("lang=en->ko", "English -> Korean"),
+    ("file_type=pdf", "text PDF"),
+    ("file_type=hwpx", "HWPX"),
+    ("file_type=docx", "DOCX"),
+    ("file_type=scan", "scanned PDF (OCR)"),
+    ("kind=table", "answer in a table"),
+    ("field=labor", "labor"),
+    ("field=realestate", "real estate"),
+    ("kind=real", "real user questions"),
+    ("answers=agree", "generated, the two reference answers agree"),
+    ("answers=disagree", "generated, the two reference answers disagree"),
+]
+
+
+def summary(folder: str) -> dict:
+    path = RESULTS / folder / "summary.json"
+    if not path.exists():
+        raise SystemExit(f"no {path}: run run_retrieval.py --set ... on it first")
+    return json.loads(path.read_text("utf-8"))
+
+
+def system_row(s: dict, system: str, folder: str) -> dict:
+    """The summary of `system`: its label with the model suffix and nothing more (a
+    "~labor-prompts" variant is another run, not this one)."""
+    keys = [k for k in s if k == system or (k.startswith(system + "~") and k.count("~") == 1)]
+    if len(keys) != 1:
+        raise SystemExit(f"{folder}: {system} matches {keys or 'nothing'} in {sorted(s)}")
+    return s[keys[0]]
+
+
+def f2(x: float) -> str:
+    return f"{x:.2f}"
+
+
+def p50(ms: float) -> str:
+    return "<0.1 s" if ms < 100 else f"{ms / 1000:.1f} s"
+
+
+def dollars(x: float) -> str:
+    # query embeddings (about $0.00001) round to nothing, as README says
+    return "0" if round(x, 3) == 0 else f"{x:.3f}"
+
+
+def headline(rows: list[tuple[str, str]]) -> str:
+    """hit@10 / MRR of the served system against plain hybrid search, per set."""
+    out = ["| Set | Questions | Served | Hybrid (BM25 + vectors) |", "|---|---|---|---|"]
+    for label, folder in rows:
+        s = summary(folder)
+        a, h = system_row(s, SERVED, folder)["all=all"], system_row(s, HYBRID, folder)["all=all"]
+        out.append(f"| {label} | {a['n']} | **{f2(a['span_hit@10'])} / {f2(a['span_mrr'])}** "
+                   f"| {f2(h['span_hit@10'])} / {f2(h['span_mrr'])} |")  # fmt: skip
+    return "\n".join(out)
+
+
+def ablation(folder: str) -> str:
+    s = summary(folder)
+    out = ["| Chunking | Search | hit@1 | hit@10 | MRR | nDCG@10 | p50 | $/query |",
+           "|---|---|---|---|---|---|---|---|"]  # fmt: skip
+    for chunking, search, system in ABLATION:
+        a = system_row(s, system, folder)["all=all"]
+        cells = [f2(a["span_hit@1"]), f2(a["span_hit@10"]), f2(a["span_mrr"]), f2(a["span_ndcg10"])]
+        if system == SERVED:
+            cells = [f"**{c}**" for c in cells]
+        out.append(f"| {chunking} | {search} | " + " | ".join(cells)
+                   + f" | {p50(a['latency_ms_p50'])} | {dollars(a['cost_usd_per_query'])} |")  # fmt: skip
+    return "\n".join(out)
+
+
+def slices(folder: str) -> str:
+    """hit@10 / MRR by slice, hybrid against served; slices the set has no item of are left out."""
+    s = summary(folder)
+    h, a = system_row(s, HYBRID, folder), system_row(s, SERVED, folder)
+    out = ["| Slice | n | hybrid | served |", "|---|---|---|---|"]
+    for key, label in SLICES:
+        if key in a:
+            out.append(f"| {label} | {a[key]['n']} | {f2(h[key]['span_hit@10'])} / {f2(h[key]['span_mrr'])} "
+                       f"| {f2(a[key]['span_hit@10'])} / {f2(a[key]['span_mrr'])} |")  # fmt: skip
+    return "\n".join(out)
+
+
+def agent(folders: list[tuple[str, str]]) -> str:
+    """The served agent mode against the basic mode, per set."""
+    out = ["| Set | System | hit@1 | hit@10 | MRR | p50 | $/query |", "|---|---|---|---|---|---|---|"]
+    for label, folder in folders:
+        s = summary(folder)
+        for i, (name, system) in enumerate((("basic", SERVED), ("**agent on the wide pool** (served agent mode)", AGENT))):
+            a = system_row(s, system, folder)["all=all"]
+            out.append(f"| {label if i == 0 else ''} | {name} | {f2(a['span_hit@1'])} | {f2(a['span_hit@10'])} "
+                       f"| {f2(a['span_mrr'])} | {p50(a['latency_ms_p50'])} | {dollars(a['cost_usd_per_query'])} |")  # fmt: skip
+    return "\n".join(out)
+
+
+def final() -> list[tuple[str, str]]:
+    gen, real, supp = "mixed_gen_test", "mixed_real_test", "mixed_gen_test_supplement"
+    both = f"{gen}+{real}"  # run_retrieval.py --set <gen> <real>: one summary, by question
+    return [
+        ("Headline (hit@10 / MRR)", headline([("Generated and real together", both), ("Generated", gen),
+                                               ("Real user questions (government FAQs)", real),
+                                               ("Supplement (scanned tables, US act + regulation pairs; looser overlap rule)", supp)])),
+        ("Ablation (generated and real together)", ablation(both)),
+        ("By slice (generated and real together; hit@10 / MRR)", slices(both)),
+        ("Agent mode", agent([(f"generated ({gen})", gen), (f"real ({real})", real)])),
+    ]  # fmt: skip
+
+
+def dev() -> list[tuple[str, str]]:
+    """The tables README shows now (the development record), from the same summaries."""
+    return [
+        ("Headline (hit@10 / MRR)", headline([("Labor, generated (test)", "labor_gen_dev2"),
+                                               ("Labor, real user questions (government FAQs)", "labor_real_dev2"),
+                                               ("Real estate, generated (test)", "realestate_gen_dev2"),
+                                               ("Real estate, real user questions", "realestate_real_dev2")])),
+        ("Ablation (labor_gen_dev2)", ablation("labor_gen_dev2")),
+        ("By slice (labor_gen_dev2; hit@10 / MRR)", slices("labor_gen_dev2")),
+        ("By slice (realestate_gen_dev2; hit@10 / MRR)", slices("realestate_gen_dev2")),
+    ]  # fmt: skip
+
+
+def main() -> None:
+    tables = dev() if sys.argv[1:] == ["--dev"] else final()
+    print("\n\n".join(f"### {title}\n\n{table}" for title, table in tables))
+
+
+if __name__ == "__main__":
+    main()
