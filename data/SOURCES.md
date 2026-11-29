@@ -106,6 +106,20 @@ Held-out real questions (`data/eval/mixed_real_dev2.jsonl`, `mixed_real_dev2_una
 - 출처: 법제처 찾기쉬운 생활법령정보, 백문백답 - 부동산 경매, 이사, 전세사기 피해자 지원, 배달앱종사자, 가사근로자, 고령자 고용, 요양보호사 and labor / lease questions of business and welfare topics (easylaw.go.kr) - MOLEG-EASYLAW
 - HUD and DOJ: Joint Statement, Reasonable Accommodations under the Fair Housing Act (2004) (justice.gov) - US-PD-105
 
+Test-set real questions (`data/eval/mixed_real_test.jsonl`, `mixed_real_test_unanswerable.jsonl`; 102 candidates in `mixed_real_test_candidates.csv`, with each row's URL and license), questions only:
+
+- 법제처 찾기쉬운 생활법령정보, 생활법령 Q&A (www.easylaw.go.kr) - MOLEG-EASYLAW: 26
+- Consumer Financial Protection Bureau, Ask CFPB (mortgages) (www.consumerfinance.gov) - US-PD-105: 19
+- HUD and DOJ, Joint Statement: Accessibility (Design and Construction) Requirements for Covered Multifamily Dwellings (2013) (www.justice.gov) - US-PD-105: 12
+- U.S. DOL Wage and Hour Division, Fact Sheet #70: FAQ Regarding Furloughs and Other Reductions in Pay and Hours Worked Issues (www.dol.gov) - US-PD-105: 8
+- HUD and DOJ, Joint Statement: State and Local Land Use Laws and Practices and the Application of the Fair Housing Act (2016) (www.justice.gov) - US-PD-105: 8
+- U.S. DOL Wage and Hour Division, Questions and Answers About the Minimum Wage (www.dol.gov) - US-PD-105: 6
+- U.S. OSHA, Frequently Asked Questions (www.osha.gov) - US-PD-105: 6
+- U.S. DOL Wage and Hour Division, FAQ: Pumping Breast Milk at Work (www.dol.gov) - US-PD-105: 5
+- U.S. DOL Wage and Hour Division, FAQ: Complaints and the Investigation Process (www.dol.gov) - US-PD-105: 5
+- U.S. DOL Wage and Hour Division, FAQ About the Revisions to the Family and Medical Leave Act (www.dol.gov) - US-PD-105: 4
+- U.S. OSHA, State Plans - Frequently Asked Questions (www.osha.gov) - US-PD-105: 3
+
 Documents uploaded for `data/eval/unseen.jsonl` and `similar.jsonl` (not committed; each file's URL in `unseen_docs.json`, `similar_docs.json`):
 
 - 대한민국 정책브리핑 (www.korea.kr) press releases, incl. the 35 latest of 고용노동부 - KOGL type 1 (공공누리 제1유형, 출처표시)

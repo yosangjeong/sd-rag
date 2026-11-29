@@ -127,6 +127,26 @@ def fetch(record: bool) -> int:
     return problems
 
 
+def test_questions() -> list[str]:
+    """The test set's real questions, grouped by the page they are quoted from (each row's
+    URL and license are in the candidates file)."""
+    path = DATA / "eval" / "mixed_real_test_candidates.csv"
+    with path.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    groups: dict[tuple[str, str, str], int] = {}
+    for r in rows:
+        key = (r["source"], r["url"].split("/")[2], r["license"])
+        groups[key] = groups.get(key, 0) + 1
+    return [
+        f"Test-set real questions (`data/eval/mixed_real_test.jsonl`, "
+        f"`mixed_real_test_unanswerable.jsonl`; {len(rows)} candidates in "
+        "`mixed_real_test_candidates.csv`, with each row's URL and license), questions only:",
+        "",
+        *(f"- {src} ({domain}) - {lic}: {n}" for (src, domain, lic), n in sorted(groups.items(), key=lambda x: -x[1])),
+        "",
+    ]
+
+
 def write_sources() -> None:
     _, rows = load()
     lines = [
@@ -167,6 +187,23 @@ def write_sources() -> None:
         "(consumerfinance.gov) - US-PD-105",
         "- HUD and DOJ: Joint Statement, Reasonable Modifications under the Fair Housing Act (2008) "
         "(justice.gov) - US-PD-105",
+        "",
+        "Held-out real questions (`data/eval/mixed_real_dev2.jsonl`, `mixed_real_dev2_unanswerable.json`), "
+        "questions only:",
+        "",
+        "- 출처: 법제처 찾기쉬운 생활법령정보, 백문백답 - 부동산 경매, 이사, 전세사기 피해자 지원, "
+        "배달앱종사자, 가사근로자, 고령자 고용, 요양보호사 and labor / lease questions of business and "
+        "welfare topics (easylaw.go.kr) - MOLEG-EASYLAW",
+        "- HUD and DOJ: Joint Statement, Reasonable Accommodations under the Fair Housing Act (2004) "
+        "(justice.gov) - US-PD-105",
+        "",
+        *test_questions(),
+        "Documents uploaded for `data/eval/unseen.jsonl` and `similar.jsonl` (not committed; each "
+        "file's URL in `unseen_docs.json`, `similar_docs.json`):",
+        "",
+        "- 대한민국 정책브리핑 (www.korea.kr) press releases, incl. the 35 latest of 고용노동부 - "
+        "KOGL type 1 (공공누리 제1유형, 출처표시)",
+        "- NIST Cybersecurity Framework 2.0; IRS Publication 15 (Circular E) - US-PD-105",
         "",
         "Generated questions are written by a model from the corpus above; see `data/eval/README.md`.",
     ]

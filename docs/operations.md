@@ -41,8 +41,9 @@ numbers (also +82 and written next to Hangul, "010-1234-5678입니다"), card nu
 AWS access keys, API keys, bearer tokens, JWTs and key=value secrets (`password=...`)
 become tags (`<email>`, ...). Users appear only as a 12-character hash of their
 Cognito id. Tokens and document text are never logged; the answer text is (masked),
-since the brief asks for responses. Request ids are made by the server (a client's
-`x-request-id` is kept only if it has the same form).
+since the brief asks for responses. Request ids are always made by the server: a
+client's `x-request-id` is ignored, even a well-formed one, since it could join another
+request's trail in the evaluators' log view (ids are shown in responses).
 
 ## Logs Insights queries
 
