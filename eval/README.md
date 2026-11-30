@@ -72,6 +72,7 @@ re-run of a cached step costs nothing.
 | `textract_bench.py` | Amazon Textract on the same pages, and as a check on Qwen3-VL (`--corpus`, `--agree`) | `textract_bench.py` |
 | `embed_bench.py` | the embedding model (Titan v2), within and across languages | `embed_bench.py` |
 | `pdf_tables.py`, `pdf_spacing.py` | PDF table and Korean line-wrap parsing, against the HWPX (Korean) or govinfo XML (CFR) edition | `pdf_tables.py`, `pdf_spacing.py` |
+| `pdf_page_breaks.py` | Korean words cut by a page break: how many in the corpus, and two joining rules against the HWPX edition (not applied; docs/design.md, limitations) | `pdf_page_breaks.py` |
 | `robustness_files.py`, `robustness.py` | awkward inputs (damaged, encrypted, rotated ...) and how parsing copes | `robustness_files.py`, `robustness.py <files>` |
 
 ## The final measurement

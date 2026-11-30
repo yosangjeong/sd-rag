@@ -107,6 +107,23 @@ Hangul-Hangul wraps were spaces in the original (HWPX ground truth), so neither
 Break accuracy 88% / 85%; Korean word match 92.5% -> 96.3% and 90.6% -> 95.2%
 (`eval/pdf_spacing.py`).
 
+**A word cut by a page break stays cut (measured 2026-11-30, not fixed).** Each page's
+text is its own block, and blocks are joined by a blank line, so "성" at the foot of a
+page and "실하게" at the head of the next stay two words in the chunk (근로기준법 제24조)
+and BM25 does not find "성실하게"; the citation and page are right. The Korean PDFs
+have 42 such breaks (8 documents: same heading on both sides, Hangul on both sides, the
+next page not opening an item or article); 2 of the 396 generated test-set gold spans
+cross one, no real-question, supplement or dev-set span does. Against the HWPX edition
+of three statutes (20 breaks located): 9 were joined in the original, 11 spaced, none a
+paragraph break. The line-wrap rule (`KoreanSpacing.is_space`) would be right on 16
+(joins 7 of the 9, wrongly joins 2: "기간만큼의/장해보상연금을", "남은사람제6급"); a strict
+rule (join only when the joined word occurs in the same document) on 15 (joins 4,
+wrongly 0) (`eval/pdf_page_breaks.py`). Not applied before the final measurement: it
+changes the extracted text, so the two test-set gold quotes that cross a break would
+no longer be found and the hashed test set would have to change, the corpus re-indexed,
+and the development-record numbers no longer reproduce, for about a dozen words. Listed
+under the limitations (docs/design.md); the strict rule is the fix after the interview.
+
 Later parser fixes (empty tables, DOCX content controls and tracked insertions, HWPX text
 boxes, scanned table rows, circled numbers in PDF cells, single-column HWPX tables) are
 listed under the reviews (section 12); corpus chunks were compared before and after each.
