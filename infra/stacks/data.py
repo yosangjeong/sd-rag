@@ -6,7 +6,8 @@
 - DynamoDB table for per-user records (conversations, upload status), on-demand
 - S3 bucket for uploads and for the corpus files / caches used by the bulk ingest
 - SQS queue for upload jobs: the worker tries a job 3 times, a 4th delivery only records
-  the failure, and the dead-letter queue keeps what even that could not handle
+  the failure, and the dead-letter queue keeps what even that could not handle; an
+  alarm fires on its first message and mails the address given at deploy (ALARM_EMAIL)
 - Cognito user pool (admin-created users only: evaluator accounts) and an app client
   for the managed login page (authorization code + PKCE)
 
@@ -15,12 +16,16 @@ use 3 AZs and replicas (docs/design.md, limitations).
 """
 
 from aws_cdk import CfnOutput, Duration, Fn, RemovalPolicy, Stack
+from aws_cdk import aws_cloudwatch as cw
+from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_dynamodb as ddb
 from aws_cdk import aws_ec2 as ec2
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_opensearchservice as os_
 from aws_cdk import aws_s3 as s3
+from aws_cdk import aws_sns as sns
+from aws_cdk import aws_sns_subscriptions as subs
 from aws_cdk import aws_sqs as sqs
 from aws_cdk import custom_resources as cr
 from constructs import Construct
@@ -38,7 +43,12 @@ JOB_TIMEOUT = Duration.minutes(30)  # the longest file (a large scan) must fit
 
 class DataStack(Stack):
     def __init__(
-        self, scope: Construct, construct_id: str, network: NetworkStack, **kwargs
+        self,
+        scope: Construct,
+        construct_id: str,
+        network: NetworkStack,
+        alarm_email: str | None = None,
+        **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
@@ -148,6 +158,26 @@ class DataStack(Stack):
             # (worker/main.py MAX_TRIES); the DLQ keeps what even that could not handle
             dead_letter_queue=sqs.DeadLetterQueue(queue=dlq, max_receive_count=4),
         )
+
+        # a message in the DLQ is a file no one will finish: say so at once rather than
+        # wait for someone to look. The address is not in the public repo: the deploy job
+        # passes it from a secret, and without one the alarm still shows in the console
+        self.alarm_topic = sns.Topic(self, "Alarms", enforce_ssl=True)
+        if alarm_email:
+            self.alarm_topic.add_subscription(subs.EmailSubscription(alarm_email))
+        dlq_alarm = cw.Alarm(
+            self,
+            "UploadsDlqNotEmpty",
+            alarm_description="an upload job reached the dead-letter queue (docs/operations.md)",
+            metric=dlq.metric_approximate_number_of_messages_visible(
+                period=Duration.minutes(1), statistic="Maximum"
+            ),
+            threshold=1,
+            comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            evaluation_periods=1,
+            treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
+        )
+        dlq_alarm.add_alarm_action(cw_actions.SnsAction(self.alarm_topic))
 
         self.user_pool = cognito.UserPool(
             self,

@@ -32,7 +32,7 @@ them is marked "measured on 12/3".
 7. Answers: Answer model; Prompt versions v1-v6; Answer runs v7-v11; Scope rule; Future dates and Korean amounts; Yes/no openers; Answer step after the depth questions; Figures checked against the sources; Citation numbers
 8. Agent: Agent vs no agent; Agent on the wide pool (Overnight 2026-11-16)
 9. Service, security and logging: Streaming the answer; Where an answer's time goes; Follow-ups that point further back; Duplicate uploads and conversation items; Upload limits; Prompt injection
-10. Infrastructure and deployment: Constraints; The CI eval gate; Deploy procedure
+10. Infrastructure and deployment: Constraints; The CI eval gate; Deploy procedure; Dead-letter queue alarm
 11. Evaluation: Set names follow their role; Gold answers; Generated questions; Real questions; Held-out real questions; A fresh test set; A supplement to the fresh set; Development sets and a human check; Pooling; Judges (trust, v3, human grading, Answer agreement); Run-to-run variation; One file: Claude and ChatGPT compared; Scoring and tooling
 12. Reviews and fixes: Code review (2026-11-16); Consistency audit; Full code review (2026-11-28); Siblings treated alike; Code review, third pass (2026-11-29)
 13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Still to run
@@ -1354,6 +1354,15 @@ test set.
   stack output); the rehearsal turns off the Data stack's termination protection before
   `cdk destroy` (the CI deploy does not pass `-c rehearsal=true`); the corpus archives
   carry no macOS "._" files.
+
+### Dead-letter queue alarm (2026-11-30)
+
+A message in the dead-letter queue is a file nobody will finish, and nothing said so: it
+was listed as a limitation. The Data stack now has a CloudWatch alarm on the queue's
+first message and an SNS topic that mails it. The address comes from the deploy job's
+environment secret `ALARM_EMAIL` rather than a variable, because the repository is public
+and so are its job logs; without the secret the alarm exists with no subscription. The
+alarm only tells: marking the file failed stays a limitation (docs/design.md).
 
 ## 11. Evaluation (`data/eval/`, `eval/`)
 

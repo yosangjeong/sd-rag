@@ -101,6 +101,23 @@ Audit trail (who searched or opened which document):
 filter event = "audit" | sort ts desc | display ts, user, action, document, documents, chunk, preset
 ```
 
+## Alarm: the dead-letter queue
+
+A message reaches the upload queue's dead-letter queue only when even the worker's last
+delivery could not record the failure (docs/design.md, limitations); that file stays
+"processing" on the page. The CloudWatch alarm `UploadsDlqNotEmpty`
+(`infra/stacks/data.py`) fires when the queue holds one message (1-minute maximum of
+`ApproximateNumberOfMessagesVisible`) and mails through the SNS topic `Alarms`.
+
+- The address is not in the repository: the deploy job passes the `aws` environment
+  secret `ALARM_EMAIL` (a secret is masked in the public job log; a variable is not).
+  Without it the alarm is created with no subscription and shows only in the console.
+- SNS mails a confirmation link after the deploy; nothing arrives until it is opened.
+- To test it: send a message to the queue (`aws sqs send-message`), wait for the mail,
+  then `aws sqs purge-queue`.
+- When it fires: read the message (`user`, `doc_id`, `filename`: `worker/sqs.py`), find the file's
+  `ingest` lines in the worker log, and upload the file again; then purge the message.
+
 ## Cost per query
 
 LLM prices are US list prices on demand (Sydney may be somewhat higher): the service's

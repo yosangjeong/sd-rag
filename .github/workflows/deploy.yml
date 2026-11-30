@@ -41,3 +41,5 @@ jobs:
         working-directory: infra
       - run: npx cdk deploy SdRag-Network SdRag-Data SdRag-App --require-approval never
         working-directory: infra
+        env:  # the DLQ alarm's address (environment secret; empty: no mail, alarm only)
+          ALARM_EMAIL: ${{ secrets.ALARM_EMAIL }}

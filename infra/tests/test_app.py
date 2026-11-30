@@ -15,7 +15,7 @@ def _templates() -> tuple[Template, Template]:
     app = cdk.App()
     env = cdk.Environment(account="111111111111", region="ap-southeast-2")
     net = NetworkStack(app, "N", env=env)
-    data = DataStack(app, "D", network=net, env=env)
+    data = DataStack(app, "D", network=net, alarm_email="ops@example.com", env=env)
     app_stack = AppStack(app, "A", network=net, data=data, env=env)
     return Template.from_stack(data), Template.from_stack(app_stack)
 
@@ -39,6 +39,30 @@ def test_upload_queue_gives_one_delivery_past_the_workers_tries():
     data.has_resource_properties(
         "AWS::SQS::Queue", {"RedrivePolicy": Match.object_like({"maxReceiveCount": 4})}
     )
+
+
+def test_first_dead_letter_message_raises_an_alarm_that_mails():
+    data, _ = _templates()
+    data.has_resource_properties(
+        "AWS::CloudWatch::Alarm",
+        {
+            "MetricName": "ApproximateNumberOfMessagesVisible",
+            "Threshold": 1,
+            "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+            "TreatMissingData": "notBreaching",
+            "AlarmActions": [Match.any_value()],
+        },
+    )
+    data.has_resource_properties("AWS::SNS::Subscription", {"Protocol": "email"})
+
+
+def test_alarm_without_an_address_has_no_subscription():
+    app = cdk.App()
+    env = cdk.Environment(account="111111111111", region="ap-southeast-2")
+    data = DataStack(app, "D", network=NetworkStack(app, "N", env=env), env=env)
+    t = Template.from_stack(data)
+    t.resource_count_is("AWS::CloudWatch::Alarm", 1)
+    t.resource_count_is("AWS::SNS::Subscription", 0)
 
 
 def test_no_self_sign_up():
