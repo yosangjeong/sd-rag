@@ -130,6 +130,7 @@ function Uploads({ onAsk }) {
                   {UPLOAD_STATUS_KO[d.status] || d.status}
                   {ACTIVE_STATUSES.includes(d.status) && d.stage ? ` · ${d.stage}` : ""}
                   {d.chunks ? ` · ${d.chunks}조각` : ""}
+                  {d.unread_pages ? ` · 읽지 못한 쪽 ${d.unread_pages}` : ""}
                   {d.status === "failed" && d.error ? ` · ${d.error}` : ""}
                 </small>
                 {d.status === "done" && d.doc && (
