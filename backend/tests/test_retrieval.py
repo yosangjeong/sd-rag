@@ -282,10 +282,10 @@ def test_a_chunk_is_marked_ocr_if_any_of_its_pages_was_scanned():
     from pathlib import Path
 
     from sdrag.ingest.chunk import Chunk
-    from sdrag.ingest.corpus import CorpusDoc
+    from sdrag.ingest.corpus import DocInfo
     from sdrag.retrieval.index import to_source
 
-    doc = CorpusDoc("d", "ko", "t", "pdf", (), Path("d.pdf"))
+    doc = DocInfo("d", "ko", "t", "pdf", (), Path("d.pdf"))
 
     def ocr(start, end):
         return to_source(doc, Chunk("d", 0, "x", 0, 1, "text", None, start, end), [0.0], {3})["ocr"]

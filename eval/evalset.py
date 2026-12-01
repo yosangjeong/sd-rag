@@ -25,7 +25,7 @@ from pathlib import Path
 from sdrag.common.config import settings
 from sdrag.ingest import layout
 from sdrag.ingest.chunk import canonical_text
-from sdrag.ingest.corpus import CorpusDoc, load_corpus
+from sdrag.ingest.corpus import DocInfo, load_corpus
 from sdrag.ingest.ocr import build_ocr
 from sdrag.ingest.parse import parse
 
@@ -64,7 +64,7 @@ class DocText:
         return self.blocks[-1]
 
 
-def _parse_doc(doc: CorpusDoc, ocr) -> DocText:
+def _parse_doc(doc: DocInfo, ocr) -> DocText:
     parsed = parse(doc.path, ocr=ocr)
     text, starts = canonical_text(parsed)
     blocks = [

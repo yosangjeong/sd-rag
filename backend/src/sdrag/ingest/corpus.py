@@ -16,7 +16,10 @@ from sdrag.ingest import layout
 
 
 @dataclass(frozen=True)
-class CorpusDoc:
+class DocInfo:
+    """What is known about a document besides its text: the text is parsed from `path`
+    (ParsedDocument blocks, then chunks), never held here."""
+
     id: str
     lang: str  # ko | en
     title: str
@@ -47,11 +50,11 @@ def corpus_path(data: Path, doc_id: str, fmt: str, tags=(), packed: bool | None 
     return layout.corpus_dir(data, doc_id, tags) / f"{doc_id}.{fmt}"
 
 
-def load_corpus(data: Path) -> list[CorpusDoc]:
+def load_corpus(data: Path) -> list[DocInfo]:
     with (data / "manifest.csv").open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     return [
-        CorpusDoc(
+        DocInfo(
             r["id"],
             r["lang"],
             r["title"],

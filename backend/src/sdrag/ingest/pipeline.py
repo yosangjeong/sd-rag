@@ -22,7 +22,7 @@ from opensearchpy import OpenSearch
 from sdrag.common.config import settings
 from sdrag.common.search_client import make_client
 from sdrag.ingest.chunk import STRATEGIES, embed_input
-from sdrag.ingest.corpus import CorpusDoc, load_corpus
+from sdrag.ingest.corpus import DocInfo, load_corpus
 from sdrag.ingest.ocr import OcrEngine, build_ocr
 from sdrag.ingest.parse import parse
 from sdrag.retrieval.embed import CachedEmbedder, Embedder, TitanEmbedder
@@ -41,7 +41,7 @@ class DocStats:
     index_s: float
 
 
-def prepare(doc: CorpusDoc, strategy: str, embedder: Embedder,
+def prepare(doc: DocInfo, strategy: str, embedder: Embedder,
             ocr: OcrEngine | None) -> tuple[list[dict], DocStats]:  # fmt: skip
     """Parse, chunk and embed one document: its index sources, nothing written yet."""
     t0 = time.perf_counter()
@@ -61,7 +61,7 @@ def prepare(doc: CorpusDoc, strategy: str, embedder: Embedder,
     return sources, stats
 
 
-def ingest(doc: CorpusDoc, client: OpenSearch, index: str, strategy: str, embedder: Embedder,
+def ingest(doc: DocInfo, client: OpenSearch, index: str, strategy: str, embedder: Embedder,
            ocr: OcrEngine | None) -> DocStats:  # fmt: skip
     """One document, prepared and indexed."""
     sources, stats = prepare(doc, strategy, embedder, ocr)

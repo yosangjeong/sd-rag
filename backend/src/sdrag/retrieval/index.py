@@ -23,7 +23,7 @@ import time
 from opensearchpy import OpenSearch, TransportError, helpers
 
 from sdrag.ingest.chunk import Chunk, embed_input
-from sdrag.ingest.corpus import CorpusDoc
+from sdrag.ingest.corpus import DocInfo
 
 SETTINGS = {
     "index": {"knn": True, "number_of_shards": 1, "number_of_replicas": 0},
@@ -129,7 +129,7 @@ def ensure_index(client: OpenSearch, name: str, dims: int) -> None:
 PUBLIC = "public"
 
 
-def to_source(doc: CorpusDoc, chunk: Chunk, vector: list[float], ocr_pages: set[int],
+def to_source(doc: DocInfo, chunk: Chunk, vector: list[float], ocr_pages: set[int],
               owner: str = PUBLIC) -> dict:  # fmt: skip
     return {
         "chunk_id": chunk.id,

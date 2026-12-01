@@ -18,7 +18,7 @@ from sdrag.common.config import settings
 from sdrag.common.logs import log, user_hash
 from sdrag.common.text import is_korean
 from sdrag.ingest.chunk import chunk_structure, embed_input
-from sdrag.ingest.corpus import CorpusDoc
+from sdrag.ingest.corpus import DocInfo
 from sdrag.ingest.parse import UnreadableFile, parse, sniff_format
 from sdrag.retrieval.index import IndexNotReady, bulk_index, ensure_index, to_source
 
@@ -113,26 +113,26 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
         pages = {b.page for b in parsed.blocks if b.page}
         scanned = parsed.ocr_pages and 2 * len(parsed.ocr_pages) >= max(1, len(pages))
         file_type = "scan" if scanned else sniff_format(path)
-        doc = CorpusDoc(f"u-{doc_id}", detect_lang(full), filename, file_type, ("upload",), path)
-        chunks = chunk_structure(parsed, doc.id)
+        meta = DocInfo(f"u-{doc_id}", detect_lang(full), filename, file_type, ("upload",), path)
+        chunks = chunk_structure(parsed, meta.id)
         if not chunks:
             raise UnreadableFile(
                 "문서에서 글자를 찾지 못했습니다 (빈 문서이거나 읽을 수 없는 이미지)"
             )
         deps.store.update_document(user, doc_id, stage=f"embedding {len(chunks)} chunks")
-        vectors = deps.embedder.embed([embed_input(c, doc.title) for c in chunks])
+        vectors = deps.embedder.embed([embed_input(c, meta.title) for c in chunks])
         t2 = time.perf_counter()
         ocr = set(parsed.ocr_pages)
         deps.store.update_document(user, doc_id, stage="indexing")
         bulk_index(deps.client, deps.index,
-                   [to_source(doc, c, v, ocr, owner=user) for c, v in zip(chunks, vectors, strict=True)])  # fmt: skip
+                   [to_source(meta, c, v, ocr, owner=user) for c, v in zip(chunks, vectors, strict=True)])  # fmt: skip
         # an earlier try of this file may have indexed more chunks (its OCR read a page
         # differently): those ids would stay searchable next to this result
-        _remove_chunks(deps, doc.id, keep=[c.id for c in chunks])
+        _remove_chunks(deps, meta.id, keep=[c.id for c in chunks])
         t3 = time.perf_counter()
-        result = {"status": "done", "stage": "", "doc": doc.id, "chunks": len(chunks),
+        result = {"status": "done", "stage": "", "doc": meta.id, "chunks": len(chunks),
                   "unread_pages": len(parsed.needs_ocr_pages),  # OCR failed or no text
-                  "lang": doc.lang, "file_type": file_type,
+                  "lang": meta.lang, "file_type": file_type,
                   "ocr_pages": len(ocr), "ocr_replaced": len(parsed.ocr_replaced_pages),
                   "parse_s": round(t1 - t0, 2), "embed_s": round(t2 - t1, 2),
                   "index_s": round(t3 - t2, 2), "finished": time.time()}  # fmt: skip
