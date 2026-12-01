@@ -10,10 +10,19 @@ Scale-in protection: the service scales in when no message is *waiting*, which i
 also the case while the last one is being processed; in the rehearsal deploy that
 stopped a task mid-file and the file waited 30 minutes for its retry. A task now marks
 itself protected (ECS agent endpoint) while it works on a message, so scale-in waits.
+
+Protection does not help a task told to stop before it took a message: in the 12/1
+rehearsal the service scaled to 0 while the task the API had just started was booting;
+the task went on taking messages, was killed in the middle of the second file, and that
+file waited out the 30-minute visibility. So on SIGTERM a task takes no new message (one
+received while stopping is handed back at once), and a message is held for 5 minutes at a
+time, extended every minute while the job runs: a task killed mid-job delays its file by
+at most 5 minutes, not 30.
 """
 
 import json
 import os
+import signal
 import tempfile
 import threading
 import urllib.request
@@ -34,6 +43,16 @@ MAX_TRIES = 3  # jobs run at most this often; the queue's maxReceiveCount is one
 # (infra/stacks/data.py): a delivery after the last try means the task died mid-job each
 # time, and that delivery only records the failure (else the record says "processing"
 # forever while the message sits in the DLQ)
+
+
+HOLD_S = 300  # a received message stays invisible this long, renewed while the job runs
+RENEW_S = 60
+STOPPING = threading.Event()  # set by SIGTERM (scale-in, deploy): take no new message
+
+
+def _on_sigterm(signum, frame) -> None:
+    STOPPING.set()
+    log("worker_stopping")
 
 
 def set_task_protection(enabled: bool) -> None:
@@ -66,11 +85,21 @@ def main() -> None:
             Path(tempfile.gettempdir()) / "sdrag-ocr-cache",
         ),
     )
+    signal.signal(signal.SIGTERM, _on_sigterm)
     log("worker_start", queue=settings.upload_queue_url.rsplit("/", 1)[-1])
-    while True:
+    run(sqs, s3, deps)
+
+
+def run(sqs, s3, deps) -> None:
+    """Take and handle messages until SIGTERM."""
+    while not STOPPING.is_set():
         r = sqs.receive_message(QueueUrl=settings.upload_queue_url, MaxNumberOfMessages=1,
-                                WaitTimeSeconds=20, AttributeNames=["ApproximateReceiveCount"])  # fmt: skip
+                                WaitTimeSeconds=20, VisibilityTimeout=HOLD_S,
+                                AttributeNames=["ApproximateReceiveCount"])  # fmt: skip
         for m in r.get("Messages", []):
+            if STOPPING.is_set():  # arrived during the long poll: the next task takes it now
+                _retry_in(sqs, m["ReceiptHandle"], 0)
+                continue
             try:
                 handle(m, sqs, s3, deps)
             except Exception as e:  # noqa: BLE001 - one message must not stop the worker
@@ -88,11 +117,12 @@ def _retry_in(sqs, receipt: str, seconds: int) -> None:
 
 
 class Heartbeat:
-    """While a job runs, push the message's visibility out every 5 minutes, so a long
-    scan is not handed to the other worker at the queue's 30-minute timeout (it would
-    be OCR'd twice, and this worker's delete would fail on a stale handle)."""
+    """While a job runs, push the message's visibility out every minute, so a long scan
+    is not handed to the other worker while this one still works on it (it would be
+    OCR'd twice, and this worker's delete would fail on a stale handle); a task killed
+    mid-job stops renewing and its file is retried within HOLD_S."""
 
-    def __init__(self, sqs, receipt: str, every: int = 300, extend: int = 1800) -> None:
+    def __init__(self, sqs, receipt: str, every: int = RENEW_S, extend: int = HOLD_S) -> None:
         self.sqs, self.receipt, self.every, self.extend = sqs, receipt, every, extend
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True)

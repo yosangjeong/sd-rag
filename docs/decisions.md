@@ -2086,6 +2086,19 @@ single GLM-4.7 calls from the laptop took 1.1-3.5 s that afternoon (0.95 s for t
 in parallel on 11-14), so most of it was Bedrock latency; to be measured again on the
 final deployment. Torn down the same day.
 
+### Third deployment rehearsal (2026-12-01, through CI/CD)
+
+Deployed as on the final day: CiCd (with network and data) by hand, 22 min; the app stack
+by deploy.yml; the corpus from the caches (70 documents / 8,049 chunks in 360 s against
+138 s on 11-26; no new OCR or embedding). Page, `/config.json` (no-cache), 401 without a
+token, sign-in, an example question, a citation, and a scanned upload (3 pages OCR'd by
+the new Textract-checked path, no AccessDenied, questions on it cited it) as designed;
+the dead-letter alarm's subscription confirmed.
+
+| Found | Fix |
+|---|---|
+| two files uploaded at once: the service scaled to 0 (the queue alarm still read "nothing waiting") while the task the API had just started was booting; the task, already told to stop, took both files, finished the first and was killed in the second (exit 137). Scale-in protection did not help a task that was stopping before it took a message, and the second file waited out the queue's 30-minute visibility | on SIGTERM the worker takes no new message and hands back one received while stopping (visible at once); a message is held 5 minutes at a time and renewed every minute while its job runs, so a task killed mid-job delays its file by at most 5 minutes (`worker/main.py`) |
+
 ### Still to run (schedule decided 2026-11-29)
 
 - 12/1: a short deploy rehearsal through CI/CD (the infrastructure changed since 11/26):

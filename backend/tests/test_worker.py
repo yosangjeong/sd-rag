@@ -124,3 +124,47 @@ def test_the_worker_waits_while_the_index_cannot_take_chunks(tmp_path):
         result, writes, embedded = _process(tmp_path, indices)
         assert result["status"] == "retrying" and writes == 0
         assert embedded == []  # checked before the paid steps, not after
+
+
+class PollSqs(Sqs):
+    """Hands out the given batches, then sets STOPPING (the test's SIGTERM)."""
+
+    def __init__(self, batches, stop_after: int) -> None:
+        super().__init__()
+        self.batches, self.stop_after, self.polls = list(batches), stop_after, []
+
+    def receive_message(self, **kw):
+        self.polls.append(kw)
+        if len(self.polls) >= self.stop_after:
+            w.STOPPING.set()
+        return {"Messages": self.batches.pop(0) if self.batches else []}
+
+
+def _poll(batches, stop_after):
+    w.STOPPING.clear()
+    sqs = PollSqs(batches, stop_after)
+    try:
+        with mock.patch.object(w, "handle") as handle:
+            w.run(sqs, mock.Mock(), SimpleNamespace())
+    finally:
+        w.STOPPING.clear()
+    return sqs, handle
+
+
+def test_a_received_message_is_held_minutes_not_the_queue_timeout():
+    sqs, handle = _poll([[{"ReceiptHandle": "r1"}]], stop_after=2)
+    assert sqs.polls[0]["VisibilityTimeout"] == w.HOLD_S == 300
+    assert handle.call_count == 1
+
+
+def test_after_sigterm_the_worker_takes_no_new_message():
+    sqs, handle = _poll([[{"ReceiptHandle": "r1"}], [{"ReceiptHandle": "r2"}]], stop_after=1)
+    # the message that arrived during the poll is handed back at once, not processed
+    handle.assert_not_called()
+    assert sqs.later == [0]
+    assert len(sqs.polls) == 1
+
+
+def test_the_heartbeat_renews_within_the_hold():
+    hb = w.Heartbeat(Sqs(), "r")
+    assert hb.every < hb.extend == w.HOLD_S

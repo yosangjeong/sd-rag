@@ -72,7 +72,9 @@ without text go to OCR, checked by Textract), chunks, embeds and indexes it with
 the user. A table continued over pages keeps each row's page, so a chunk cites the pages
 of its own rows; a chunk is marked OCR'd if any of its pages was. The document record
 moves queued -> processing -> done | failed (or retrying, for a busy or unreachable
-service: at most 3 tries, then failed) with per-stage timings. A page OCR could not read
+service: at most 3 tries, then failed) with per-stage timings. A worker told to stop
+(scale-in, a deploy) takes no new file, and a file whose worker died mid-job is tried
+again within 5 minutes (the message is held 5 minutes at a time, renewed while it runs). A page OCR could not read
 is left out and the document still finishes; the record counts it (`unread_pages`) and
 the page shows it next to the chunk count ("읽지 못한 쪽 n").
 
