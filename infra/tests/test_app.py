@@ -54,6 +54,16 @@ def test_first_dead_letter_message_raises_an_alarm_that_mails():
         },
     )
     data.has_resource_properties("AWS::SNS::Subscription", {"Protocol": "email"})
+    # no resource is named after the address: deploy logs print logical ids unmasked
+    assert not [k for k in data.to_json()["Resources"] if "example" in k.lower()]
+    # the topic's own policy (enforce_ssl) must let the alarm publish: the 12/1 rehearsal
+    # alarm fired and its mail was refused
+    policy = next(iter(data.find_resources("AWS::SNS::TopicPolicy").values()))
+    allow = [
+        s for s in policy["Properties"]["PolicyDocument"]["Statement"] if s["Effect"] == "Allow"
+    ]
+    assert [s["Principal"] for s in allow] == [{"Service": "cloudwatch.amazonaws.com"}]
+    assert allow[0]["Action"] == "sns:Publish" and "aws:SourceArn" in str(allow[0]["Condition"])
 
 
 def test_alarm_without_an_address_has_no_subscription():

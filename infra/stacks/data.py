@@ -25,7 +25,6 @@ from aws_cdk import aws_iam as iam
 from aws_cdk import aws_opensearchservice as os_
 from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_sns as sns
-from aws_cdk import aws_sns_subscriptions as subs
 from aws_cdk import aws_sqs as sqs
 from aws_cdk import custom_resources as cr
 from constructs import Construct
@@ -164,7 +163,11 @@ class DataStack(Stack):
         # passes it from a secret, and without one the alarm still shows in the console
         self.alarm_topic = sns.Topic(self, "Alarms", enforce_ssl=True)
         if alarm_email:
-            self.alarm_topic.add_subscription(subs.EmailSubscription(alarm_email))
+            # a fixed id: add_subscription(EmailSubscription(...)) names the resource after
+            # the address ("Alarms" + its letters), and the deploy log printed that name
+            # unmasked (GitHub masks only the exact secret), 12/1 rehearsal
+            sns.Subscription(self, "AlarmMail", topic=self.alarm_topic, endpoint=alarm_email,
+                             protocol=sns.SubscriptionProtocol.EMAIL)  # fmt: skip
         dlq_alarm = cw.Alarm(
             self,
             "UploadsDlqNotEmpty",
@@ -178,6 +181,20 @@ class DataStack(Stack):
             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
         )
         dlq_alarm.add_alarm_action(cw_actions.SnsAction(self.alarm_topic))
+        # enforce_ssl gives the topic a policy of its own (one Deny), which replaces the
+        # default that let the account publish: without this Allow the alarm fired but
+        # "CloudWatch Alarms is not authorized to perform: SNS:Publish" (12/1 rehearsal)
+        self.alarm_topic.add_to_resource_policy(
+            iam.PolicyStatement(
+                principals=[iam.ServicePrincipal("cloudwatch.amazonaws.com")],
+                actions=["sns:Publish"],
+                resources=[self.alarm_topic.topic_arn],
+                conditions={
+                    "ArnEquals": {"aws:SourceArn": dlq_alarm.alarm_arn},
+                    "StringEquals": {"aws:SourceAccount": self.account},
+                },
+            )
+        )
 
         self.user_pool = cognito.UserPool(
             self,
