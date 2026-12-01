@@ -254,18 +254,75 @@ def figures(text: str) -> list[tuple[str, list[float], bool]]:
     return out
 
 
+# a number written alone in a source, not followed by a scale or unit: a table cell
+# ("| 해안단구 생태공원 | ... | 5,657 |"), whose unit the table may not state
+RE_BARE_NUMBER = re.compile(
+    r"(?<![\d.])(\d[\d,]*(?:\.\d+)?)(?![\d,.]|\s*[천백만억원%]|\s*(?:{}))".format(
+        "일|개월|년|시간|주|명|건|회|배|세"
+    )
+)
+# the figure as the answer writes it: a number, one scale word, a unit ("100,665백만원")
+RE_SCALED_FIGURE = re.compile(
+    r"^\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:thousand|million|billion|천만|백만|만|억|천)\s*\S*$",
+    re.IGNORECASE,
+)
+# a worked step in the answer: "100,665 - 5,657 = 95,008", "12,197 + 7,897 = 20,094"
+_N = r"(\d[\d,]*(?:\.\d+)?)\s*(?:천만|백만|만|억|천)?\s*(?:원|명|일|시간|개월|년)?"
+RE_ARITH = re.compile(rf"{_N}\s*([+\-−–×x*÷/])\s*{_N}\s*=\s*{_N}")
+RE_ABOUT = re.compile(r"(?:약|대략|about|approximately|roughly|around)\s*$", re.IGNORECASE)
+_OPS = {"+": lambda a, b: a + b, "-": lambda a, b: a - b, "−": lambda a, b: a - b,
+        "–": lambda a, b: a - b, "×": lambda a, b: a * b, "x": lambda a, b: a * b,
+        "*": lambda a, b: a * b, "÷": lambda a, b: a / b if b else None,
+        "/": lambda a, b: a / b if b else None}  # fmt: skip
+_SCALES = (1, 1e3, 1e4, 1e6, 1e8)
+
+
+def _worked(answer: str, known: set[float]) -> set[float]:
+    """Results of the answer's arithmetic steps whose inputs are in the sources and whose
+    result is right: "100,665 - 5,657 = 95,008" gives 95008 when 100,665 and 5,657 are."""
+    out = set()
+    for m in RE_ARITH.finditer(answer):
+        a, op, b, c = _num(m.group(1)), m.group(2), _num(m.group(3)), _num(m.group(4))
+        r = _OPS[op](a, b)
+        if r is not None and a in known and b in known and abs(r - c) <= max(1e-6, abs(c) * 1e-3):
+            out.add(round(c, 6))
+    return out
+
+
 def unsupported(answer: str, sources: list[str], question: str = "") -> list[str]:
     """Figures in `answer` that none of `sources` contains, as written in the answer. A
-    figure the question itself gives ("보증금 1억5천만원으로 계약했는데") may be repeated."""
+    figure the question itself gives ("보증금 1억5천만원으로 계약했는데") may be repeated.
+
+    Two answers the sources support without containing the figure's value pass too: a
+    number a source writes alone (a table cell with no unit) given a unit by the answer
+    ("100,665" -> "100,665백만원"), and the result of an arithmetic step whose inputs are
+    in the sources and which is right ("100,665 - 5,657 = 95,008"), also when the answer
+    rounds it ("약 950억 원")."""
     vals: set[float] = set()
     ratios: set[float] = set()
+    bare: set[float] = set()
     for s in [*sources, question]:
         v, r = source_values(s)
         vals |= v
         ratios |= r
+        text = RE_LIST.sub(" ", RE_REFERENCE.sub(" ", s))
+        bare |= {round(_num(m.group(1)), 6) for m in RE_BARE_NUMBER.finditer(text)
+                 if len(m.group(1).replace(",", "")) >= 3}  # fmt: skip
+    derived = _worked(answer, vals | bare)
+    unscaled = bare | derived
     seen, out = set(), []
     for raw, cands, fraction in figures(answer):
-        ok = any(c in (ratios if fraction else vals) for c in cands)
+        ok = any(c in (ratios if fraction else vals | derived) for c in cands)
+        if not ok and not fraction:
+            m = RE_SCALED_FIGURE.match(raw)
+            ok = bool(m) and round(_num(m.group(1)), 6) in unscaled
+        if not ok and not fraction:
+            lead = re.match(r"\$?\s*(\d[\d,]*(?:\.\d+)?)", raw)
+            about = lead and any(RE_ABOUT.search(answer[: m.start()])
+                                 for m in re.finditer(re.escape(lead.group(1)), answer))  # fmt: skip
+            if about:
+                ok = any(abs(c - u * k) <= abs(c) * 0.01 for c in cands for u in unscaled
+                         for k in _SCALES)  # fmt: skip
         if not ok and raw not in seen:
             seen.add(raw)
             out.append(raw)
