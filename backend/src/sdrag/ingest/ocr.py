@@ -411,8 +411,18 @@ def transcribe_pages(
                     except Exception as e:  # noqa: BLE001 - a status write is not the OCR
                         log.warning("OCR progress update failed: %s", e)
 
-    with ThreadPoolExecutor(workers) as pool:
-        return {p: r for p, r in pool.map(one, pages) if r is not None}
+    pool = ThreadPoolExecutor(workers)
+    try:
+        results = list(pool.map(one, pages))
+    finally:
+        # on a busy service (raised above) the pages not started yet are dropped: the
+        # whole upload is retried, so OCR'ing them now would be paid for and thrown away
+        pool.shutdown(cancel_futures=True)
+    transcribed = {}
+    for page, result in results:
+        if result is not None:  # a page that failed is left out
+            transcribed[page] = result
+    return transcribed
 
 
 TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")

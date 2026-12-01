@@ -317,8 +317,11 @@ def _looks_like(path: Path, suffix: str) -> bool:
     """The file's first bytes match its extension: "%PDF" within the first 1 KB for a
     PDF, a zip ("PK") for DOCX and HWPX (an old binary HWP renamed .hwpx is refused here,
     with a message, instead of failing in the worker)."""
-    head = path.open("rb").read(1024)
-    return b"%PDF" in head if suffix == ".pdf" else head.startswith(b"PK")
+    with path.open("rb") as f:
+        head = f.read(1024)
+    if suffix == ".pdf":
+        return b"%PDF" in head
+    return head.startswith(b"PK")
 
 
 def _safe_name(raw: str) -> str:
@@ -460,7 +463,13 @@ def library(user: str = Depends(current_user)) -> list[dict]:
     """Documents the user can search: the public corpus and their own uploads."""
     deps = get_deps()
     docs = list_documents(deps.client, deps.index, [user, PUBLIC])
-    return [x | {"mine": x["id"].startswith("u-")} for x in docs]
+    result = []
+    for doc in docs:
+        doc = dict(doc)
+        del doc["owner"]  # the user's Cognito id is never sent back (api/store.py)
+        doc["mine"] = doc["id"].startswith("u-")
+        result.append(doc)
+    return result
 
 
 @app.get("/api/source/{chunk_id}")
@@ -468,7 +477,8 @@ def source(chunk_id: str, request: Request, user: str = Depends(current_user)) -
     deps = get_deps()
     r = deps.client.search(index=deps.index, body={"size": 1, "query": {"bool": {"filter": [
         {"term": {"chunk_id": chunk_id}}, {"terms": {"owner": [user, PUBLIC]}}]}},
-        "_source": {"excludes": ["embedding", "search_text"]}})  # fmt: skip
+        # owner: the user's Cognito id, never sent back (api/store.py)
+        "_source": {"excludes": ["embedding", "search_text", "owner"]}})  # fmt: skip
     hits = r["hits"]["hits"]
     if not hits:
         raise HTTPException(404, "source not found")  # also when it belongs to someone else

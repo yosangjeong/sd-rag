@@ -25,6 +25,7 @@ import os
 import signal
 import tempfile
 import threading
+import time
 import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
@@ -148,7 +149,9 @@ def _give_up(deps, job: dict, error: str) -> None:
     taken some batches), the status "failed", and an "ingest" line like every other
     outcome (worker/job.py), so the evaluators' upload log ends where the file did."""
     _remove_chunks(deps, f"u-{job['doc_id']}")
-    deps.store.update_document(job["user"], job["doc_id"], status="failed", stage="", error=error)
+    # "finished" as every other outcome records it (eval/upload_bench.py times the run by it)
+    deps.store.update_document(job["user"], job["doc_id"], status="failed", stage="", error=error,
+                               finished=time.time())  # fmt: skip
     log("ingest", user=user_hash(job["user"]), doc_id=job["doc_id"], status="failed",
         stage="", error=error)  # fmt: skip
 

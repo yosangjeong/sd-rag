@@ -237,11 +237,18 @@ class RagService:
             answer_hits = with_versions(self.client, self.index, [user_id, PUBLIC],
                                         hits[:ANSWER_SOURCES], hits)  # fmt: skip
             ans = answer(self.answer_chat, question, answer_hits)
-            chat.input_tokens += ans.input_tokens
-            chat.output_tokens += ans.output_tokens
         latency_ms = 1000 * (time.perf_counter() - t0)
         # the response itself (masked, cut) and an estimated cost, besides the tokens
         cost = cost_usd(self.chat.model_id, chat.input_tokens, chat.output_tokens)
+        if self.answer_chat is not None:
+            # the answer step ran on its own model: priced at that model's rate
+            answer_cost = cost_usd(self.answer_chat.model_id, ans.input_tokens, ans.output_tokens)
+            if cost is None or answer_cost is None:
+                cost = None  # a model not in the price table: no estimate, not a guess
+            else:
+                cost = cost + answer_cost
+            chat.input_tokens += ans.input_tokens
+            chat.output_tokens += ans.output_tokens
         log("answer", request_id=request_id, mode=mode, latency_ms=round(latency_ms),
             answer=ans.text[:2000], cost_usd_est=cost,
             llm_input_tokens=chat.input_tokens, llm_output_tokens=chat.output_tokens,
