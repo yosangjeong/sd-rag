@@ -37,7 +37,9 @@ OPENSEARCH_VERSION = os_.EngineVersion.open_search("3.7")  # the version run loc
 # --filters Name=PackageName,Value=analysis-nori). Found missing in the first deploy:
 # "Unknown tokenizer type [nori_tokenizer]"
 NORI_PACKAGE = {"ap-southeast-2": "G123153125"}  # analysis-nori for OpenSearch_3.7
-JOB_TIMEOUT = Duration.minutes(30)  # the longest file (a large scan) must fit
+# the queue's default visibility, for a receive that names none: the worker names its own
+# (worker/main.py HOLD_S, 5 minutes, renewed every minute), so this does not limit a job
+JOB_TIMEOUT = Duration.minutes(30)
 
 
 class DataStack(Stack):
