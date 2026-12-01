@@ -2114,6 +2114,14 @@ second one, "only yes/no questions open with 네") correct 84% -> 86%, supported
 table rule only, adopted) 70%, and `v21-v18-prompt-rerun-dev` (the v18 prompt unchanged)
 63%: the drop is run-to-run variation of the day, not the rule (el-032, el-047, dol-039,
 dol-060, dol-067 move between runs; 2-3 of 27 items is 7-11 points). Cost about $3.
+On the deployment, asked again: the figure check no longer rewrote the table answer (unit
+given, "5,657(단위: 백만 원)"), but the short "총사업비에서 생태공원을 빼면?" was not
+computed (the table's item is "해안단구 생태공원"), and the talk was answered "16시 50분까지"
+with the slot right: the last step from the slot to the time to arrive is the model's,
+and stays a limitation (design.md, counting). Re-measure scripts once each on the
+deployment: `upload_bench.py --limit 3` all done, `latency_bench.py --n 2` first text 5.2 s,
+done 6.1 s (medians). Sign-in expired over an hour, then 20 files from the page: all done.
+Torn down the same day.
 
 Infrastructure, after the worker fix was deployed: two uploads at once both finished in
 74 s; a worker stopped by hand in the middle of a scan logged `worker_stopping`, finished
@@ -2128,11 +2136,8 @@ but its mail failed:
 
 ### Still to run (schedule decided 2026-11-29)
 
-- 12/1: a short deploy rehearsal through CI/CD (the infrastructure changed since 11/26):
-  deploy, corpus ingest, page, sign-in, one question, one upload, `upload_bench.py --limit 3`,
-  `latency_bench.py --n 2`, 20 files with an expired sign-in; then the Data stack's
-  termination protection off and `cdk destroy`.
-- 12/2: fixes from it; the measurement rehearsal `eval/rehearse_final.sh` on stand-in sets
+- 12/1: done (third deployment rehearsal above); its fixes were made and deployed the same day.
+- 12/2: the measurement rehearsal `eval/rehearse_final.sh` on stand-in sets
   made from dev sets (`eval/rehearsal_sets.py`), then `--clean`, which restores its own copies
   of `SHA256SUMS` and `repool.json`.
 - 12/3: the test sets, once ("A fresh test set"). 12/4: the final deploy and the served
