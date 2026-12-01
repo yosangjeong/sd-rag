@@ -138,7 +138,7 @@ class Heartbeat:
     def __exit__(self, *exc) -> None:
         self.stop.set()
         # a tick in flight must not push the visibility out after the caller's own
-        # change (a retry would wait 30 minutes instead of 1)
+        # change (a retry would wait HOLD_S, 5 minutes, instead of 1)
         self.thread.join(timeout=10)
 
 
