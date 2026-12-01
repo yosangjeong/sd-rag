@@ -62,11 +62,14 @@ def main() -> None:
             if OPENER.match(r["answer"]):
                 old.setdefault(r["qid"], (r["question"], r["answer"], None))
     sf = DATA / "eval" / "single_file"
-    rows = {r["qid"]: r for r in csv.DictReader((sf / "compare.csv").open(encoding="utf-8"))}
+    compare_by_qid = {
+        r["qid"]: r for r in csv.DictReader((sf / "compare.csv").open(encoding="utf-8"))
+    }
     items = {i.qid: i for s in ("labor_gen_dev2.jsonl", "realestate_gen_dev2.jsonl") for i in load_items(DATA / "eval" / s)}
     for q, a in json.loads((sf / "ours20_now.json").read_text("utf-8"))["answers"].items():
         if OPENER.match(a["answer"]):  # asked about one file: scoped, as when it was made
-            old[q + "@file"] = (rows[q]["question"], a["answer"], [items[q].gold[0].doc_id])
+            old[q + "@file"] = (compare_by_qid[q]["question"], a["answer"],
+                                [items[q].gold[0].doc_id])  # fmt: skip
 
     client = make_client(settings.opensearch_url, settings.aws_region)
     emb = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)

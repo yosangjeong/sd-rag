@@ -160,7 +160,7 @@ def _children(block: dict) -> list[str]:
     return [i for r in block.get("Relationships", []) if r["Type"] == "CHILD" for i in r["Ids"]]
 
 
-def table_rows(blocks: dict[str, dict], resp: dict) -> tuple[dict[str, int], list[str]]:
+def textract_tables(blocks: dict[str, dict], resp: dict) -> tuple[dict[str, int], list[str]]:
     """Textract's TABLE blocks as "| a | b |" rows, and which table each word sits in."""
     word_table: dict[str, int] = {}
     tables: list[str] = []
@@ -185,7 +185,7 @@ def layout_text(resp: dict) -> str:
     a LAYOUT_TABLE written as its TABLE's rows. Lines no layout block covers go last.
     Each line is written once."""
     blocks = {b["Id"]: b for b in resp["Blocks"]}
-    word_table, tables = table_rows(blocks, resp)
+    word_table, tables = textract_tables(blocks, resp)
 
     def lines_of(b) -> list[str]:
         out = []
@@ -279,17 +279,17 @@ def norm(text: str) -> str:
     return re.sub(r"[\s|]", "", text)
 
 
-def missing_share(text: str, check: str) -> float:
-    """Share of `text`'s characters that `check` does not have (order not counted): a
+def missing_share(text: str, check_text: str) -> float:
+    """Share of `text`'s characters that `check_text` does not have (order not counted): a
     page where the reader wrote characters the check never saw was probably invented."""
-    a, b = norm(text), norm(check)
+    a, b = norm(text), norm(check_text)
     if not a:
         return 0.0
     return 1 - sum((Counter(a) & Counter(b)).values()) / len(a)
 
 
 class CheckedOcr:
-    """Read a page with `primary` (Qwen3-VL) and, at the same time, with `check`
+    """Read a page with `primary` (Qwen3-VL) and, at the same time, with `checker`
     (Textract). If more than `threshold` of the primary's characters are missing from
     the check's text, the primary invented them: the page keeps the check's text and
     is marked replaced. On 33 benchmark pages a 5% threshold flagged the one page with
@@ -297,32 +297,32 @@ class CheckedOcr:
     The check never fails a page: if it errors, or reads under half of the primary's
     characters (it missed the page), the primary's text is kept."""
 
-    _pool = ThreadPoolExecutor(4)  # the checks run beside ocr_pages' own 4 readers
+    _pool = ThreadPoolExecutor(4)  # the checks run beside transcribe_pages' own 4 readers
 
-    def __init__(self, primary: OcrEngine, check: OcrEngine, threshold: float = 0.05) -> None:
-        self.primary, self.check, self.threshold = primary, check, threshold
+    def __init__(self, primary: OcrEngine, checker: OcrEngine, threshold: float = 0.05) -> None:
+        self.primary, self.checker, self.threshold = primary, checker, threshold
         self.name = primary.name
 
     def transcribe(self, image: Image.Image) -> OcrResult:
-        checked = self._pool.submit(self.check.transcribe, image)
+        checked = self._pool.submit(self.checker.transcribe, image)
         res = self.primary.transcribe(image)  # its errors stay as they are (retry, skip)
         try:
-            other = checked.result()
+            check_result = checked.result()
         except Exception as e:  # noqa: BLE001 - the check is extra; the page is still read
             log.warning("OCR check failed, keeping the reader's text: %s: %s", type(e).__name__, e)
             return res
-        share = missing_share(tidy(res.text), tidy(other.text))
+        share = missing_share(tidy(res.text), tidy(check_result.text))
         if share <= self.threshold:
             return replace(res, missing=round(share, 4))
-        if len(norm(tidy(other.text))) < 0.5 * len(norm(tidy(res.text))):
+        if len(norm(tidy(check_result.text))) < 0.5 * len(norm(tidy(res.text))):
             # the check read under half of what the reader did (a faint photo, a blank
             # answer): it missed the page, not the reader inventing; keep the reader's
             log.warning("OCR check read %d of the reader's %d characters; keeping the reader's",
-                        len(norm(tidy(other.text))), len(norm(tidy(res.text))))  # fmt: skip
+                        len(norm(tidy(check_result.text))), len(norm(tidy(res.text))))  # fmt: skip
             return replace(res, missing=round(share, 4))
         log.warning("OCR check: %.1f%% of the reader's characters are not on the page "
                     "(Textract); using Textract's text", share * 100)  # fmt: skip
-        return replace(res, text=other.text, missing=round(share, 4), replaced=True)
+        return replace(res, text=check_result.text, missing=round(share, 4), replaced=True)
 
 
 class CachedOcr:
@@ -347,8 +347,10 @@ class CachedOcr:
         return res
 
 
-def build_ocr(model_id: str, region: str, check: bool, cache_dir: Path | None = None) -> OcrEngine:
-    """The service's OCR: Qwen3-VL, checked by Textract when `check` (SDRAG_OCR_CHECK).
+def build_ocr(
+    model_id: str, region: str, with_check: bool, cache_dir: Path | None = None
+) -> OcrEngine:
+    """The service's OCR: Qwen3-VL, checked by Textract when `with_check` (SDRAG_OCR_CHECK).
     With a cache directory each engine keeps its own results there, so a page already
     read (by either) is not paid for again."""
 
@@ -356,7 +358,7 @@ def build_ocr(model_id: str, region: str, check: bool, cache_dir: Path | None = 
         return CachedOcr(engine, cache_dir) if cache_dir else engine
 
     reader = cached(BedrockVisionOcr(model_id, region))
-    return CheckedOcr(reader, cached(TextractOcr(region))) if check else reader
+    return CheckedOcr(reader, cached(TextractOcr(region))) if with_check else reader
 
 
 # PDFium is not thread-safe: concurrent calls crashed the bench (segfault) and broke
@@ -376,7 +378,7 @@ def render_page(pdf: Path, page: int, dpi: int = RENDER_DPI) -> Image.Image:
             doc.close()
 
 
-def ocr_pages(
+def transcribe_pages(
     pdf: Path, pages: list[int], engine: OcrEngine, workers: int = 4, progress=None
 ) -> dict[int, OcrResult]:
     """Transcribe pages (1-based) in parallel; a page that fails is left out and logged,

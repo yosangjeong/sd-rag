@@ -9,9 +9,9 @@ from sdrag.ingest.ocr import (
     OcrResult,
     halves,
     layout_text,
-    ocr_pages,
     split_markdown,
     tidy,
+    transcribe_pages,
 )
 from sdrag.ingest.parse import parse
 
@@ -127,7 +127,9 @@ def test_pages_render_safely_in_parallel(tmp_path):
     images = [Image.new("L", (1650, 2330), 255) for _ in range(16)]
     images[0].save(pdf, "PDF", save_all=True, append_images=images[1:])
     for _ in range(3):
-        assert sorted(ocr_pages(pdf, list(range(1, 17)), PageOcr(["x"] * 16))) == list(range(1, 17))
+        assert sorted(transcribe_pages(pdf, list(range(1, 17)), PageOcr(["x"] * 16))) == list(
+            range(1, 17)
+        )
 
 
 class Fixed:

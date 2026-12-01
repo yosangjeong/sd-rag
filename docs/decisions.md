@@ -290,7 +290,7 @@ median.
   structure chunks in 4 documents (text and offsets unchanged); 101 of the 102 rows
   checkable against pdfplumber's page text are on their recorded page (the other is the
   half-row joined across a page break, kept on its first page).
-  (`ingest/parse.py` `Block.row_pages`, `ingest/chunk.py` `_Doc.page_at`.)
+  (`ingest/parse.py` `Block.row_pages`, `ingest/chunk.py` `_ChunkBuilder.page_at`.)
 
 **Not done** (2026-11-16, #25, a table's header across page breaks): g0224's cause turned out to be a
 small table's header row inside a large HWPX table, not a page break; no general rule,

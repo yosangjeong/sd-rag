@@ -18,16 +18,16 @@ RE_AMENDED = re.compile(r"\s*\[(\d{4})\. (\d{1,2})\. (\d{1,2})\. 시행\]$")
 RE_BEFORE = re.compile(r"\s*\[개정 전, (\d{4})\. (\d{1,2})\. (\d{1,2})\. 전까지\]$")
 
 
-def amended(heading: str, date: str) -> str:
+def amended_label(heading: str, date: str) -> str:
     """date as the statute writes it: "2026. 11. 27." """
     return f"{heading} [{date} 시행]"
 
 
-def before(heading: str, date: str) -> str:
+def before_label(heading: str, date: str) -> str:
     return f"{heading} [개정 전, {date} 전까지]"
 
 
-def parse(heading: str) -> tuple[str, str | None, dt.date | None]:
+def split_label(heading: str) -> tuple[str, str | None, dt.date | None]:
     """(heading without the label, "amended" | "before" | None, the effective date)."""
     for rx, kind in ((RE_AMENDED, "amended"), (RE_BEFORE, "before")):
         m = rx.search(heading or "")

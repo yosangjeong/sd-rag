@@ -42,37 +42,37 @@ def _overlap(a: str, b: str) -> int:
     return len(set(a.split()) & set(b.split()))
 
 
-def with_versions(client, index: str, owners: list[str], sources: list[Hit],
+def with_versions(client, index: str, owners: list[str], hits: list[Hit],
                   pool: list[Hit]) -> list[Hit]:  # fmt: skip
-    """The answer's sources, each amended article with its other version next to it.
+    """The answer's sources (`hits`), each amended article with its other version next to it.
     The answer step must say which version is in force today and what changes when
     (agent/answer.py SYSTEM); with only one version among the sources it cannot (two
     versions share most words and compete for the same places). The sibling is taken
     from the reranked pool, else from the index (same document, same heading); of a long
     article's pieces, the one sharing most words with the source."""
-    out = list(sources)
-    for h in sources:
-        base, kind, _ = versions.parse(h.source.get("heading") or "")
+    out = list(hits)
+    for h in hits:
+        base, kind, _ = versions.split_label(h.source.get("heading") or "")
         if not kind:
             continue
-        doc = h.source.get("doc_id")
+        doc_id = h.source.get("doc_id")
 
-        def sibling(x, doc=doc, base=base, kind=kind) -> bool:
-            b, k, _ = versions.parse(x.source.get("heading") or "")
-            return bool(x.source.get("doc_id") == doc and b == base and k and k != kind)
+        def sibling(x, doc_id=doc_id, base=base, kind=kind) -> bool:
+            b, k, _ = versions.split_label(x.source.get("heading") or "")
+            return bool(x.source.get("doc_id") == doc_id and b == base and k and k != kind)
 
         if any(sibling(x) for x in out):
             continue
         cands = [x for x in pool if sibling(x)]
         if not cands:
             body = {"size": 20, "query": {"bool": {"filter": [
-                {"term": {"doc_id": doc}}, {"terms": {"owner": owners}},
+                {"term": {"doc_id": doc_id}}, {"terms": {"owner": owners}},
                 {"prefix": {"heading": base + " ["}}]}}}  # fmt: skip
             try:
-                found = client.search(index=index, body=body)["hits"]["hits"]
+                raw_hits = client.search(index=index, body=body)["hits"]["hits"]
             except Exception:  # noqa: BLE001 - the answer goes on without the sibling
-                found = []
-            cands = [x for x in (Hit(f["_id"], 0.0, f["_source"]) for f in found) if sibling(x)]
+                raw_hits = []
+            cands = [x for x in (Hit(f["_id"], 0.0, f["_source"]) for f in raw_hits) if sibling(x)]
         if cands:
             best = max(
                 cands, key=lambda x: _overlap(x.source.get("text", ""), h.source.get("text", ""))
@@ -110,13 +110,13 @@ class PerRequestChat:
 
     def complete(self, system, user, max_tokens=1024, temperature=0.0, on_delta=None):
         if on_delta is None:
-            c = self.inner.complete(system, user, max_tokens, temperature)
+            reply = self.inner.complete(system, user, max_tokens, temperature)
         else:
-            c = self.inner.complete(system, user, max_tokens, temperature, on_delta=on_delta)
+            reply = self.inner.complete(system, user, max_tokens, temperature, on_delta=on_delta)
         with self.lock:
-            self.input_tokens += c.input_tokens
-            self.output_tokens += c.output_tokens
-        return c
+            self.input_tokens += reply.input_tokens
+            self.output_tokens += reply.output_tokens
+        return reply
 
 
 @dataclass
@@ -188,10 +188,11 @@ class RagService:
                 docs = [d for d in docs if d["id"] in scope]
             if country:  # the agent's document list matches what it can search
                 docs = [d for d in docs if not is_other_country(d, country)]
-            wide = searcher.wide(question, size=QUESTION_TOP, extra=EXTRA_PER_QUERY,
-                          translation=translation, statute_terms=statute_terms)  # fmt: skip
+            wide_pool = searcher.wide(
+                question, size=QUESTION_TOP, extra=EXTRA_PER_QUERY,
+                translation=translation, statute_terms=statute_terms)  # fmt: skip
             try:  # the agent's own searches are added to searcher.last_queries for the reranker
-                res = SearchAgent(chat.client, chat.model_id, searcher, docs).run(question)
+                agent_result = SearchAgent(chat.client, chat.model_id, searcher, docs).run(question)
             except Exception as e:  # noqa: BLE001 - the agent only adds to the wide pool: keep that
                 log(
                     "degraded",
@@ -199,13 +200,14 @@ class RagService:
                     step="agent",
                     error=f"{type(e).__name__}: {e}"[:300],
                 )
-                res = None
-            if res is not None:
-                chat.input_tokens += res.input_tokens  # the agent calls Converse directly
-                chat.output_tokens += res.output_tokens
-                hits, steps = add_agent_hits(wide, res.hits[:QUESTION_TOP]), res.steps
+                agent_result = None
+            if agent_result is not None:
+                chat.input_tokens += agent_result.input_tokens  # the agent calls Converse directly
+                chat.output_tokens += agent_result.output_tokens
+                hits = add_agent_hits(wide_pool, agent_result.hits[:QUESTION_TOP])
+                steps = agent_result.steps
             else:
-                hits = wide
+                hits = wide_pool
             for st in steps:
                 log("tool_call", request_id=request_id, tool=st["tool"], input=st["input"])
         else:
@@ -226,15 +228,15 @@ class RagService:
             results=[{"chunk_id": h.chunk_id, "doc_id": h.source.get("doc_id")} for h in hits[:10]])  # fmt: skip
         if self.answer_chat is None:
             emit({"type": "stage", "stage": "writing"})
-            sources = with_versions(self.client, self.index, [user_id, PUBLIC],
-                                    hits[:ANSWER_SOURCES], hits)  # fmt: skip
-            if len(sources) > ANSWER_SOURCES:
-                log("versions_added", request_id=request_id, n=len(sources) - ANSWER_SOURCES)
-            ans = answer(chat, question, sources, on_event=on_event)
+            answer_hits = with_versions(self.client, self.index, [user_id, PUBLIC],
+                                        hits[:ANSWER_SOURCES], hits)  # fmt: skip
+            if len(answer_hits) > ANSWER_SOURCES:
+                log("versions_added", request_id=request_id, n=len(answer_hits) - ANSWER_SOURCES)
+            ans = answer(chat, question, answer_hits, on_event=on_event)
         else:
-            sources = with_versions(self.client, self.index, [user_id, PUBLIC],
-                                    hits[:ANSWER_SOURCES], hits)  # fmt: skip
-            ans = answer(self.answer_chat, question, sources)
+            answer_hits = with_versions(self.client, self.index, [user_id, PUBLIC],
+                                        hits[:ANSWER_SOURCES], hits)  # fmt: skip
+            ans = answer(self.answer_chat, question, answer_hits)
             chat.input_tokens += ans.input_tokens
             chat.output_tokens += ans.output_tokens
         latency_ms = 1000 * (time.perf_counter() - t0)

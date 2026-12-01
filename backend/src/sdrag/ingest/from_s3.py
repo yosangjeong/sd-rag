@@ -43,26 +43,27 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bucket", default=settings.upload_bucket)
     ap.add_argument("--strategy", default="structure")
-    a = ap.parse_args()
+    args = ap.parse_args()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     WORK.mkdir(parents=True, exist_ok=True)
-    fetch(s3, a.bucket, "corpus", WORK)  # -> WORK/data/manifest.csv, WORK/data/corpus/
-    fetch(s3, a.bucket, "ocr", WORK)  # -> WORK/ocr/
-    fetch(s3, a.bucket, "embed", WORK)  # -> WORK/embed/
+    fetch(s3, args.bucket, "corpus", WORK)  # -> WORK/data/manifest.csv, WORK/data/corpus/
+    fetch(s3, args.bucket, "ocr", WORK)  # -> WORK/ocr/
+    fetch(s3, args.bucket, "embed", WORK)  # -> WORK/embed/
     caches = {"ocr": WORK / "ocr", "embed": WORK / "embed"}
     before = {k: sum(1 for _ in p.rglob("*.json")) for k, p in caches.items()}
     env = os.environ | {"SDRAG_OCR_CACHE_DIR": str(caches["ocr"]),
                         "SDRAG_EMBED_CACHE_DIR": str(caches["embed"])}  # fmt: skip
     code = subprocess.call([sys.executable, "-m", "sdrag.ingest.pipeline", "--data", str(WORK / "data"),
-                            "--strategy", a.strategy, "--index", settings.index, "--replace-public",
-                            "--stats", str(WORK / "stats.json")], env=env)  # fmt: skip
+                            "--strategy", args.strategy, "--index", settings.index,
+                            "--replace-public", "--stats", str(WORK / "stats.json")],
+                           env=env)  # fmt: skip
     for k, p in caches.items():
         added = sum(1 for _ in p.rglob("*.json")) - before[k]
         print(f"{k} cache: {added} new entries", flush=True)
         if added:
-            store(s3, a.bucket, k, p, k)
+            store(s3, args.bucket, k, p, k)
     if (WORK / "stats.json").exists():
-        s3.upload_file(str(WORK / "stats.json"), a.bucket, f"corpus/ingest-{a.strategy}.json")
+        s3.upload_file(str(WORK / "stats.json"), args.bucket, f"corpus/ingest-{args.strategy}.json")
     sys.exit(code)
 
 

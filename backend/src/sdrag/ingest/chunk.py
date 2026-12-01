@@ -109,8 +109,9 @@ def embed_input(chunk: Chunk, title: str) -> str:
     return f"{head}\n{chunk.text}"
 
 
-class _Doc:
-    """Offset lookups shared by both strategies."""
+class _ChunkBuilder:
+    """A document's canonical text and block offsets, with the chunks cut from it so far:
+    offset lookups and chunk emission shared by both strategies."""
 
     def __init__(self, doc: ParsedDocument, doc_id: str):
         self.doc, self.doc_id = doc, doc_id
@@ -130,26 +131,26 @@ class _Doc:
         row = self.text.count("\n", self.starts[i], offset)
         return block.row_pages[min(row, len(block.row_pages) - 1)]
 
-    def emit(self, s: int, e: int, prefix: str = "", heading: str | None = None) -> None:
+    def emit(self, start: int, end: int, prefix: str = "", heading: str | None = None) -> None:
         # trim whitespace (block separators) at the edges so spans hold content only
-        while s < e and self.text[s].isspace():
-            s += 1
-        while e > s and self.text[e - 1].isspace():
-            e -= 1
-        if s == e:
+        while start < end and self.text[start].isspace():
+            start += 1
+        while end > start and self.text[end - 1].isspace():
+            end -= 1
+        if start == end:
             return
-        first = self.doc.blocks[self.block_at(s)]
+        first = self.doc.blocks[self.block_at(start)]
         self.chunks.append(
             Chunk(
                 self.doc_id,
                 len(self.chunks),
-                prefix + self.text[s:e],
-                s,
-                e,
+                prefix + self.text[start:end],
+                start,
+                end,
                 first.kind,
                 heading or first.heading,
-                self.page_at(s),
-                self.page_at(e - 1),
+                self.page_at(start),
+                self.page_at(end - 1),
             )
         )
 
@@ -157,26 +158,28 @@ class _Doc:
 # ---------- structure ----------
 
 
-def _hard_cut(text: str, s: int, e: int, max_tokens: int) -> list[tuple[int, int]]:
+def _hard_cut(text: str, start: int, end: int, max_tokens: int) -> list[tuple[int, int]]:
     out = []
-    while s < e:
-        cut = max(_advance(text, s, e, max_tokens), s + 1)
-        out.append((s, cut))
-        s = cut
+    while start < end:
+        cut = max(_advance(text, start, end, max_tokens), start + 1)
+        out.append((start, cut))
+        start = cut
     return out
 
 
-def split_span(text: str, s: int, e: int, max_tokens: int, level: int = 0) -> list[tuple[int, int]]:
-    """Cut text[s:e] into consecutive spans of at most max_tokens, preferring LEVELS[level]
+def split_span(
+    text: str, start: int, end: int, max_tokens: int, level: int = 0
+) -> list[tuple[int, int]]:
+    """Cut text[start:end] into consecutive spans of at most max_tokens, preferring LEVELS[level]
     boundaries and falling back to finer ones only for pieces that are still too long."""
-    if est_tokens(text[s:e]) <= max_tokens:
-        return [(s, e)]
+    if est_tokens(text[start:end]) <= max_tokens:
+        return [(start, end)]
     if level == len(LEVELS):
-        return _hard_cut(text, s, e, max_tokens)
-    cuts = [m.end() for m in LEVELS[level].finditer(text, s, e) if s < m.end() < e]
+        return _hard_cut(text, start, end, max_tokens)
+    cuts = [m.end() for m in LEVELS[level].finditer(text, start, end) if start < m.end() < end]
     if not cuts:
-        return split_span(text, s, e, max_tokens, level + 1)
-    segments = list(zip([s, *cuts], [*cuts, e]))
+        return split_span(text, start, end, max_tokens, level + 1)
+    segments = list(zip([start, *cuts], [*cuts, end]))
     out: list[tuple[int, int]] = []
     cur_s, cur_e = segments[0]
     for seg_s, seg_e in segments[1:]:
@@ -194,12 +197,12 @@ def split_span(text: str, s: int, e: int, max_tokens: int, level: int = 0) -> li
     return out + split_span(text, cur_s, cur_e, max_tokens, level + 1)
 
 
-def _units(d: _Doc) -> list[tuple[int, int, bool]]:
+def _units(builder: _ChunkBuilder) -> list[tuple[int, int, bool]]:
     """(first block, last block, is_table): consecutive text blocks under the same heading
     form one unit; each table is a unit of its own."""
     units: list[tuple[int, int, bool]] = []
-    for i, b in enumerate(d.doc.blocks):
-        prev = d.doc.blocks[i - 1] if i else None
+    for i, b in enumerate(builder.doc.blocks):
+        prev = builder.doc.blocks[i - 1] if i else None
         if (
             b.kind == "text"
             and prev is not None
@@ -213,7 +216,7 @@ def _units(d: _Doc) -> list[tuple[int, int, bool]]:
     return units
 
 
-def header_rows(rows: list[list[str]]) -> int:
+def header_row_count(rows: list[list[str]]) -> int:
     """How many leading rows to repeat: the first, plus the next while the row above has
     empty (merged) cells, i.e. its heading continues below: a title row spanning the
     table, or "과태료 금액(만원)" over "1차 위반 | 2차 위반 | 3차 이상 위반". At most 3,
@@ -224,50 +227,50 @@ def header_rows(rows: list[list[str]]) -> int:
     return k
 
 
-def _split_table(d: _Doc, i: int, max_tokens: int) -> None:
+def _split_table(builder: _ChunkBuilder, i: int, max_tokens: int) -> None:
     """Rows are the lines of the block text (parse.table_text writes one row per line)."""
-    s0 = d.starts[i]
-    block = d.doc.blocks[i]
+    block_start = builder.starts[i]
+    block = builder.doc.blocks[i]
     text = block.text
     if est_tokens(text) <= max_tokens:
-        d.emit(s0, s0 + len(text))
+        builder.emit(block_start, block_start + len(text))
         return
     lines = text.split("\n")
-    header = "".join(ln + "\n" for ln in lines[: header_rows(block.rows or [[]])])
+    header = "".join(ln + "\n" for ln in lines[: header_row_count(block.rows or [[]])])
     if est_tokens(header) > max_tokens // 2:
         header = ""  # a huge header is a title box, not column names; don't repeat it
     budget = max_tokens - est_tokens(header)
-    row_starts = [s0]
+    row_starts = [block_start]
     for ln in lines:
         row_starts.append(row_starts[-1] + len(ln) + 1)
     cur_s = row_starts[0]
     for r in range(1, len(lines) + 1):
         piece_end = row_starts[r] - 1  # end of row r-1, without its newline
-        if r < len(lines) and est_tokens(d.text[cur_s : row_starts[r + 1] - 1]) <= budget:
+        if r < len(lines) and est_tokens(builder.text[cur_s : row_starts[r + 1] - 1]) <= budget:
             continue  # row r still fits in the current piece
-        for ps, pe in split_span(d.text, cur_s, piece_end, budget, level=3):
-            d.emit(ps, pe, prefix="" if ps == s0 else header)
+        for ps, pe in split_span(builder.text, cur_s, piece_end, budget, level=3):
+            builder.emit(ps, pe, prefix="" if ps == block_start else header)
         cur_s = row_starts[r]
 
 
 def chunk_structure(doc: ParsedDocument, doc_id: str, max_tokens: int = 500) -> list[Chunk]:
-    d = _Doc(doc, doc_id)
-    for first, last, is_table in _units(d):
+    builder = _ChunkBuilder(doc, doc_id)
+    for first, last, is_table in _units(builder):
         if is_table:
-            _split_table(d, first, max_tokens)
+            _split_table(builder, first, max_tokens)
             continue
-        s = d.starts[first]
-        e = d.starts[last] + len(doc.blocks[last].text)
-        for ps, pe in split_span(d.text, s, e, max_tokens):
-            d.emit(ps, pe)
-    return _merge_neighbours(d, max_tokens)
+        start = builder.starts[first]
+        end = builder.starts[last] + len(doc.blocks[last].text)
+        for ps, pe in split_span(builder.text, start, end, max_tokens):
+            builder.emit(ps, pe)
+    return _merge_neighbours(builder, max_tokens)
 
 
 def _norm(x: str | None) -> str:
     return re.sub(r"\W+", "", x or "")
 
 
-def _merge_neighbours(d: _Doc, max_tokens: int) -> list[Chunk]:
+def _merge_neighbours(builder: _ChunkBuilder, max_tokens: int) -> list[Chunk]:
     """Re-join neighbouring pieces under the same heading when together they still fit.
     Splitting is recursive, so leftovers from different levels are never packed together
     (제2조: the tail of ① split by items, then ②); and an annex's title line is a text
@@ -279,12 +282,12 @@ def _merge_neighbours(d: _Doc, max_tokens: int) -> list[Chunk]:
     chunk whatever that one's heading, and the merged chunk takes the next heading,
     which names the parent anyway ("IV. ... / A. Review ...")."""
     out: list[Chunk] = []
-    for c in d.chunks:
+    for c in builder.chunks:
         prev = out[-1] if out else None
-        plain = c.text == d.text[c.start : c.end]
+        plain = c.text == builder.text[c.start : c.end]
         if prev is not None and plain:
             heading_only = prev.heading is not None and _norm(prev.text) == _norm(prev.heading)
-            text = prev.text + d.text[prev.end : c.end]
+            text = prev.text + builder.text[prev.end : c.end]
             if (prev.heading == c.heading or heading_only) and est_tokens(text) <= max_tokens:
                 prev.text, prev.end, prev.page_end = text, c.end, c.page_end
                 prev.heading = c.heading
@@ -305,18 +308,18 @@ def chunk_fixed(
 ) -> list[Chunk]:
     """Windows of `size` tokens, each starting `size - overlap` tokens after the previous
     one; cuts snap back to whitespace so words stay whole."""
-    d = _Doc(doc, doc_id)
-    text, n, pos = d.text, len(d.text), 0
+    builder = _ChunkBuilder(doc, doc_id)
+    text, n, pos = builder.text, len(builder.text), 0
     while pos < n:
         end = _advance(text, pos, n, size)
         if end < n:
             end = _snap_back(text, pos, end)
-        d.emit(pos, end)
+        builder.emit(pos, end)
         if end >= n:
             break
         nxt = _snap_back(text, pos, _advance(text, pos, n, size - overlap))
         pos = nxt if nxt > pos else end  # always make progress
-    return d.chunks
+    return builder.chunks
 
 
 STRATEGIES = {"structure": chunk_structure, "fixed": chunk_fixed}

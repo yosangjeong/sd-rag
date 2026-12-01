@@ -68,11 +68,11 @@ PRICES = {
 
 class Meter:
     """Token totals of the embedder and the LLMs, read before and after each query.
-    The cost is priced per model; `read` reports the first chat's tokens."""
+    `read` gives the embedder's input tokens, then each chat's input and output tokens;
+    the cost of their difference is priced per model."""
 
     def __init__(self, embedder, chat, *more):
         self.embedder, self.chats = embedder, [chat, *more]
-        self.chat = chat
 
     def read(self) -> tuple[int, ...]:
         toks = [self.embedder.input_tokens]
@@ -80,12 +80,12 @@ class Meter:
             toks += [c.input_tokens, c.output_tokens]
         return tuple(toks)
 
-    def cost(self, d: tuple[int, ...]) -> float:
+    def cost(self, used: tuple[int, ...]) -> float:
         e_in = PRICES[self.embedder.model_id][0]
-        total = d[0] * e_in
+        total = used[0] * e_in
         for i, c in enumerate(self.chats):
             c_in, c_out = PRICES.get(c.model_id, (0.0, 0.0))
-            total += d[1 + 2 * i] * c_in + d[2 + 2 * i] * c_out
+            total += used[1 + 2 * i] * c_in + used[2 + 2 * i] * c_out
         return total / 1e6
 
 
@@ -106,12 +106,12 @@ def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
         docs = list_documents(client, index, [PUBLIC])
         agent = SearchAgent(chat.client, chat.model_id, searcher, docs)
         all_docs = docs
-    meters = [chat] + ([rerank_chat] if rerank_chat else [])
-    meter = Meter(embedder, *meters)
+    chats = [chat] + ([rerank_chat] if rerank_chat else [])
+    meter = Meter(embedder, *chats)
     rows = []
     for item in items:
         before = meter.read()
-        t = time.perf_counter()
+        t0 = time.perf_counter()
         steps = None
         country = searcher.country = jurisdiction(aux, item.question) if by_country else None
         if agent:
@@ -141,7 +141,7 @@ def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
         if reranker:
             hits = reranker.rerank(item.question, hits, searcher.last_queries or None)
             searcher.last_queries = []
-        latency_ms = 1000 * (time.perf_counter() - t)
+        latency_ms = 1000 * (time.perf_counter() - t0)
         used = tuple(a - b for a, b in zip(meter.read(), before, strict=True))
         retrieved = [
             {k: h.source.get(k) for k in ("doc_id", "start", "end", "heading", "page_start")}
@@ -165,7 +165,7 @@ DISAGREE = disagreeing()
 REALESTATE_DOCS = set_docs("realestate")
 
 
-def groups(item, texts) -> dict[str, str]:
+def slice_values(item, texts) -> dict[str, str]:
     """The report's breakdowns: question -> answer language, file type, kind (generated
     or real), field (from the gold documents; it matches every real item's meta.field)."""
     a_langs = "+".join(sorted(item.answer_langs(texts)))
@@ -191,12 +191,12 @@ def metric(row: dict, name: str, k) -> float:
 
 
 def summarize(results: dict[str, list[dict]], items, texts) -> dict:
-    by_q = {item.qid: groups(item, texts) for item in items}
+    slices_by_qid = {item.qid: slice_values(item, texts) for item in items}
     out: dict = {}
     for system, rows in results.items():
         cells: dict[tuple, list[dict]] = defaultdict(list)
         for r in rows:
-            for g, v in by_q[r["qid"]].items():
+            for g, v in slices_by_qid[r["qid"]].items():
                 cells[(g, v)].append(r)
         out[system] = {
             f"{g}={v}": {

@@ -73,13 +73,13 @@ def _hits(resp: dict) -> list[Hit]:
 def rrf(*lists: list[Hit], k: int = RRF_K, size: int = 10, weights=None) -> list[Hit]:
     """weights: one per list (default 1): a list's ranks count weight / (k + rank)."""
     scores: dict[str, float] = {}
-    first: dict[str, Hit] = {}
+    first_hit: dict[str, Hit] = {}
     for hits, w in zip(lists, weights or [1.0] * len(lists), strict=True):
         for rank, h in enumerate(hits, start=1):
             scores[h.chunk_id] = scores.get(h.chunk_id, 0.0) + w / (k + rank)
-            first.setdefault(h.chunk_id, h)
+            first_hit.setdefault(h.chunk_id, h)
     best = sorted(scores, key=lambda c: (-scores[c], c))[:size]
-    return [Hit(c, scores[c], first[c].source) for c in best]
+    return [Hit(c, scores[c], first_hit[c].source) for c in best]
 
 
 class Searcher:
@@ -172,16 +172,16 @@ class Searcher:
         if translation is None:
             translation, _ = self.translator.to_other_language(query)
 
-        def first(q: str) -> list[Hit]:
+        def first_stage(q: str) -> list[Hit]:
             if base == "dense":
                 return self.dense(q, size, None, doc_ids)
             return self.hybrid(q, size, 50, None, doc_ids)
 
-        own = first(query)
+        own = first_stage(query)
         if not translation.strip():
             return own
         seen = {h.chunk_id for h in own}
-        more = [h for h in first(translation) if h.chunk_id not in seen]
+        more = [h for h in first_stage(translation) if h.chunk_id not in seen]
         return own + more[:extra]
 
     def bilingual_union_dense(self, query: str, size: int = 20, extra: int = 10,
@@ -228,22 +228,22 @@ class Searcher:
         if statute_terms is None and hasattr(self.translator, "to_statute_terms"):
             statute_terms = self.translator.to_statute_terms(query)
         queries = [query] + ([translation] if translation.strip() else [])
-        terms = (statute_terms or "").strip()
-        if terms in queries:
-            terms = ""
-        texts = queries + ([terms] if terms else [])
+        terms_query = (statute_terms or "").strip()
+        if terms_query in queries:
+            terms_query = ""
+        texts = queries + ([terms_query] if terms_query else [])
         # every search here is independent of the others, so they are sent at once: one
         # after another, the 9 searches and 3 embeddings took 0.78 s median (2026-11-28)
         # what every BM25 search here (main, definitions, references) sends: the question
         # and its translation with the statute terms of their everyday words appended
         # (집주인 -> 임대인), the statute-terms query as it is (already in those terms)
-        keyword = [expand(q) for q in queries] + ([terms] if terms else [])
+        bm25_queries = [expand(q) for q in queries] + ([terms_query] if terms_query else [])
         vectors = self.embedder.embed(texts)
         with ThreadPoolExecutor(8) as pool:
-            bm25_jobs = [pool.submit(self.bm25, k, 50, None, doc_ids) for k in keyword]
+            bm25_jobs = [pool.submit(self.bm25, q, 50, None, doc_ids) for q in bm25_queries]
             dense_jobs = [pool.submit(self.dense, t, 50, None, doc_ids, v)
                           for t, v in zip(texts, vectors, strict=True)]  # fmt: skip
-            definitions_job = pool.submit(self.definitions, keyword, doc_ids)
+            definitions_job = pool.submit(self.definitions, bm25_queries, doc_ids)
             bm25_lists = [f.result() for f in bm25_jobs]
             dense_lists = [f.result() for f in dense_jobs]
         # (hybrid, bm25, dense) per query: the question, its translation, the terms query
@@ -259,22 +259,22 @@ class Searcher:
         for _, b, d in lists:  # part 2: then each single list
             add(b, each)
             add(d, each)
-        ranked = [x for _, b, d in lists for x in (b, d)]  # every single list, for `fused`
-        if terms:
-            queries.append(terms)
-        reference_hits = self.references(keyword, list(out.values()), doc_ids)
+        result_lists = [x for _, b, d in lists for x in (b, d)]  # every single list, for `fused`
+        if terms_query:
+            queries.append(terms_query)
+        reference_hits = self.references(bm25_queries, list(out.values()), doc_ids)
         definition_hits = definitions_job.result()
         add(reference_hits, refs)
         add(definition_hits, defs)
-        ranked += [reference_hits, definition_hits]
+        result_lists += [reference_hits, definition_hits]
         # for the reranker's passage windows: the queries as asked (the statute words BM25
         # appends are synonyms; the terms query carries such words itself)
         self.last_queries = queries
-        pool = list(out.values())
+        candidates = list(out.values())
         if fused:  # present the pool in the order all its lists agree on, not arrival
-            fused_rank = {h.chunk_id: i for i, h in enumerate(rrf(*ranked, size=10_000))}
-            pool.sort(key=lambda h: fused_rank.get(h.chunk_id, len(fused_rank)))
-        return pool
+            fused_rank = {h.chunk_id: i for i, h in enumerate(rrf(*result_lists, size=10_000))}
+            candidates.sort(key=lambda h: fused_rank.get(h.chunk_id, len(fused_rank)))
+        return candidates
 
     def wide_no_terms(self, query: str, size: int = 20, **kw) -> list[Hit]:
         """wide without the statute-terms query (an ablation: what that LLM call adds)."""
@@ -297,29 +297,29 @@ class Searcher:
         9th among the candidates and the decree's fine table never came up."""
         seen, found, bodies = set(), {}, []
         for h in hits:
-            doc = h.source.get("doc_id", "")
-            m = RE_ARTICLE.match(h.source.get("heading") or "")
-            fam, _, kind = doc.rpartition("-")
-            if not m or not doc.startswith("kr-") or kind not in CITED_BY:
+            doc_id = h.source.get("doc_id", "")
+            article_match = RE_ARTICLE.match(h.source.get("heading") or "")
+            family, _, kind = doc_id.rpartition("-")
+            if not article_match or not doc_id.startswith("kr-") or kind not in CITED_BY:
                 continue
-            key = (fam, kind, m.group(1))
+            key = (family, kind, article_match.group(1))
             if key in seen:
                 continue
             seen.add(key)
             if len(seen) > articles:
                 break
-            n = m.group(1)
-            targets = [f"{fam}-{k}" for k in CITED_BY[kind]]
+            article_no = article_match.group(1)
+            targets = [f"{family}-{k}" for k in CITED_BY[kind]]
             if doc_ids:
                 targets = [t for t in targets if t in doc_ids]
             if not targets:
                 continue
             filters = _filters(None, targets, self.owners, self.scope, self.country)
             if kind == "law":  # nori keeps 법 ("「근로기준법」 제39조" too: 근로/기준/법 39)
-                cites = {"match_phrase": {"search_text": f"법 제{n}"}}
+                cites = {"match_phrase": {"search_text": f"법 제{article_no}"}}
             else:  # but drops 영 and 제: "영 제2" became "2", matching 1,390 of 1,852 rule
                 # chunks; the standard analyzer keeps "영" and "제2조제1항" as a token
-                cites = {"match_phrase_prefix": {"search_text.en": {"query": f"영 제{n}조",
+                cites = {"match_phrase_prefix": {"search_text.en": {"query": f"영 제{article_no}조",
                                                                      "max_expansions": 50}}}  # fmt: skip
             filters.append(cites)
             # scored like the main BM25 (most_fields); no minimum match: a decree article that

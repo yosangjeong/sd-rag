@@ -64,14 +64,14 @@ class DocText:
         return self.blocks[-1]
 
 
-def _parse_doc(doc: DocInfo, ocr) -> DocText:
-    parsed = parse(doc.path, ocr=ocr)
+def _parse_doc(meta: DocInfo, ocr) -> DocText:
+    parsed = parse(meta.path, ocr=ocr)
     text, starts = canonical_text(parsed)
     blocks = [
         BlockInfo(s, s + len(b.text), b.kind, b.heading, b.page)
         for s, b in zip(starts, parsed.blocks, strict=True)
     ]
-    return DocText(doc.id, doc.lang, doc.title, doc.file_type, text, blocks)
+    return DocText(meta.id, meta.lang, meta.title, meta.file_type, text, blocks)
 
 
 def doc_texts(data: Path = DATA, refresh: bool = False) -> dict[str, DocText]:
@@ -80,19 +80,19 @@ def doc_texts(data: Path = DATA, refresh: bool = False) -> dict[str, DocText]:
     out_dir.mkdir(parents=True, exist_ok=True)
     ocr = None
     out: dict[str, DocText] = {}
-    for doc in load_corpus(data):
-        path = out_dir / f"{doc.id}.json"
+    for meta in load_corpus(data):
+        path = out_dir / f"{meta.id}.json"
         if path.exists() and not refresh:
             d = json.loads(path.read_text(encoding="utf-8"))
             d["blocks"] = [BlockInfo(**b) for b in d["blocks"]]
-            out[doc.id] = DocText(**d)
+            out[meta.id] = DocText(**d)
             continue
         if ocr is None:  # only built when a document has to be parsed; the index's OCR
             # (with the Textract check), so gold offsets point into the text it holds
             ocr = build_ocr(settings.ocr_model, settings.aws_region, settings.ocr_check, OCR_CACHE)
-        dt = _parse_doc(doc, ocr)
-        path.write_text(json.dumps(asdict(dt), ensure_ascii=False), encoding="utf-8")
-        out[doc.id] = dt
+        doc_text = _parse_doc(meta, ocr)
+        path.write_text(json.dumps(asdict(doc_text), ensure_ascii=False), encoding="utf-8")
+        out[meta.id] = doc_text
     return out
 
 
@@ -254,8 +254,8 @@ def disagreeing() -> set[str] | None:
     return set(json.loads(path.read_text("utf-8"))["flags"])
 
 
-def overlaps(src: dict, g: Gold) -> bool:
-    return src["doc_id"] == g.doc_id and src["start"] < g.end and g.start < src["end"]
+def overlaps(hit: dict, g: Gold) -> bool:
+    return hit["doc_id"] == g.doc_id and hit["start"] < g.end and g.start < hit["end"]
 
 
 @dataclass

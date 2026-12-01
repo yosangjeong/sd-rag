@@ -250,12 +250,12 @@ def test_parse_json_prefers_an_object_and_skips_unclosed_think():
 def test_an_impossible_date_in_a_heading_is_not_a_version_label():
     from sdrag.common import versions
 
-    assert versions.parse("제5조(임금) [2026. 13. 1. 시행]") == (
+    assert versions.split_label("제5조(임금) [2026. 13. 1. 시행]") == (
         "제5조(임금) [2026. 13. 1. 시행]",
         None,
         None,
     )
-    assert versions.parse("제5조(임금) [2026. 12. 8. 시행]")[1] == "amended"
+    assert versions.split_label("제5조(임금) [2026. 12. 8. 시행]")[1] == "amended"
 
 
 def test_no_sources_no_model_call():

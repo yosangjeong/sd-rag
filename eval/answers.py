@@ -168,7 +168,7 @@ def main() -> None:
                 jllm, DECLINE_SYSTEM, f"Question: {it.question}\n\nAnswer: {ans.text}"
             )
             return row
-        g = it.gold[0]
+        gold = it.gold[0]
         row["citation_hit"] = any(
             overlaps(vars(c), s) for c in ans.citations for s in [*it.gold, *it.also]
         )
@@ -180,27 +180,27 @@ def main() -> None:
         row["correct"] = judge(
             jllm,
             correct_prompt(field_of(it), 3),
-            correct_user_v3(it.question, ref, g.quote, ans.text, sources, today),
+            correct_user_v3(it.question, ref, gold.quote, ans.text, sources, today),
         )
         row["correct_v2"] = judge(
-            jllm, correct_prompt(field_of(it)), correct_user(it.question, ref, g.quote, ans.text)
+            jllm, correct_prompt(field_of(it)), correct_user(it.question, ref, gold.quote, ans.text)
         )
         # judge v4: the v2 prompt with the gold widened to whole articles, split tables and
         # the next article (judges.wide_passage; from the final re-measure on)
-        spans = [(s.start, s.end) for s in [*it.gold, *it.also] if s.doc_id == g.doc_id]
-        passage = wide_passage(client, settings.index, g.doc_id, spans)
+        spans = [(s.start, s.end) for s in [*it.gold, *it.also] if s.doc_id == gold.doc_id]
+        passage = wide_passage(client, settings.index, gold.doc_id, spans)
         row["correct_v4"] = judge(
             jllm, correct_prompt(field_of(it)), correct_user(it.question, ref, passage, ans.text)
         )
-        cited = "\n\n".join(f"[{n}] {s[:2000]}" for n, s in sources)
+        cited_text = "\n\n".join(f"[{n}] {s[:2000]}" for n, s in sources)
         row["grounded"] = judge(
-            jllm, GROUNDED_SYSTEM, f"Answer: {ans.text}\n\nCited sources:\n{cited or '(none)'}"
+            jllm, GROUNDED_SYSTEM, f"Answer: {ans.text}\n\nCited sources:\n{cited_text or '(none)'}"
         )
         return row
 
-    OUT = RESULTS / args.version
-    OUT.mkdir(parents=True, exist_ok=True)
-    names = {
+    out_dir = RESULTS / args.version
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_files = {
         "labor": ("labor_gen_dev2_sample", "labor_real_dev2_unanswerable"),
         "realestate": ("realestate_gen_dev2", "realestate_real_dev2_unanswerable"),
         "mixed_real_dev2": ("mixed_real_dev2", "mixed_real_dev2_unanswerable"),
@@ -210,7 +210,7 @@ def main() -> None:
     def run_all(name: str, items, answerable: bool) -> list[dict]:
         """Each row is appended to the file as it finishes, so an error after hours of
         paid answers loses nothing; --reuse keeps the rows there and runs only the rest."""
-        path = OUT / f"{name}.jsonl"
+        path = out_dir / f"{name}.jsonl"
         done = {}
         if args.reuse and path.exists():
             for line in path.read_text("utf-8").splitlines():
@@ -240,8 +240,8 @@ def main() -> None:
         path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept), "utf-8")
         return rows
 
-    rows = run_all(names[0], test, True)
-    un = run_all(names[1], unanswerable, False)
+    rows = run_all(out_files[0], test, True)
+    un_rows = run_all(out_files[1], unanswerable, False)
 
     def share(rs, key):
         if not rs:
@@ -270,12 +270,12 @@ def main() -> None:
 
     # columns: the whole set, then each part (--set fresh); the supplement stays out of
     # the combined column, as it is reported apart
-    columns = {"Result": (rows, un)}
+    columns = {"Result": (rows, un_rows)}
     if part_of:
         part = lambda r: part_of.get(r["qid"], "")
-        columns = {"generated + real": ([r for r in rows if part(r) != "supplement"], un),
+        columns = {"generated + real": ([r for r in rows if part(r) != "supplement"], un_rows),
                    "generated": ([r for r in rows if part(r) == "generated"], []),
-                   "real": ([r for r in rows if part(r) == "real"], un),
+                   "real": ([r for r in rows if part(r) == "real"], un_rows),
                    "supplement (apart)": ([r for r in rows if part(r) == "supplement"], [])}  # fmt: skip
     table = {name: measures(*v) for name, v in columns.items()}
     labels = [label for label, _ in next(iter(table.values()))]
@@ -287,7 +287,7 @@ def main() -> None:
         "",
         (
             f"{ {'labor': 'Labor test sample', 'realestate': 'Real-estate test', 'fresh': 'Fresh test set'}.get(args.set, 'Held-out real questions') }: {len(rows)} items "
-            f"spread over language and file type; unanswerable: {len(un)} real questions the "
+            f"spread over language and file type; unanswerable: {len(un_rows)} real questions the "
             f"corpus does not answer. Judge: {JUDGE_MODEL} (prompts in eval/answers.py)."
         ),
         "",
@@ -299,7 +299,7 @@ def main() -> None:
         ),
     ]
     summary = f"summary-{args.set}.md"
-    (OUT / summary).write_text("\n".join(lines) + "\n", "utf-8")
+    (out_dir / summary).write_text("\n".join(lines) + "\n", "utf-8")
     print("\n".join(lines))
 
 

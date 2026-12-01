@@ -96,15 +96,15 @@ def run(sqs, s3, deps) -> None:
         r = sqs.receive_message(QueueUrl=settings.upload_queue_url, MaxNumberOfMessages=1,
                                 WaitTimeSeconds=20, VisibilityTimeout=HOLD_S,
                                 AttributeNames=["ApproximateReceiveCount"])  # fmt: skip
-        for m in r.get("Messages", []):
+        for message in r.get("Messages", []):
             if STOPPING.is_set():  # arrived during the long poll: the next task takes it now
-                _retry_in(sqs, m["ReceiptHandle"], 0)
+                _retry_in(sqs, message["ReceiptHandle"], 0)
                 continue
             try:
-                handle(m, sqs, s3, deps)
+                handle(message, sqs, s3, deps)
             except Exception as e:  # noqa: BLE001 - one message must not stop the worker
                 log("error", path="worker", error=f"{type(e).__name__}: {e}"[:500])
-                _retry_in(sqs, m["ReceiptHandle"], 60)
+                _retry_in(sqs, message["ReceiptHandle"], 60)
 
 
 def _retry_in(sqs, receipt: str, seconds: int) -> None:
@@ -152,10 +152,10 @@ def _give_up(deps, job: dict, error: str) -> None:
         stage="", error=error)  # fmt: skip
 
 
-def handle(m: dict, sqs, s3, deps) -> None:
-    job = json.loads(m["Body"])
-    receipt = m["ReceiptHandle"]
-    receives = int(m.get("Attributes", {}).get("ApproximateReceiveCount", "1"))
+def handle(message: dict, sqs, s3, deps) -> None:
+    job = json.loads(message["Body"])
+    receipt = message["ReceiptHandle"]
+    receives = int(message.get("Attributes", {}).get("ApproximateReceiveCount", "1"))
     if receives > MAX_TRIES:  # every try died mid-job (out of memory, task stopped)
         _give_up(deps, job, "처리 도중 작업이 멈췄습니다 (재시도 끝)")
         sqs.delete_message(QueueUrl=settings.upload_queue_url, ReceiptHandle=receipt)

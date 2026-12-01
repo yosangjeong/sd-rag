@@ -122,10 +122,11 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
         deps.store.update_document(user, doc_id, stage=f"embedding {len(chunks)} chunks")
         vectors = deps.embedder.embed([embed_input(c, meta.title) for c in chunks])
         t2 = time.perf_counter()
-        ocr = set(parsed.ocr_pages)
+        ocr_page_set = set(parsed.ocr_pages)
         deps.store.update_document(user, doc_id, stage="indexing")
         bulk_index(deps.client, deps.index,
-                   [to_source(meta, c, v, ocr, owner=user) for c, v in zip(chunks, vectors, strict=True)])  # fmt: skip
+                   [to_source(meta, c, v, ocr_page_set, owner=user)
+                    for c, v in zip(chunks, vectors, strict=True)])  # fmt: skip
         # an earlier try of this file may have indexed more chunks (its OCR read a page
         # differently): those ids would stay searchable next to this result
         _remove_chunks(deps, meta.id, keep=[c.id for c in chunks])
@@ -133,7 +134,7 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
         result = {"status": "done", "stage": "", "doc": meta.id, "chunks": len(chunks),
                   "unread_pages": len(parsed.needs_ocr_pages),  # OCR failed or no text
                   "lang": meta.lang, "file_type": file_type,
-                  "ocr_pages": len(ocr), "ocr_replaced": len(parsed.ocr_replaced_pages),
+                  "ocr_pages": len(ocr_page_set), "ocr_replaced": len(parsed.ocr_replaced_pages),
                   "parse_s": round(t1 - t0, 2), "embed_s": round(t2 - t1, 2),
                   "index_s": round(t3 - t2, 2), "finished": time.time()}  # fmt: skip
     except Exception as e:  # noqa: BLE001 - a bad file must not stop the worker

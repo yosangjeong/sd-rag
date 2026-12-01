@@ -31,7 +31,7 @@ def export(version: str) -> None:
     out = RESULTS / version
     if (out / "human-sheet.csv").exists():  # it may hold an hour or two of hand grading
         raise SystemExit(f"{out / 'human-sheet.csv'} exists: move it away first to export again")
-    rows = {
+    answer_by_qid = {
         r["qid"]: r
         for r in (
             json.loads(x) for x in (out / "mixed_test.jsonl").read_text("utf-8").splitlines() if x
@@ -40,7 +40,7 @@ def export(version: str) -> None:
     texts = doc_texts()
     items = [
         i for s in SETS if (DATA / "eval" / f"{s}.jsonl").exists()
-        for i in load_items(DATA / "eval" / f"{s}.jsonl") if i.qid in rows
+        for i in load_items(DATA / "eval" / f"{s}.jsonl") if i.qid in answer_by_qid
     ]  # fmt: skip
     picked = sample(items, texts, N)
     with (out / "human-sheet.csv").open("w", encoding="utf-8", newline="") as f:
@@ -51,10 +51,10 @@ def export(version: str) -> None:
             d = texts[g.doc_id]
             b = d.block_at(g.start)
             passage = d.text[max(b.start, g.start - 400) : min(b.end, g.end + 400)]
-            w.writerow([it.qid, it.question, rows[it.qid]["answer"], reference(it),
+            w.writerow([it.qid, it.question, answer_by_qid[it.qid]["answer"], reference(it),
                         f"{d.title} > {b.heading or ''}\n{passage}", "", ""])  # fmt: skip
-    key = {it.qid: rows[it.qid]["correct"]["grade"] for it in picked}
-    (out / "human-key.json").write_text(json.dumps(key, indent=1) + "\n", "utf-8")
+    judge_grades = {it.qid: answer_by_qid[it.qid]["correct"]["grade"] for it in picked}
+    (out / "human-key.json").write_text(json.dumps(judge_grades, indent=1) + "\n", "utf-8")
     print(
         f"{len(picked)} items -> {out / 'human-sheet.csv'} (the judge's grades are in human-key.json)"
     )
@@ -62,13 +62,13 @@ def export(version: str) -> None:
 
 def compare(version: str) -> None:
     out = RESULTS / version
-    key = json.loads((out / "human-key.json").read_text("utf-8"))
+    judge_grades = json.loads((out / "human-key.json").read_text("utf-8"))
     with (out / "human-sheet.csv").open(encoding="utf-8") as f:
         human = {r["qid"]: r["human"].strip() for r in csv.DictReader(f)}
     bad = [q for q, g in human.items() if g not in GRADES]
     if bad:
         raise SystemExit(f"grade every row ({', '.join(GRADES)}); missing or unknown: {bad}")
-    pairs = Counter((key[q], human[q]) for q in human)
+    pairs = Counter((judge_grades[q], human[q]) for q in human)
     agree = sum(v for (j, h), v in pairs.items() if j == h)
     lines = [
         f"# Human check of the answer judge ({version})",
@@ -83,7 +83,7 @@ def compare(version: str) -> None:
         *[f"| {j} | " + " | ".join(str(pairs[(j, h)]) for h in GRADES) + " |" for j in GRADES],
         "",
         (
-            f"Judge correct: {sum(1 for g in key.values() if g == 'correct')}; "
+            f"Judge correct: {sum(1 for g in judge_grades.values() if g == 'correct')}; "
             f"human correct: {sum(1 for g in human.values() if g == 'correct')}."
         ),
     ]

@@ -46,7 +46,7 @@ def main() -> None:
             spans = [*it.gold, *it.also]
             future = []
             for g in spans:
-                _, kind, day = versions.parse(heading(g.doc_id, g.start))
+                _, kind, day = versions.split_label(heading(g.doc_id, g.start))
                 future.append(day if kind == "amended" and day > on else None)
             # every gold span is in a version not yet in force on the grading date
             if spans and all(future) and it.qid not in flags["flags"]:

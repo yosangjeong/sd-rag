@@ -57,13 +57,13 @@ def summary(folder: str) -> dict:
     return json.loads(path.read_text("utf-8"))
 
 
-def system_row(s: dict, system: str, folder: str) -> dict:
+def system_summary(summ: dict, system: str, folder: str) -> dict:
     """The summary of `system`: its label with the model suffix and nothing more (a
     "~labor-prompts" variant is another run, not this one)."""
-    keys = [k for k in s if k == system or (k.startswith(system + "~") and k.count("~") == 1)]
+    keys = [k for k in summ if k == system or (k.startswith(system + "~") and k.count("~") == 1)]
     if len(keys) != 1:
-        raise SystemExit(f"{folder}: {system} matches {keys or 'nothing'} in {sorted(s)}")
-    return s[keys[0]]
+        raise SystemExit(f"{folder}: {system} matches {keys or 'nothing'} in {sorted(summ)}")
+    return summ[keys[0]]
 
 
 def f2(x: float) -> str:
@@ -79,40 +79,45 @@ def dollars(x: float) -> str:
     return "0" if round(x, 3) == 0 else f"{x:.3f}"
 
 
-def headline(rows: list[tuple[str, str]]) -> str:
+def headline(sets: list[tuple[str, str]]) -> str:
     """hit@10 / MRR of the served system against plain hybrid search, per set."""
     out = ["| Set | Questions | Served | Hybrid (BM25 + vectors) |", "|---|---|---|---|"]
-    for label, folder in rows:
-        s = summary(folder)
-        a, h = system_row(s, SERVED, folder)["all=all"], system_row(s, HYBRID, folder)["all=all"]
-        out.append(f"| {label} | {a['n']} | **{f2(a['span_hit@10'])} / {f2(a['span_mrr'])}** "
-                   f"| {f2(h['span_hit@10'])} / {f2(h['span_mrr'])} |")  # fmt: skip
+    for label, folder in sets:
+        summ = summary(folder)
+        served = system_summary(summ, SERVED, folder)["all=all"]
+        hybrid = system_summary(summ, HYBRID, folder)["all=all"]
+        out.append(f"| {label} | {served['n']} "
+                   f"| **{f2(served['span_hit@10'])} / {f2(served['span_mrr'])}** "
+                   f"| {f2(hybrid['span_hit@10'])} / {f2(hybrid['span_mrr'])} |")  # fmt: skip
     return "\n".join(out)
 
 
 def ablation(folder: str) -> str:
-    s = summary(folder)
+    summ = summary(folder)
     out = ["| Chunking | Search | hit@1 | hit@10 | MRR | nDCG@10 | p50 | $/query |",
            "|---|---|---|---|---|---|---|---|"]  # fmt: skip
     for chunking, search, system in ABLATION:
-        a = system_row(s, system, folder)["all=all"]
-        cells = [f2(a["span_hit@1"]), f2(a["span_hit@10"]), f2(a["span_mrr"]), f2(a["span_ndcg10"])]
+        overall = system_summary(summ, system, folder)["all=all"]
+        cells = [f2(overall["span_hit@1"]), f2(overall["span_hit@10"]), f2(overall["span_mrr"]),
+                 f2(overall["span_ndcg10"])]  # fmt: skip
         if system == SERVED:
             cells = [f"**{c}**" for c in cells]
         out.append(f"| {chunking} | {search} | " + " | ".join(cells)
-                   + f" | {p50(a['latency_ms_p50'])} | {dollars(a['cost_usd_per_query'])} |")  # fmt: skip
+                   + f" | {p50(overall['latency_ms_p50'])}"
+                   + f" | {dollars(overall['cost_usd_per_query'])} |")  # fmt: skip
     return "\n".join(out)
 
 
 def slices(folder: str) -> str:
     """hit@10 / MRR by slice, hybrid against served; slices the set has no item of are left out."""
-    s = summary(folder)
-    h, a = system_row(s, HYBRID, folder), system_row(s, SERVED, folder)
+    summ = summary(folder)
+    hybrid, served = system_summary(summ, HYBRID, folder), system_summary(summ, SERVED, folder)
     out = ["| Slice | n | hybrid | served |", "|---|---|---|---|"]
     for key, label in SLICES:
-        if key in a:
-            out.append(f"| {label} | {a[key]['n']} | {f2(h[key]['span_hit@10'])} / {f2(h[key]['span_mrr'])} "
-                       f"| {f2(a[key]['span_hit@10'])} / {f2(a[key]['span_mrr'])} |")  # fmt: skip
+        if key in served:
+            out.append(f"| {label} | {served[key]['n']} "
+                       f"| {f2(hybrid[key]['span_hit@10'])} / {f2(hybrid[key]['span_mrr'])} "
+                       f"| {f2(served[key]['span_hit@10'])} / {f2(served[key]['span_mrr'])} |")  # fmt: skip
     return "\n".join(out)
 
 
@@ -120,11 +125,11 @@ def agent(folders: list[tuple[str, str]]) -> str:
     """The served agent mode against the basic mode, per set."""
     out = ["| Set | System | hit@1 | hit@10 | MRR | p50 | $/query |", "|---|---|---|---|---|---|---|"]
     for label, folder in folders:
-        s = summary(folder)
+        summ = summary(folder)
         for i, (name, system) in enumerate((("basic", SERVED), ("**agent on the wide pool** (served agent mode)", AGENT))):
-            a = system_row(s, system, folder)["all=all"]
-            out.append(f"| {label if i == 0 else ''} | {name} | {f2(a['span_hit@1'])} | {f2(a['span_hit@10'])} "
-                       f"| {f2(a['span_mrr'])} | {p50(a['latency_ms_p50'])} | {dollars(a['cost_usd_per_query'])} |")  # fmt: skip
+            overall = system_summary(summ, system, folder)["all=all"]
+            out.append(f"| {label if i == 0 else ''} | {name} | {f2(overall['span_hit@1'])} | {f2(overall['span_hit@10'])} "
+                       f"| {f2(overall['span_mrr'])} | {p50(overall['latency_ms_p50'])} | {dollars(overall['cost_usd_per_query'])} |")  # fmt: skip
     return "\n".join(out)
 
 

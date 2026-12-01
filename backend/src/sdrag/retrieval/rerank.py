@@ -62,12 +62,12 @@ class LlmReranker:
             blocks.append(f'<passage n="{n}" title="{attr(head)}">\n{text}\n</passage>')
         user = f"Question: {question}\n\nPassages:\n\n" + "\n\n".join(blocks)
         reply = self.chat.complete(RERANK_SYSTEM, user, max_tokens=self.max_tokens)
-        out = parse_json(reply.text)
+        parsed = parse_json(reply.text)
         order = (
-            out.get("ranking", [])
-            if isinstance(out, dict)
-            else out
-            if isinstance(out, list)
+            parsed.get("ranking", [])
+            if isinstance(parsed, dict)
+            else parsed
+            if isinstance(parsed, list)
             else []
         )
         if not isinstance(order, list):  # {"ranking": 5} or {"ranking": "3,1"}: not a list
@@ -75,17 +75,17 @@ class LlmReranker:
         if not order:  # cut off by max_tokens, or prose: the numbers it did write still count
             m = re.search(r'"ranking"\s*:\s*\[([^\]]*)', reply.text)
             order = re.findall(r"\d+", m.group(1)) if m else []
-        seen: list[int] = []
+        ranked: list[int] = []
         for n in order:
             if isinstance(n, str) and n.strip().isdigit():  # "3" as well as 3
                 n = int(n)
-            if type(n) is int and 1 <= n <= len(hits) and n - 1 not in seen:  # not True
-                seen.append(n - 1)
-        if not seen:  # no usable ranking: the first-stage order stands; say so in the logs
+            if type(n) is int and 1 <= n <= len(hits) and n - 1 not in ranked:  # not True
+                ranked.append(n - 1)
+        if not ranked:  # no usable ranking: the first-stage order stands; say so in the logs
             log("rerank_fallback", candidates=len(hits), stop_reason=reply.stop_reason,
                 reply=reply.text[:200])  # fmt: skip
-        rest = [i for i in range(len(hits)) if i not in seen]  # unranked keep their order
-        return [hits[i] for i in seen + rest]
+        rest = [i for i in range(len(hits)) if i not in ranked]  # unranked keep their order
+        return [hits[i] for i in ranked + rest]
 
 
 def _terms(text: str) -> set[str]:

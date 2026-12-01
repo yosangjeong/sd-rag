@@ -100,9 +100,10 @@ class SearchAgent:
         method = METHODS.get(args.get("method"), "hybrid")
         lang = args.get("language")
         langs = [lang] if lang in ("ko", "en") else None
-        docs = [d for d in args.get("documents") or [] if isinstance(d, str)] or None
+        doc_ids = [d for d in args.get("documents") or [] if isinstance(d, str)] or None
         query = str(args.get("query", ""))
-        hits = getattr(self.searcher, method)(query, RESULTS_PER_SEARCH, langs=langs, doc_ids=docs)
+        search = getattr(self.searcher, method)
+        hits = search(query, RESULTS_PER_SEARCH, langs=langs, doc_ids=doc_ids)
         if query not in self.searcher.last_queries:  # the reranker picks long passages'
             self.searcher.last_queries.append(query)  # windows by these (service.ask)
         out = []
@@ -116,22 +117,22 @@ class SearchAgent:
     def run(self, question: str) -> AgentResult:
         messages = [{"role": "user", "content": [{"text": f"Question: {question}"}]}]
         found: dict[str, Hit] = {}  # chunk id -> hit, in order first seen
-        res = AgentResult([], [])
+        result = AgentResult([], [])
         t0 = time.monotonic()
         for _ in range(MAX_STEPS + 1):
             if time.monotonic() - t0 > TIME_BUDGET_S:  # leave the answer step its time
-                res.steps.append({"tool": "time_limit", "input": {}})
+                result.steps.append({"tool": "time_limit", "input": {}})
                 break
-            r = self.client.converse(
+            response = self.client.converse(
                 modelId=self.model_id,
                 system=[{"text": SYSTEM}],
                 messages=messages,
                 toolConfig=TOOLS,
                 inferenceConfig={"maxTokens": 1500, "temperature": 0.0},
             )
-            res.input_tokens += r["usage"]["inputTokens"]
-            res.output_tokens += r["usage"]["outputTokens"]
-            msg = r["output"]["message"]
+            result.input_tokens += response["usage"]["inputTokens"]
+            result.output_tokens += response["usage"]["outputTokens"]
+            msg = response["output"]["message"]
             messages.append(msg)
             uses = [c["toolUse"] for c in msg["content"] if "toolUse" in c]
             if not uses:
@@ -139,15 +140,15 @@ class SearchAgent:
             results = []
             for u in uses:
                 name, args = u["name"], u.get("input") or {}
-                res.steps.append({"tool": name, "input": args})
+                result.steps.append({"tool": name, "input": args})
                 if name == "finish":
                     ids = [
                         i for i in args.get("chunk_ids", []) if isinstance(i, str) and i in found
                     ]
-                    res.picked = list(dict.fromkeys(ids))  # one id twice was two sources
-                    res.finished = True
+                    result.picked = list(dict.fromkeys(ids))  # one id twice was two sources
+                    result.finished = True
                     break
-                if len(res.steps) > MAX_STEPS:
+                if len(result.steps) > MAX_STEPS:
                     content = {"error": "step limit reached; call finish now"}
                 elif name == "search":
                     try:
@@ -160,19 +161,19 @@ class SearchAgent:
                     content = {"error": f"unknown tool {name}"}
                 results.append({"toolResult": {"toolUseId": u["toolUseId"],
                                                 "content": [{"json": content}]}})  # fmt: skip
-            if res.finished:
+            if result.finished:
                 break
             messages.append({"role": "user", "content": results})
-        rest = [h for cid, h in found.items() if cid not in res.picked]
-        res.hits = [found[c] for c in res.picked] + rest
-        return res
+        rest = [h for cid, h in found.items() if cid not in result.picked]
+        result.hits = [found[c] for c in result.picked] + rest
+        return result
 
 
-def add_agent_hits(pool: list[Hit], found: list[Hit], extra: int = 20) -> list[Hit]:
+def add_agent_hits(pool: list[Hit], agent_hits: list[Hit], extra: int = 20) -> list[Hit]:
     """The agent's candidates on top of the basic mode's wide pool: the pool in its own
     order, then up to `extra` chunks the agent found that the pool lacks. Measured
     2026-11-16: the agent alone ranked below the basic mode, which already does what the
     agent was best at (searching again in the statute's terms); this way the agent can
     only add to that pool."""
     have = {h.chunk_id for h in pool}
-    return pool + [h for h in found if h.chunk_id not in have][:extra]
+    return pool + [h for h in agent_hits if h.chunk_id not in have][:extra]

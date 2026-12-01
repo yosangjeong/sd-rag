@@ -33,7 +33,7 @@ def ask(client: httpx.Client, question: str, mode: str) -> dict:
     """Seconds from sending to each event, and the server's own total."""
     t0 = time.perf_counter()
     at: dict[str, float] = {}
-    done = None
+    final_event = None
     with client.stream("POST", "/api/chat/stream", json={"message": question, "mode": mode}) as r:
         r.raise_for_status()
         for line in r.iter_lines():
@@ -47,13 +47,14 @@ def ask(client: httpx.Client, question: str, mode: str) -> dict:
             elif kind == "delta":
                 at.setdefault("first_text", t)
             elif kind == "done":
-                at["done"], done = t, e
+                at["done"], final_event = t, e
             elif kind == "error":
                 return {"error": e.get("error", ""), "request_id": e.get("request_id"), "at": at}
-    if done is None:
+    if final_event is None:
         return {"error": "stream ended without a result", "at": at}
-    return {"at": at, "server_s": round(done["latency_ms"] / 1000, 2), "mode": done.get("mode"),
-            "citations": len(done.get("citations", []))}  # fmt: skip
+    return {"at": at, "server_s": round(final_event["latency_ms"] / 1000, 2),
+            "mode": final_event.get("mode"),
+            "citations": len(final_event.get("citations", []))}  # fmt: skip
 
 
 def main() -> None:

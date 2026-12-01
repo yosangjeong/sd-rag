@@ -129,16 +129,16 @@ def ensure_index(client: OpenSearch, name: str, dims: int) -> None:
 PUBLIC = "public"
 
 
-def to_source(doc: DocInfo, chunk: Chunk, vector: list[float], ocr_pages: set[int],
+def to_source(meta: DocInfo, chunk: Chunk, vector: list[float], ocr_pages: set[int],
               owner: str = PUBLIC) -> dict:  # fmt: skip
     return {
         "chunk_id": chunk.id,
-        "doc_id": doc.id,
+        "doc_id": meta.id,
         "owner": owner,
-        "title": doc.title,
+        "title": meta.title,
         "heading": chunk.heading,
-        "lang": doc.lang,
-        "file_type": doc.file_type,
+        "lang": meta.lang,
+        "file_type": meta.file_type,
         "kind": chunk.kind,
         # any OCR'd page in the chunk: one starting on a text page may run onto a scan
         "ocr": bool(chunk.page_start)
@@ -151,7 +151,7 @@ def to_source(doc: DocInfo, chunk: Chunk, vector: list[float], ocr_pages: set[in
         "start": chunk.start,
         "end": chunk.end,
         "text": chunk.text,
-        "search_text": embed_input(chunk, doc.title),
+        "search_text": embed_input(chunk, meta.title),
         "embedding": vector,
     }
 

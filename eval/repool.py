@@ -79,9 +79,9 @@ def candidates(set_name: str, qid: str, item, depth: int,
     or also. The index comes with the id: "doc#12" is a different passage in the per-article
     and the fixed-window index."""
     seen, out = set(), []
-    for file_name, rows in rows_by_file.items():
+    for file_name, row_by_qid in rows_by_file.items():
         index = file_name.split("~")[0].removesuffix(".jsonl").split("@")[1]
-        r = rows.get(qid)
+        r = row_by_qid.get(qid)
         for h in (r or {}).get("retrieved", [])[:depth]:
             key = (index, h["chunk_id"])
             rel = [*item.gold, *item.also]
@@ -115,7 +115,7 @@ def main() -> None:
             raise SystemExit(f"not run yet, nothing pooled: {lost}")
     client = OpenSearch(hosts=[settings.opensearch_url], timeout=60)
     texts = doc_texts()
-    judge = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)
+    judge_chat = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)
     confirmer = CachedChat(BedrockChat(CONFIRM_MODEL, settings.aws_region), LLM_CACHE)
 
     def chunk(key: tuple[str, str]) -> dict:
@@ -140,25 +140,26 @@ def main() -> None:
         todo = [
             (it, candidates(name, it.qid, it, args.depth, rows_by_file)) for it in items if it.gold
         ]
-        n = sum(len(c) for _, c in todo)
+        n_candidates = sum(len(c) for _, c in todo)
         print(
-            f"{name}: {len(items)} items, {len(pooled)} systems pooled, {n} candidates", flush=True
+            f"{name}: {len(items)} items, {len(pooled)} systems pooled, {n_candidates} candidates",
+            flush=True,
         )
         if args.dry_run:
             continue
 
         def judge_one(job):
-            it, cids = job
-            if not cids:
+            it, keys = job
+            if not keys:
                 return it, []
-            cands = [c for c in (chunk(x) for x in cids) if c]
+            cands = [c for c in (chunk(x) for x in keys) if c]
             if not cands:
                 return it, []
             # a real question has no reference answer: its gold quote stands in, as in
             # finalize_qa.py's do_real
             ref = it.meta.get("check_answer") or it.meta.get("answer") or it.gold[0].quote
             probe = replace(it, meta=it.meta | {"check_answer": ref})
-            found, _ = judge_generated(judge, texts, probe, cands)
+            found, _ = judge_generated(judge_chat, texts, probe, cands)
             return it, [g for g in found if confirm(confirmer, it.question, ref, g, texts)]
 
         with ThreadPoolExecutor(args.workers) as ex:
@@ -178,7 +179,7 @@ def main() -> None:
                 added += len(new)
                 with_new += 1
         save_items(path, items)
-        log[name] = {"candidates": n, "added": added,
+        log[name] = {"candidates": n_candidates, "added": added,
                      "items_with_new_also": with_new}  # fmt: skip
         print(f"  added {added} also-spans", flush=True)
 

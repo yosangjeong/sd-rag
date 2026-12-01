@@ -42,7 +42,14 @@ from botocore.config import Config
 from ocr_bench import BENCH, PAGES, PROFILES, norm, out_path, scan_path
 from rapidfuzz.distance import Levenshtein
 
-from sdrag.ingest.ocr import _children, jpeg, layout_text, missing_share, render_page, table_rows
+from sdrag.ingest.ocr import (
+    _children,
+    jpeg,
+    layout_text,
+    missing_share,
+    render_page,
+    textract_tables,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = BENCH / "textract-raw"
@@ -80,7 +87,7 @@ def texts(resp: dict) -> dict[str, str]:
     blocks = {b["Id"]: b for b in resp["Blocks"]}
     lines = [b for b in resp["Blocks"] if b["BlockType"] == "LINE"]
     plain = "\n".join(b["Text"] for b in lines)
-    word_table, tables = table_rows(blocks, resp)  # words inside each table, the table as rows
+    word_table, tables = textract_tables(blocks, resp)  # words inside each table, the table as rows
 
     out, placed = [], set()
     for b in lines:

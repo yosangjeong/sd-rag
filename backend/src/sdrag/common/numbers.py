@@ -34,16 +34,19 @@ _ONES = {
     "seventy": 70, "eighty": 80, "ninety": 90,
 }  # fmt: skip
 _WORD_SCALES = {"hundred": 100, "thousand": 1000, "million": 10**6, "billion": 10**9}
-_HALVES = {"one-half": 0.5, "onehalf": 0.5, "half": 0.5, "one-third": 1 / 3, "two-thirds": 2 / 3,
-           "one-quarter": 0.25, "one-fourth": 0.25, "three-fourths": 0.75}  # fmt: skip
+_FRACTION_WORDS = {"one-half": 0.5, "onehalf": 0.5, "half": 0.5, "one-third": 1 / 3,
+                   "two-thirds": 2 / 3, "one-quarter": 0.25, "one-fourth": 0.25,
+                   "three-fourths": 0.75}  # fmt: skip
 _WORD = "|".join(sorted([*_ONES, *_WORD_SCALES], key=len, reverse=True))
 # a run of number words: "two thousand two hundred and forty", "twenty-six", "one and one-half"
 RE_WORDS = re.compile(
     rf"\b(?:{_WORD})(?:(?:[\s-]+|\s+and\s+)(?:one-half|onehalf|{_WORD}))*\b",
     re.IGNORECASE,
 )
-RE_HALF = re.compile(r"\b(?:one-half|onehalf|one-third|two-thirds|one-quarter|one-fourth|three-fourths)\b",
-                     re.IGNORECASE)  # fmt: skip
+RE_FRACTION_WORD = re.compile(
+    r"\b(?:one-half|onehalf|one-third|two-thirds|one-quarter|one-fourth|three-fourths)\b",
+    re.IGNORECASE,
+)
 # "100분의 25", "1천분의 2" (1/500), "1분의 100" (x100)
 # each scale word may carry digits before it; one way to read any string (no nested
 # optional digit runs, which made a long "1천1천1천..." take exponential time), at most 6.
@@ -128,7 +131,7 @@ def _num(s: str) -> float:
     return float(s.replace(",", ""))
 
 
-def _words(s: str) -> float | None:
+def _word_number_value(s: str) -> float | None:
     """Value of an English number phrase: "two thousand two hundred and forty" -> 2240,
     "one and one-half" -> 1.5."""
     total, cur, frac, seen = 0, 0, 0.0, False
@@ -164,7 +167,7 @@ def korean_amount(s: str) -> float:
     return total
 
 
-def _kind(unit: str) -> str:
+def _unit_kind(unit: str) -> str:
     u = unit.lower().rstrip("s")
     return _UNIT_KIND.get(unit, u if u in _CONVERT else "")
 
@@ -203,11 +206,11 @@ def source_values(text: str) -> tuple[set[float], set[float]]:
             else round(v, 6)
         )
     for m in RE_WORDS.finditer(text):
-        v = _words(m.group())
+        v = _word_number_value(m.group())
         if v is not None:
             vals.add(round(v, 6))
-    for m in RE_HALF.finditer(text):
-        vals.add(round(_HALVES[m.group().lower()], 6))
+    for m in RE_FRACTION_WORD.finditer(text):
+        vals.add(round(_FRACTION_WORDS[m.group().lower()], 6))
     return vals, ratios
 
 
@@ -237,19 +240,19 @@ def figures(text: str) -> list[tuple[str, list[float], bool]]:
         raw = m.group("num")
         if raw[0].isalpha() and rest[: m.start()].rstrip()[-1:].isdigit():
             continue  # "million won" of "1.5 million won", read by RE_FIGURE
-        v = _words(raw) if raw[0].isalpha() else _num(raw)
+        v = _word_number_value(raw) if raw[0].isalpha() else _num(raw)
         if v is None:
             continue
         unit = re.sub(r"\s", "", m.group("unit"))
         scale = (m.groupdict().get("scale") or "").strip().lower()
         if scale:
             v *= _AMOUNT_MULTIPLIERS[scale]
-        elif v == 1 and _kind(unit):
+        elif v == 1 and _unit_kind(unit):
             continue  # "1일 8시간", "1년마다", "per day": a rate, not a period
         if unit.lower() in ("%", "퍼센트") or unit.lower().startswith("per"):
             cands = [v, v / 100]
         else:
-            cands = [v] + [v * f for f in _CONVERT.get(_kind(unit), [])]
+            cands = [v] + [v * f for f in _CONVERT.get(_unit_kind(unit), [])]
         out.append((m.group().strip(), [round(c, 6) for c in cands], False))
     return out
 

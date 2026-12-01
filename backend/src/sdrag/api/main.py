@@ -203,7 +203,7 @@ def _finish(deps, user: str, body: ChatIn, request_id: str, reply) -> dict:
     log("audit", action="search", request_id=request_id, user=user_hash(user),
         documents=sorted({c["doc_id"] for c in citations}))  # fmt: skip
     now = time.time()
-    conv = deps.store.add_message(
+    conv_id = deps.store.add_message(
         user, body.conversation_id, {"role": "user", "text": body.message, "ts": now}
     )
     msg = {"role": "assistant", "text": reply.answer.text, "citations": citations,
@@ -212,8 +212,8 @@ def _finish(deps, user: str, body: ChatIn, request_id: str, reply) -> dict:
            # the chips the page shows under an answer, kept for a reopened conversation
            "latency_ms": round(reply.latency_ms),
            "searched": reply.question if reply.question not in ("", body.message) else None}  # fmt: skip
-    deps.store.add_message(user, conv, msg)
-    return {"conversation_id": conv, "answer": reply.answer.text, "citations": citations,
+    deps.store.add_message(user, conv_id, msg)
+    return {"conversation_id": conv_id, "answer": reply.answer.text, "citations": citations,
             "unchecked_figures": reply.answer.unchecked_figures,
             "mode": reply.mode, "latency_ms": round(reply.latency_ms), "steps": reply.steps,
             "searched": reply.question,
@@ -270,13 +270,13 @@ def chat_stream(body: ChatIn, request: Request, user: str = Depends(current_user
     def lines():
         while True:
             try:
-                e = events.get(timeout=10)
+                event = events.get(timeout=10)
             except queue.Empty:  # a keep-alive while the searches run
                 yield b'{"type": "ping"}\n'
                 continue
-            if e is done:
+            if event is done:
                 return
-            yield (json.dumps(e, ensure_ascii=False, default=str) + "\n").encode()
+            yield (json.dumps(event, ensure_ascii=False, default=str) + "\n").encode()
 
     return StreamingResponse(lines(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})  # fmt: skip
@@ -389,16 +389,16 @@ def upload(files: list[UploadFile], request: Request, user: str = Depends(curren
             rejected.append({"file": name, "reason": f"daily limit of {MAX_DAY_FILES} files"})
             continue
         try:
-            r = _accept(deps, user, f, name, have, request)
+            outcome = _accept(deps, user, f, name, have, request)
         except Exception as e:  # noqa: BLE001 - one file's failure must not fail the batch
             log("error", request_id=request.state.request_id, path="upload",
                 error=f"{type(e).__name__}: {e}"[:300])  # fmt: skip
-            r = {"file": name, "reason": "could not be saved, try again"}
-        if "id" in r:
-            accepted.append(r)
+            outcome = {"file": name, "reason": "could not be saved, try again"}
+        if "id" in outcome:
+            accepted.append(outcome)
             left -= 1
         else:
-            rejected.append(r)
+            rejected.append(outcome)
     if accepted:
         # the page sends a selection 10 files a request: wake for all of this user's files
         # still waiting, or every request asks for one worker and the second waits for the

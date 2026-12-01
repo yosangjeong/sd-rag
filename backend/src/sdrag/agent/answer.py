@@ -85,7 +85,7 @@ def version_status(heading: str, today: dt.date) -> tuple[str, str]:
     an amended article (common/versions.py) is in force on `today`. Decided here, not by
     the model: asked to compare the dates itself, it called a version taking effect in
     two weeks the current law."""
-    base, kind, day = versions.parse(heading)
+    base, kind, day = versions.split_label(heading)
     if kind == "amended":
         status = (f"in force today (since {day})" if today >= day
               else f"not in force today (amended version, takes effect {day})")  # fmt: skip
@@ -179,31 +179,33 @@ def answer(chat, question: str, hits: list[Hit], max_tokens: int = 1200,
     user = (f"Today is {today.isoformat()}.\n\nSources:\n\n{source_block(hits, today, lang == "English")}\n\n"
             f"Question: {question}\n\nAnswer in {lang}.")  # fmt: skip
     if on_event is None:
-        c = chat.complete(SYSTEM, user, max_tokens=max_tokens)
+        reply = chat.complete(SYSTEM, user, max_tokens=max_tokens)
     else:
-        c = chat.complete(SYSTEM, user, max_tokens=max_tokens,
-                          on_delta=lambda t: on_event({"type": "delta", "text": t}))  # fmt: skip
-    text, citations = _cited(strip_think(c.text), hits)
-    tokens = [c.input_tokens, c.output_tokens]
-    bad = _unsupported(question, text, citations, hits)
-    first = bad
-    if bad:
+        reply = chat.complete(
+            SYSTEM, user, max_tokens=max_tokens,
+            on_delta=lambda t: on_event({"type": "delta", "text": t}))  # fmt: skip
+    text, citations = _cited(strip_think(reply.text), hits)
+    tokens = [reply.input_tokens, reply.output_tokens]
+    unsupported = _unsupported(question, text, citations, hits)
+    first_unsupported = unsupported
+    if unsupported:
         # one rewrite, told which figures: the model copied "1분의 100" as "100분의 100"
         # and "150만원" as "150,000 won" (v7 answer run), each time with the right
         # figure in front of it
         again = (f"{user}\n\nYour previous answer:\n{text}\n\nThese figures in it are not in "
-                 f"the sources it cites: {', '.join(bad)}. Check every figure against the sources "
-                 "and write the whole answer again, giving each figure as the sources state it.")  # fmt: skip
+                 f"the sources it cites: {', '.join(unsupported)}. Check every figure against the "
+                 "sources and write the whole answer again, giving each figure as the sources "
+                 "state it.")  # fmt: skip
         if on_event is not None:
             on_event({"type": "rewrite"})
-        c = chat.complete(SYSTEM, again, max_tokens=max_tokens)
-        text, citations = _cited(strip_think(c.text), hits)
-        tokens = [tokens[0] + c.input_tokens, tokens[1] + c.output_tokens]
-        bad = _unsupported(question, text, citations, hits)
+        reply = chat.complete(SYSTEM, again, max_tokens=max_tokens)
+        text, citations = _cited(strip_think(reply.text), hits)
+        tokens = [tokens[0] + reply.input_tokens, tokens[1] + reply.output_tokens]
+        unsupported = _unsupported(question, text, citations, hits)
     text, citations = renumber(text, citations)
     text = no_but_right_to_yes(yes_not_to_no(text))
     sources = [_citation(n, h) for n, h in enumerate(hits, 1)]
-    return Answer(text, citations, sources, tokens[0], tokens[1], bad, first)
+    return Answer(text, citations, sources, tokens[0], tokens[1], unsupported, first_unsupported)
 
 
 # "Yes, employers do not owe ..." for "Do employers owe ...?": the answer model opens a

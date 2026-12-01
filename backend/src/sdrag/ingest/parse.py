@@ -43,7 +43,7 @@ from lxml import etree
 from pypdf import PdfReader
 
 from sdrag.common import versions
-from sdrag.ingest.ocr import OcrEngine, ocr_pages, split_markdown
+from sdrag.ingest.ocr import OcrEngine, split_markdown, transcribe_pages
 
 # pypdf logs a fontTools warning for every CFF font it meets (1,500 lines for our
 # US PDFs); text extraction is unaffected
@@ -128,7 +128,7 @@ class HeadingTracker:
     """Remember the current article / annex while walking a statute in reading order."""
 
     def __init__(self) -> None:
-        self.article: str | None = None
+        self.heading: str | None = None
         self.annex: str | None = None
         self.in_addenda = False
         self.fr_part: str | None = None  # current "I." part, parent of "A." headings
@@ -140,7 +140,7 @@ class HeadingTracker:
         m = RE_ANNEX.search(head)
         if m and head.startswith(("[별표", "■")):
             # annexes follow the addenda in a statute: what comes after is not 부칙
-            self.annex, self.article, self.in_addenda = re.sub(r"\s+", " ", m.group(0)), None, False
+            self.annex, self.heading, self.in_addenda = re.sub(r"\s+", " ", m.group(0)), None, False
             return True
         return False
 
@@ -148,7 +148,7 @@ class HeadingTracker:
         if self.update_annex(text):
             return
         if RE_ADDENDA.match(text):
-            self.annex, self.in_addenda, self.article = None, True, "부칙"
+            self.annex, self.in_addenda, self.heading = None, True, "부칙"
             return
         m = RE_ARTICLE.match(text)
         if m:
@@ -156,7 +156,7 @@ class HeadingTracker:
             # without the reset every later block kept the annex's heading
             article = re.sub(r"\s+", "", m.group(1)) + m.group(2)
             self.annex = None
-            self.article = f"부칙 {article}" if self.in_addenda else article
+            self.heading = f"부칙 {article}" if self.in_addenda else article
             return
         if self.annex is not None:  # annex body: its numbered items are not headings
             return
@@ -168,21 +168,21 @@ class HeadingTracker:
                 if not RE_OPEN_END.search(title) or not nxt.strip():
                     break
                 title = title.rstrip("-") + ("" if title.endswith("-") else " ") + nxt.strip()
-            self.article = f"§ {m.group(1)} {title.rstrip('-').strip()}"
+            self.heading = f"§ {m.group(1)} {title.rstrip('-').strip()}"
             return
         m = RE_FR_LABEL.match(lines[0])
         if m:
             if m.group(1) == "AGENCY":  # a new notice starts; FR pages hold several
                 self.fr_part = None
-            self.article = m.group(1)
+            self.heading = m.group(1)
             return
         m = _fr_part(lines[0])
         if m:
             label = f"{m.group(1)}. {m.group(2)}"
             if re.fullmatch(r"[IVX]+", m.group(1)):
-                self.fr_part = self.article = label
+                self.fr_part = self.heading = label
             else:
-                self.article = f"{self.fr_part} / {label}" if self.fr_part else label
+                self.heading = f"{self.fr_part} / {label}" if self.fr_part else label
 
     def outline(self, text: str, level: int) -> None:
         """A heading marked by the document's own styles (DOCX "Heading 2", "Title"),
@@ -191,11 +191,11 @@ class HeadingTracker:
         self.annex, self.in_addenda = None, False
         self.outline_path = self.outline_path[: max(level - 1, 0)]
         self.outline_path.append(re.sub(r"\s+", " ", text)[:100])
-        self.article = " / ".join(self.outline_path)
+        self.heading = " / ".join(self.outline_path)
 
     @property
     def current(self) -> str | None:
-        return self.annex or self.article
+        return self.annex or self.heading
 
 
 def table_text(rows: list[list[str]]) -> str:
@@ -270,14 +270,14 @@ def parse_hwpx(path: Path) -> ParsedDocument:
         except (etree.XMLSyntaxError, zipfile.BadZipFile, EOFError, zlib.error) as e:
             # a cut or damaged section; the raw lxml / zip error meant nothing to the user
             raise UnreadableFile("파일이 손상되어 읽을 수 없습니다 (HWPX 본문 오류)") from e
-    heads = HeadingTracker()
+    tracker = HeadingTracker()
 
     def add(kind, text, rows=None):
         if kind == "text":
-            heads.update(text)
+            tracker.update(text)
         else:  # annex titles often sit in the first row of the annex's table
-            heads.update_annex(" ".join(rows[0]))
-        doc.blocks.append(Block(kind, text, len(doc.blocks), heading=heads.current, rows=rows))
+            tracker.update_annex(" ".join(rows[0]))
+        doc.blocks.append(Block(kind, text, len(doc.blocks), heading=tracker.current, rows=rows))
 
     def walk(paragraphs):
         for p in paragraphs:
@@ -404,11 +404,11 @@ def _ancestors(el, stop):
 def parse_docx(path: Path) -> ParsedDocument:
     doc = ParsedDocument(str(path), "docx")
     try:
-        d = Document(str(path))
+        docx = Document(str(path))
     except (etree.XMLSyntaxError, zipfile.BadZipFile, EOFError, zlib.error, KeyError) as e:
         # damaged XML or a missing part; the raw error type meant nothing to the user
         raise UnreadableFile("파일이 손상되어 읽을 수 없습니다 (DOCX 본문 오류)") from e
-    heads = HeadingTracker()
+    tracker = HeadingTracker()
 
     def walk(container_el, parent):
         for el in container_el.iterchildren():
@@ -420,12 +420,12 @@ def parse_docx(path: Path) -> ParsedDocument:
                 para = Paragraph(el, parent)
                 text = _docx_para_text(el).strip()
                 if text:
-                    heads.update(text)
+                    tracker.update(text)
                     # a styled heading closes an open annex, unless it is the annex's own title
                     level = _docx_heading_level(para)
-                    if level is not None and not heads.update_annex(text):
-                        heads.outline(text, level)
-                    doc.blocks.append(Block("text", text, len(doc.blocks), heading=heads.current))
+                    if level is not None and not tracker.update_annex(text):
+                        tracker.outline(text, level)
+                    doc.blocks.append(Block("text", text, len(doc.blocks), heading=tracker.current))
             elif el.tag == f"{W}tbl":
                 table = Table(el, parent)
                 if all(len(tr.findall(f"{W}tc")) == 1 for tr in el.findall(f"{W}tr")):
@@ -444,14 +444,18 @@ def parse_docx(path: Path) -> ParsedDocument:
                     rows.append(cells)
                 if not any(c.strip() for r in rows for c in r):  # an empty table, as in HWPX
                     continue
-                heads.update_annex(" ".join(rows[0]))
+                tracker.update_annex(" ".join(rows[0]))
                 doc.blocks.append(
                     Block(
-                        "table", table_text(rows), len(doc.blocks), heading=heads.current, rows=rows
+                        "table",
+                        table_text(rows),
+                        len(doc.blocks),
+                        heading=tracker.current,
+                        rows=rows,
                     )
                 )
 
-    walk(d.element.body, d)
+    walk(docx.element.body, docx)
     return doc
 
 
@@ -860,20 +864,22 @@ def _plumber(path: Path):
         raise UnreadableFile(f"손상되었거나 끝까지 받지 못한 PDF입니다 ({type(e).__name__})") from e
 
 
-def _pdf_page(i, orig, text, page, blank, rotated, doc) -> list[tuple[str, object]] | None:
+def _pdf_page(
+    i, raw_text, clean_text, page, ocr_candidates, rotated, doc
+) -> list[tuple[str, object]] | None:
     """One page's parts for parse_pdf, or None for a page with no text (recorded)."""
-    if not orig.strip() or (i in blank and i not in doc.ocr_pages):
+    if not raw_text.strip() or (i in ocr_candidates and i not in doc.ocr_pages):
         doc.needs_ocr_pages.append(i)  # no text, or OCR failed on it
         return None
     if i in doc.ocr_pages:
-        return split_markdown(text)
+        return split_markdown(clean_text)
     # a turned page: pdfplumber's boxes come back in unturned coordinates and the
     # table and column logic garbled the text; pypdf's text reads it in order
     tables = [] if i in rotated else _pdf_tables(page)
     if not tables:
-        return [("text", text)]
-    running = Counter(_edge_key(ln) for ln in orig.splitlines() if ln.strip())
-    running.subtract(_edge_key(ln) for ln in text.splitlines() if ln.strip())
+        return [("text", clean_text)]
+    running = Counter(_edge_key(ln) for ln in raw_text.splitlines() if ln.strip())
+    running.subtract(_edge_key(ln) for ln in clean_text.splitlines() if ln.strip())
     return _pdf_page_parts(page, tables, {k for k, n in running.items() if n > 0})
 
 
@@ -883,32 +889,32 @@ def parse_pdf(path: Path, ocr: OcrEngine | None = None, progress=None) -> Parsed
     their "| a | b |" tables become table blocks. Without `ocr` (or if it fails on a
     page) such pages are only listed in needs_ocr_pages."""
     doc = ParsedDocument(str(path), "pdf")
-    heads = HeadingTracker()
+    tracker = HeadingTracker()
     reader = _open_pdf(path)
     try:  # a damaged content stream fails only here, after _open_pdf's checks
-        raw = [page.extract_text() or "" for page in reader.pages]
+        page_texts = [page.extract_text() or "" for page in reader.pages]
     except Exception as e:
         raise UnreadableFile(f"손상되었거나 끝까지 받지 못한 PDF입니다 ({type(e).__name__})") from e
     rotated = {i for i, page in enumerate(reader.pages, start=1) if page.rotation % 360}
-    blank = [i for i, t in enumerate(raw, start=1) if not t.strip()]
+    ocr_candidates = [i for i, t in enumerate(page_texts, start=1) if not t.strip()]
     if ocr is not None:
         # a scan stamped with a little text ("Scanned with CamScanner", a page number,
         # a fax header) is a scan too: OCR it (no corpus page qualifies, 2026-11-16)
         with _plumber(path) as plumber:
             stamped = set()
-            for i, (t, page) in enumerate(zip(raw, plumber.pages), 1):
+            for i, (t, page) in enumerate(zip(page_texts, plumber.pages), 1):
                 if t.strip() and _stamped_scan(t, page):
                     stamped.add(i)
                 page.close()  # pdfplumber keeps every parsed page until closed: ~9 MB each
-            blank = sorted(set(blank) | stamped)
-        if len(blank) > MAX_OCR_PAGES:
+            ocr_candidates = sorted(set(ocr_candidates) | stamped)
+        if len(ocr_candidates) > MAX_OCR_PAGES:
             raise UnreadableFile(
-                f"스캔 쪽이 {len(blank)}쪽으로 한 번에 처리할 수 있는 {MAX_OCR_PAGES}쪽을 넘습니다 "
+                f"스캔 쪽이 {len(ocr_candidates)}쪽으로 한 번에 처리할 수 있는 {MAX_OCR_PAGES}쪽을 넘습니다 "
                 "(나눠서 올려 주세요)"
             )
-    if ocr is not None and blank:
-        for i, res in ocr_pages(path, blank, ocr, progress=progress).items():
-            raw[i - 1] = res.text
+    if ocr is not None and ocr_candidates:
+        for i, res in transcribe_pages(path, ocr_candidates, ocr, progress=progress).items():
+            page_texts[i - 1] = res.text
             if not res.text.strip():  # read but empty: still a page with no text
                 continue
             doc.ocr_pages.append(i)
@@ -916,26 +922,28 @@ def parse_pdf(path: Path, ocr: OcrEngine | None = None, progress=None) -> Parsed
                 doc.ocr_replaced_pages.append(i)
         doc.ocr_pages.sort()
         doc.ocr_replaced_pages.sort()
-    kept = strip_running_lines(raw)
-    pages: list[tuple[int, list[tuple[str, object]]]] = []
+    clean_texts = strip_running_lines(page_texts)
+    page_parts: list[tuple[int, list[tuple[str, object]]]] = []
     with _plumber(path) as plumber:
-        for i, (orig, text, page) in enumerate(zip(raw, kept, plumber.pages), start=1):
+        for i, (raw_text, clean_text, page) in enumerate(
+            zip(page_texts, clean_texts, plumber.pages), start=1
+        ):
             try:
-                parts = _pdf_page(i, orig, text, page, blank, rotated, doc)
+                parts = _pdf_page(i, raw_text, clean_text, page, ocr_candidates, rotated, doc)
             finally:
                 page.close()  # 113 pages held 1 GB at the peak; closed one by one, 91 MB
             if parts is not None:
-                pages.append((i, parts))
+                page_parts.append((i, parts))
 
-    spacing = KoreanSpacing([c for _, parts in pages for k, c in parts if k == "text"])
+    spacing = KoreanSpacing([c for _, parts in page_parts for k, c in parts if k == "text"])
     table_end = 0  # page the last table block ends on (a block keeps its first page)
-    for i, parts in pages:
+    for i, parts in page_parts:
         for kind, content in parts:
             if kind == "text":
                 for piece in split_statute_text(spacing.reflow(dehyphenate(content))):
-                    heads.update(piece)
+                    tracker.update(piece)
                     doc.blocks.append(
-                        Block("text", piece, len(doc.blocks), page=i, heading=heads.current)
+                        Block("text", piece, len(doc.blocks), page=i, heading=tracker.current)
                     )
                 continue
             rows = content
@@ -961,7 +969,7 @@ def parse_pdf(path: Path, ocr: OcrEngine | None = None, progress=None) -> Parsed
                 prev.text = table_text(prev.rows)
                 table_end = i
                 continue
-            heads.update_annex(" ".join(rows[0]))
+            tracker.update_annex(" ".join(rows[0]))
             table_end = i
             doc.blocks.append(
                 Block(
@@ -969,7 +977,7 @@ def parse_pdf(path: Path, ocr: OcrEngine | None = None, progress=None) -> Parsed
                     table_text(rows),
                     len(doc.blocks),
                     page=i,
-                    heading=heads.current,
+                    heading=tracker.current,
                     rows=rows,
                 )
             )
@@ -1047,27 +1055,27 @@ def mark_versions(doc: ParsedDocument) -> ParsedDocument:
     keep the versions in separate chunks."""
     blocks = doc.blocks
 
-    def starts(i: int, aid: str) -> bool:
+    def starts(i: int, article_id: str) -> bool:
         m = RE_ARTICLE.match(blocks[i].text)
-        return bool(m) and _article_id(re.sub(r"\s+", "", m.group(1))) == aid
+        return bool(m) and _article_id(re.sub(r"\s+", "", m.group(1))) == article_id
 
     marks: dict[str, list[tuple[int, str]]] = {}  # article -> (block, date) of its markers
     for k, b in enumerate(blocks):
         for m in RE_EFFECTIVE.finditer(b.text):  # a block can hold several markers
             date = f"{m.group(1)}. {int(m.group(2))}. {int(m.group(3))}."
             for x in RE_ARTICLE_ID.finditer(m.group(4)):
-                aid = f"제{x.group(1)}조" + (f"의{x.group(2)}" if x.group(2) else "")
-                if (k, date) not in marks.setdefault(aid, []):
-                    marks[aid].append((k, date))
-    for aid, ms in marks.items():
-        last = max(k for k, _ in ms)
-        new = next((i for i in range(last, -1, -1) if starts(i, aid)), None)
+                article_id = f"제{x.group(1)}조" + (f"의{x.group(2)}" if x.group(2) else "")
+                if (k, date) not in marks.setdefault(article_id, []):
+                    marks[article_id].append((k, date))
+    for article_id, markers in marks.items():
+        last = max(k for k, _ in markers)
+        new = next((i for i in range(last, -1, -1) if starts(i, article_id)), None)
         if new is None or "[" in (blocks[new].heading or "").split(")")[-1]:
             continue  # article not found before the marker, or already labelled
         # the version before it: the run of the same article right before (its title may
         # differ: "근로감독관의 권한" -> "노동감독관의 권한"); one further away is another
         # article of that number (a 부칙's 제1조)
-        old = next((i for i in range(new - 1, -1, -1) if starts(i, aid)), None)
+        old = next((i for i in range(new - 1, -1, -1) if starts(i, article_id)), None)
         if old is not None and any(
             blocks[i].heading != blocks[old].heading for i in range(old, new)
         ):
@@ -1075,8 +1083,8 @@ def mark_versions(doc: ParsedDocument) -> ParsedDocument:
         # the amended version's date: a marker the version before it does not carry too
         # (근로기준법 제116조: both carry "[시행일: 2027. 1. 1.] 제116조제1항제2호", only the
         # second "[시행일: 2026. 12. 8.] 제116조제2항제1호")
-        dates = [d for k, d in ms if new <= k <= last]
-        before = {d for k, d in ms if old is not None and old <= k < new}
+        dates = [d for k, d in markers if new <= k <= last]
+        before = {d for k, d in markers if old is not None and old <= k < new}
         if not dates:
             continue
         # several of its own: the earliest, when the version starts to apply (제72조 from
@@ -1086,9 +1094,9 @@ def mark_versions(doc: ParsedDocument) -> ParsedDocument:
         base = blocks[new].heading
         for i in range(new, last + 1):
             if blocks[i].heading == base:
-                blocks[i].heading = versions.amended(base, date)
+                blocks[i].heading = versions.amended_label(base, date)
         if old is not None:
             prev = blocks[old].heading
             for i in range(old, new):
-                blocks[i].heading = versions.before(prev, date)
+                blocks[i].heading = versions.before_label(prev, date)
     return doc

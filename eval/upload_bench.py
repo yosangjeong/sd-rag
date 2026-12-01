@@ -51,19 +51,21 @@ def main() -> None:
     files = [("files", (f"{d.id}{d.path.suffix}", d.path.read_bytes())) for d in docs]
     size = sum(len(f[1][1]) for f in files)
     if args.token:
-        accounts = [{"Authorization": f"Bearer {t}"} for t in args.token]
+        account_headers = [{"Authorization": f"Bearer {t}"} for t in args.token]
     else:
         users = args.user or [
             f"upload-bench-{i + 1}" for i in range(math.ceil(len(files) / PER_ACCOUNT))
         ]
-        accounts = [{"X-Dev-User": u} for u in users]
-    n = len(accounts)
-    if len(files) > n * PER_ACCOUNT:
+        account_headers = [{"X-Dev-User": u} for u in users]
+    n_accounts = len(account_headers)
+    if len(files) > n_accounts * PER_ACCOUNT:
         raise SystemExit(
-            f"{len(files)} files need {math.ceil(len(files) / PER_ACCOUNT)} accounts, got {n}"
+            f"{len(files)} files need {math.ceil(len(files) / PER_ACCOUNT)} accounts,"
+            f" got {n_accounts}"
         )
-    parts = [files[i::n] for i in range(n)]  # even split, at most PER_ACCOUNT each
-    clients = [httpx.Client(base_url=args.api, headers=h, timeout=600) for h in accounts]
+    # even split, at most PER_ACCOUNT each
+    parts = [files[i::n_accounts] for i in range(n_accounts)]
+    clients = [httpx.Client(base_url=args.api, headers=h, timeout=600) for h in account_headers]
     try:
         t0 = time.time()
 
@@ -72,21 +74,22 @@ def main() -> None:
             r.raise_for_status()  # a 401 / 413 / 502 page, not JSON
             return r.json()
 
-        with ThreadPoolExecutor(n) as pool:
-            replies = list(pool.map(send, range(n)))
+        with ThreadPoolExecutor(n_accounts) as pool:
+            replies = list(pool.map(send, range(n_accounts)))
         t_upload = time.time() - t0
         rejected = [x for r in replies for x in r["rejected"]]
         print(
-            f"sent {len(files)} files ({size / 2**20:.0f} MB) over {n} accounts in {t_upload:.1f}s;"
+            f"sent {len(files)} files ({size / 2**20:.0f} MB) over {n_accounts} accounts"
+            f" in {t_upload:.1f}s;"
             f" accepted {sum(len(r['accepted']) for r in replies)}, rejected {rejected}"
         )
-        ids = [{x["id"] for x in r["accepted"]} for r in replies]
-        if not any(ids):
+        accepted_ids = [{x["id"] for x in r["accepted"]} for r in replies]
+        if not any(accepted_ids):
             raise SystemExit("no file accepted (daily limit or already uploaded): nothing to time")
         timed_out = False
         while True:
             mine = []
-            for c, own in zip(clients, ids, strict=True):
+            for c, own in zip(clients, accepted_ids, strict=True):
                 r = c.get("/api/documents")
                 r.raise_for_status()
                 mine += [d for d in r.json() if d["id"] in own]
@@ -114,7 +117,7 @@ def main() -> None:
     wall = (time.time() if timed_out else max(finished)) - t0
     chunks = sum(int(d["chunks"]) for d in done)
     result = {
-        "files": len(files), "accounts": n, "rejected": len(rejected), "megabytes": round(size / 2**20, 1), "done": len(done),
+        "files": len(files), "accounts": n_accounts, "rejected": len(rejected), "megabytes": round(size / 2**20, 1), "done": len(done),
         "failed": [d["file"] + ": " + d.get("error", "") for d in mine if d["status"] == "failed"],
         "chunks": chunks, "wall_s": round(wall), "upload_s": round(t_upload, 1),
         "files_per_min": round(len(done) / wall * 60, 1), "chunks_per_min": round(chunks / wall * 60),
