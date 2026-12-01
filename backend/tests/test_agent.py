@@ -309,3 +309,20 @@ def test_answer_streams_the_draft_and_returns_the_final_text():
     ans = answer(Streaming(), "계약 기간은?", hits, on_event=events.append)
     assert "".join(e["text"] for e in events if e["type"] == "delta") == "2년으로 봅니다 [2]."
     assert ans.text == "2년으로 봅니다 [1]."  # renumbered in the final text only
+
+
+def test_a_korean_no_that_confirms_opens_with_yes():
+    from sdrag.agent.answer import no_but_right_to_yes
+
+    assert no_but_right_to_yes("아니요, 17시 20분은 폐회 시작 시간이 맞습니다. [1]") == (
+        "네, 17시 20분은 폐회 시작 시간이 맞습니다. [1]"
+    )
+    assert no_but_right_to_yes("**아니요**, 그 날짜가 맞습니다[1].").startswith("**네**, 그 날짜")
+    keep = [
+        "아니요, 17시 20분이 아니라 16시 20분이 맞습니다[1].",
+        "아니요, 그렇지 않습니다. 15시 50분이 맞습니다[1].",
+        "아니요, 들을 수 있습니다[1].",
+        "네, 1년 이내에는 보증금 증액을 청구할 수 없습니다[1].",
+        "아니요, 계약을 해지할 수 없는 것이 맞습니다[1].",
+    ]
+    assert [no_but_right_to_yes(t) for t in keep] == keep

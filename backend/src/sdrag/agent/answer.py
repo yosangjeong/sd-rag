@@ -200,7 +200,7 @@ def answer(chat, question: str, hits: list[Hit], max_tokens: int = 1200,
         tokens = [tokens[0] + c.input_tokens, tokens[1] + c.output_tokens]
         bad = _unsupported(question, text, citations, hits)
     text, citations = renumber(text, citations)
-    text = yes_not_to_no(text)
+    text = no_but_right_to_yes(yes_not_to_no(text))
     sources = [_citation(n, h) for n, h in enumerate(hits, 1)]
     return Answer(text, citations, sources, tokens[0], tokens[1], bad, first)
 
@@ -230,6 +230,21 @@ def yes_not_to_no(text: str) -> str:
     inside a condition or clause ("Yes, if the employer does not pay ...", "Yes, even
     workers who are not citizens ..."), so those stay."""
     return RE_YES_NOT.sub(r"\1No\2", text, count=1)
+
+
+# "아니요, 17시 20분은 폐회 시작 시간이 맞습니다." for "폐회 시작인 거 아냐?": the Korean
+# twin of "Yes, ... not" (12/1 rehearsal, an uploaded document); none in the 2,876 stored
+# answers. Only a first sentence that ends by confirming with no negation in it: "아니요,
+# A가 아니라 B가 맞습니다" stays, as does "네, ... 없습니다" (right for a question asked in
+# the negative: "올릴 수 없나요?").
+RE_NO_RIGHT = re.compile(
+    r"^(\s*(?:\*\*)?)아니(?:요|오)((?:\*\*)?,\s*(?:(?!아니|않|없|못|안\s|말고)[^.\n])*?맞(?:습니다|아요)[.\s\[])"
+)
+
+
+def no_but_right_to_yes(text: str) -> str:
+    """A Korean answer opening "아니요, ... 맞습니다." says yes: open it with "네"."""
+    return RE_NO_RIGHT.sub(r"\1네\2", text, count=1)
 
 
 def renumber(text: str, citations: list[Citation]) -> tuple[str, list[Citation]]:
