@@ -2137,8 +2137,10 @@ but its mail failed:
 ### Still to run (schedule decided 2026-11-29)
 
 - 12/1: done (third deployment rehearsal above); its fixes were made and deployed the same day.
-- 12/2: the measurement rehearsal `eval/rehearse_final.sh` on stand-in sets
-  made from dev sets (`eval/rehearsal_sets.py`), then `--clean`, which restores its own copies
-  of `SHA256SUMS` and `repool.json`.
+- 12/2, run on 12/1 after the rehearsal's fixes: the measurement rehearsal
+  `eval/rehearse_final.sh` on stand-in sets made from dev sets (`eval/rehearsal_sets.py`)
+  ran every step without an error in about 10 minutes (caches); its answers: 10 generated
+  and 4 real right, the 2 supplement items (scanned table rows) wrong. Then `--clean`
+  restored `SHA256SUMS` and `repool.json` (git clean).
 - 12/3: the test sets, once ("A fresh test set"). 12/4: the final deploy and the served
   re-measure. Results go here as they come.
