@@ -2099,6 +2099,33 @@ the dead-letter alarm's subscription confirmed.
 |---|---|
 | two files uploaded at once: the service scaled to 0 (the queue alarm still read "nothing waiting") while the task the API had just started was booting; the task, already told to stop, took both files, finished the first and was killed in the second (exit 137). Scale-in protection did not help a task that was stopping before it took a message, and the second file waited out the queue's 30-minute visibility | on SIGTERM the worker takes no new message and hands back one received while stopping (visible at once); a message is held 5 minutes at a time and renewed every minute while its job runs, so a task killed mid-job delays its file by at most 5 minutes (`worker/main.py`) |
 
+Questions on the two uploaded documents (a scanned plan, a press release with a
+schedule) found three answer faults, fixed the same day:
+
+| Found | Fix |
+|---|---|
+| "총사업비에서 생태공원을 빼면?": the first draft wrote "100,665백만원" for a table cell "100,665" whose unit the table does not state (the text says "1,007억 원"); the figure check flagged it and the rewrite dropped the figure ("문서에 없습니다") | the figure check lets a number a source writes alone (3+ digits) carry a scale and unit, and passes a right step "a - b = c" whose inputs are in the sources (`common/numbers.py`); on the 297 answers of v15-v18 no flag changes |
+| "몇 시까지 가야 할까?" for a talk in "15:50-17:20, three talks of 30 minutes": the end of the block (17:20); worked out correctly only when the user objected | a prompt rule: figures in a table or schedule are worked out in a short step, a unit missing from a table is taken from the text where the same total has one. Locally, old vs new prompt on the five questions: the subtraction right with its step and no flag (the old prompt's first draft got it wrong, 94,998), the talk 16:20 in 3 of 4 tries (17:20 before) |
+| "17시 20분이면 폐회 시작인 거 아냐?" -> "아니요, 17시 20분은 폐회 시작 시간이 맞습니다." | "아니요, ... 맞습니다." with no negation in the first sentence opens with "네" (`no_but_right_to_yes`); none of the 2,876 stored answers changes |
+
+Quick checks (labor sample 50 + 27 unanswerable): `v19-table-figures-dev` (the rule and a
+second one, "only yes/no questions open with 네") correct 84% -> 86%, supported 90% ->
+88%, declined 81% -> 63%. The unanswerable part alone again: `v20-table-rule-dev` (the
+table rule only, adopted) 70%, and `v21-v18-prompt-rerun-dev` (the v18 prompt unchanged)
+63%: the drop is run-to-run variation of the day, not the rule (el-032, el-047, dol-039,
+dol-060, dol-067 move between runs; 2-3 of 27 items is 7-11 points). Cost about $3.
+
+Infrastructure, after the worker fix was deployed: two uploads at once both finished in
+74 s; a worker stopped by hand in the middle of a scan logged `worker_stopping`, finished
+that scan, took no new file and exited 0 (137 before), and a new task finished the second
+file a minute later. The dead-letter alarm went to ALARM 3 minutes after a test message
+but its mail failed:
+
+| Found | Fix |
+|---|---|
+| "CloudWatch Alarms is not authorized to perform: SNS:Publish": `enforce_ssl` gives the topic a policy of its own (one Deny), which replaces the default that let the account publish | an Allow for `cloudwatch.amazonaws.com`, this alarm and account only (`data.py`); the infra test requires it |
+| `add_subscription(EmailSubscription(address))` names the resource after the address ("Alarms" + its letters); GitHub masks only the exact secret, so the public deploy log printed that name | a fixed id (`AlarmMail`); the test checks no resource is named after the address |
+
 ### Still to run (schedule decided 2026-11-29)
 
 - 12/1: a short deploy rehearsal through CI/CD (the infrastructure changed since 11/26):
