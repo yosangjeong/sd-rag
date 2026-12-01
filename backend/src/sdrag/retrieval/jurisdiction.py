@@ -1,19 +1,20 @@
-"""Which country's law a question is about, so retrieval can leave out the other's.
+"""Decide which country's law a question is about, so search can leave out the other.
 
-The public corpus holds Korean and US statutes on the same subjects (dismissal,
-wages, leases). A legal question that names no country means the asker's own: a
-Korean question means Korean law, an English one US law (the corpus's two
-jurisdictions). Without a filter an English question on, say, paid leave still got
-Korean articles ranked first, and the answer step had to sort them out
-(docs/decisions.md, jurisdiction).
+The public corpus holds Korean and US statutes on the same subjects, such as
+dismissal, wages and leases. When a legal question names no country, we assume the
+asker means their own country: a Korean question means Korean law, and an English
+question means US law (the only two countries in the corpus). Without this filter,
+an English question about paid leave still got Korean articles ranked first, and the
+answer step had to sort them out (docs/decisions.md, section on jurisdiction).
 
 One short LLM call answers KR, US, BOTH or NONE:
-- the question names a country, its law or one of its statutes -> that country
-- a legal question naming none -> the country of the question's language
-- comparing the two, or asking about both -> BOTH (no filter)
-- not about law (a question on an uploaded report, a manual) -> NONE (no filter)
+- The question names a country, its law or one of its statutes: that country.
+- It is a legal question but names no country: the country of the question's language.
+- It compares the two countries, or asks about both: BOTH (no filter).
+- It is not about law (for example, a question on an uploaded report or a manual):
+  NONE (no filter).
 
-Only public statutes are filtered: the user's own uploads are always searched,
+Only the public statutes are filtered. The user's own uploads are always searched,
 whatever their language or country.
 """
 
@@ -33,13 +34,19 @@ LABELS = {"KR": "kr", "US": "us"}
 
 
 def jurisdiction(chat, question: str) -> str | None:
-    """ "kr" | "us": search only that country's public statutes; None: no filter."""
-    own = (
-        "KR (the question is in Korean)"
-        if is_korean(question)
-        else "US (the question is in English)"
-    )
+    """Return "kr" or "us" to search only that country's public statutes, or None
+    for no filter."""
+    # The default for a legal question that names no country is the country of its
+    # language.
+    if is_korean(question):
+        own = "KR (the question is in Korean)"
+    else:
+        own = "US (the question is in English)"
     c = chat.complete(JURISDICTION_SYSTEM.format(own=own), question, max_tokens=300)
     text = strip_think(c.text)
-    words = re.findall(r"\b(KR|US|BOTH|NONE)\b", text)  # upper case: not "let us"
-    return LABELS.get(words[-1]) if words else None  # a reply we cannot read: no filter
+    # only upper case counts, so the "us" in "let us" is not read as a label
+    words = re.findall(r"\b(KR|US|BOTH|NONE)\b", text)
+    if not words:  # we cannot read the reply, so we use no filter
+        return None
+    # the last label the model wrote; BOTH and NONE are not in LABELS, so they give None
+    return LABELS.get(words[-1])

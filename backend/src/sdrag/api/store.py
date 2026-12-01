@@ -1,16 +1,19 @@
-"""Per-user records: conversations and uploaded documents.
+"""Records kept per user: conversations and uploaded documents.
 
-DynamoDB in AWS (one table, partition key = the user, so a query can only ever read
-one user's items: user isolation is in the key, not in a filter that could be
-forgotten); a dict in memory for local runs and tests. Both implement Store.
+In AWS they are kept in DynamoDB, in one table. The partition key is the user, so a
+query can only ever read one user's items. This keeps users apart through the key
+itself, not through a filter that someone could forget to add. For local runs and
+tests, a dict in memory is used instead. Both classes follow the Store interface.
 
-Items (pk = "USER#<user id>"):
-- sk = "CONV#<id>": title, ts (started), updated
-- sk = "MSG#<conversation id>#<ms time>#<rand>": one message {role, text, citations,
-  mode, ts}. One item per message, so a long conversation never meets DynamoDB's
-  400 KB item limit (one growing list did); a query by prefix reads them in order.
-- sk = "DOC#<id>": file name, status (queued | processing | done | failed), chunk
-  count, timings, error
+Each item has pk = "USER#<user id>" and one of these sort keys (sk):
+- sk = "CONV#<id>": a conversation. It holds the title, ts (when it started) and
+  updated (when it last changed).
+- sk = "MSG#<conversation id>#<time>#<random>": one message, {role, text, citations,
+  mode, ts}. Each message is its own item, so a long conversation never reaches
+  DynamoDB's limit of 400 KB per item. (Keeping all messages in one growing list did
+  reach it.) A query by the prefix "MSG#<conversation id>#" reads them in order.
+- sk = "DOC#<id>": an uploaded document. It holds the file name, the status (queued,
+  processing, done or failed), the chunk count, timings and any error.
 """
 
 import json
@@ -24,6 +27,8 @@ import boto3
 
 
 class Store(Protocol):
+    """The methods both stores have (MemoryStore and DynamoStore)."""
+
     def add_message(self, user: str, conv_id: str | None, message: dict) -> str: ...
     def conversations(self, user: str) -> list[dict]: ...
     def conversation(self, user: str, conv_id: str) -> dict | None: ...
@@ -33,38 +38,53 @@ class Store(Protocol):
 
 
 def new_id() -> str:
+    """A new random id: 16 hex characters."""
     return uuid.uuid4().hex[:16]
 
 
-_last = [0]
+_last = [0]  # the last value _order() returned (a list, so the function can change it)
 _lock = threading.Lock()
 
 
 def _order() -> int:
-    """Nanoseconds since the epoch, strictly increasing within the process: messages
-    sort in the order they were written even when two fall in the same tick."""
+    """Nanoseconds since 1970, always larger than the last value this process returned.
+    This way messages sort in the order they were written, even when two are written
+    within the same clock tick."""
     with _lock:
+        # the clock, or one more than the last value when the clock has not moved on
         _last[0] = max(time.time_ns(), _last[0] + 1)
         return _last[0]
 
 
 class MemoryStore:
+    """Keeps the records in a dict in memory: for local runs and tests."""
+
     def __init__(self) -> None:
         self.items: dict[tuple[str, str], dict] = {}
 
     def add_message(self, user, conv_id, message):
         conv_id = conv_id or new_id()
         key = (user, f"CONV#{conv_id}")
-        item = self.items.setdefault(
-            key, {"id": conv_id, "title": message["text"][:60], "messages": [], "ts": time.time()}
-        )
+        if key not in self.items:  # a new conversation, titled by its first message
+            self.items[key] = {
+                "id": conv_id,
+                "title": message["text"][:60],
+                "messages": [],
+                "ts": time.time(),
+            }
+        item = self.items[key]
         item["messages"].append(message)
-        item["updated"] = time.time()  # as DynamoStore: the list is ordered by it
+        item["updated"] = time.time()  # as in DynamoStore: the list is sorted by this
         return conv_id
 
     def conversations(self, user):
-        return [{"id": v["id"], "title": v["title"], "ts": v["ts"], "updated": v["updated"]}
-                for (u, k), v in self.items.items() if u == user and k.startswith("CONV#")]  # fmt: skip
+        found = []
+        for (u, k), v in self.items.items():
+            if u == user and k.startswith("CONV#"):
+                found.append(
+                    {"id": v["id"], "title": v["title"], "ts": v["ts"], "updated": v["updated"]}
+                )
+        return found
 
     def conversation(self, user, conv_id):
         return self.items.get((user, f"CONV#{conv_id}"))
@@ -76,19 +96,31 @@ class MemoryStore:
         self.items[(user, f"DOC#{doc_id}")].update(fields)
 
     def documents(self, user):
-        return [v for (u, k), v in self.items.items() if u == user and k.startswith("DOC#")]
+        found = []
+        for (u, k), v in self.items.items():
+            if u == user and k.startswith("DOC#"):
+                found.append(v)
+        return found
 
 
 def _ddb(value):
-    """DynamoDB takes no floats: numbers go in as Decimal (a JSON round trip)."""
+    """DynamoDB does not accept floats, so numbers are turned into Decimal. This is done
+    by writing the value to JSON and reading it back."""
     return json.loads(json.dumps(value, default=str), parse_float=Decimal)
 
 
 def _no_keys(item: dict) -> dict:
-    return {k: v for k, v in item.items() if k not in ("pk", "sk")}
+    """The item without its table keys pk and sk."""
+    out = {}
+    for k, v in item.items():
+        if k not in ("pk", "sk"):
+            out[k] = v
+    return out
 
 
 class DynamoStore:
+    """Keeps the records in a DynamoDB table (in AWS)."""
+
     def __init__(self, table: str, region: str) -> None:
         self.table = boto3.resource("dynamodb", region_name=region).Table(table)
 
@@ -97,47 +129,65 @@ class DynamoStore:
         return f"USER#{user}"
 
     def add_message(self, user, conv_id, message):
-        new = conv_id is None
+        new = conv_id is None  # no id given: start a new conversation
         conv_id = conv_id or new_id()
         key = {"pk": self._pk(user), "sk": f"CONV#{conv_id}"}
         now = int(time.time())
         if new:
-            self.table.put_item(Item=key | {"id": conv_id, "title": message["text"][:60],
-                                            "ts": now, "updated": now})  # fmt: skip
+            item = dict(key)
+            item.update({"id": conv_id, "title": message["text"][:60], "ts": now, "updated": now})
+            self.table.put_item(Item=item)
         else:
             self.table.update_item(
                 Key=key,
                 UpdateExpression="SET updated = :t",
                 ExpressionAttributeValues={":t": now},
-                ConditionExpression="attribute_exists(pk)",  # someone else's id fails here
+                # the conversation must exist under this user: another user's id fails here
+                ConditionExpression="attribute_exists(pk)",
             )
+        # the message's sort key: conversation, a 20-digit time (sorts in order), 4 random
         sk = f"MSG#{conv_id}#{_order():020d}#{new_id()[:4]}"
-        self.table.put_item(Item={"pk": self._pk(user), "sk": sk} | _ddb(message))
+        item = {"pk": self._pk(user), "sk": sk}
+        item.update(_ddb(message))
+        self.table.put_item(Item=item)
         return conv_id
 
     def _query(self, user: str, prefix: str, fields: tuple[str, ...] = ()) -> list[dict]:
-        """Every item of the user under `prefix`, page by page (a query returns at most 1 MB);
-        `fields`: only these attributes (the conversation list needs no messages)."""
+        """Every item of the user whose sort key starts with `prefix`. A query returns at
+        most 1 MB, so the items are read page by page. If `fields` is given, only these
+        attributes are read (the conversation list does not need the messages)."""
         from boto3.dynamodb.conditions import Key
 
-        args = {
-            "KeyConditionExpression": Key("pk").eq(self._pk(user)) & Key("sk").begins_with(prefix)
-        }
-        if fields:  # attribute names through placeholders: some are DynamoDB reserved words
+        # this user's items whose sort key starts with `prefix`
+        condition = Key("pk").eq(self._pk(user)) & Key("sk").begins_with(prefix)
+        args = {"KeyConditionExpression": condition}
+        if fields:
+            # The names go through placeholders, because some of them are DynamoDB
+            # reserved words.
+            # The expression lists "#f0, #f1, ...", and each "#fN" maps to a real name.
             args["ProjectionExpression"] = ", ".join(f"#f{i}" for i in range(len(fields)))
-            args["ExpressionAttributeNames"] = {f"#f{i}": f for i, f in enumerate(fields)}
-        items, start = [], {}
+            names = {}
+            for i, f in enumerate(fields):
+                names[f"#f{i}"] = f
+            args["ExpressionAttributeNames"] = names
+        items = []
+        start = {}  # where the next page starts (empty: the first page)
         while True:
             r = self.table.query(**args, **start)
-            # the keys hold the user's Cognito id: never sent back (only its hash is shown)
-            items += [_no_keys(i) for i in r["Items"]]
+            # The keys hold the user's Cognito id. It is never sent back to the browser
+            # (only its hash is shown), so the keys are removed here.
+            for i in r["Items"]:
+                items.append(_no_keys(i))
             if "LastEvaluatedKey" not in r:
                 return items
             start = {"ExclusiveStartKey": r["LastEvaluatedKey"]}
 
     def conversations(self, user):
-        return [{"id": i["id"], "title": i["title"], "ts": i["ts"], "updated": i.get("updated", i["ts"])}
-                for i in self._query(user, "CONV#", ("id", "title", "ts", "updated"))]  # fmt: skip
+        found = []
+        for i in self._query(user, "CONV#", ("id", "title", "ts", "updated")):
+            updated = i.get("updated", i["ts"])  # an old item has no "updated": its start
+            found.append({"id": i["id"], "title": i["title"], "ts": i["ts"], "updated": updated})
+        return found
 
     def conversation(self, user, conv_id):
         r = self.table.get_item(Key={"pk": self._pk(user), "sk": f"CONV#{conv_id}"})
@@ -145,18 +195,31 @@ class DynamoStore:
         if not item:
             return None
         msgs = self._query(user, f"MSG#{conv_id}#")
-        # items written before 2026-11-16 kept their messages in the conversation item
-        return _no_keys(item) | {"messages": list(item.get("messages", [])) + msgs}
+        # Items written before 2026-11-16 kept their messages inside the conversation
+        # item, so those come first, then the message items.
+        result = _no_keys(item)
+        result["messages"] = list(item.get("messages", [])) + msgs
+        return result
 
     def put_document(self, user, doc):
-        self.table.put_item(Item={"pk": self._pk(user), "sk": f"DOC#{doc['id']}"} | _ddb(doc))
+        item = {"pk": self._pk(user), "sk": f"DOC#{doc['id']}"}
+        item.update(_ddb(doc))
+        self.table.put_item(Item=item)
 
     def update_document(self, user, doc_id, **fields):
-        names = {f"#{k}": k for k in fields}
-        values = {f":{k}": v for k, v in _ddb(fields).items()}
+        # This builds an update like "SET #status = :status, #error = :error".
+        # "#status" stands for the field name "status", and ":status" for its new value.
+        # Placeholders are needed because some names are DynamoDB reserved words.
+        names = {}
+        for k in fields:
+            names[f"#{k}"] = k
+        values = {}
+        for k, v in _ddb(fields).items():
+            values[f":{k}"] = v
+        assignments = ", ".join(f"#{k} = :{k}" for k in fields)
         self.table.update_item(
             Key={"pk": self._pk(user), "sk": f"DOC#{doc_id}"},
-            UpdateExpression="SET " + ", ".join(f"#{k} = :{k}" for k in fields),
+            UpdateExpression="SET " + assignments,
             ExpressionAttributeNames=names,
             ExpressionAttributeValues=values,
         )

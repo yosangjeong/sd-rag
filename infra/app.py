@@ -1,8 +1,8 @@
-"""CDK app entrypoint.
+"""The CDK app's entry point.
 
 All Regional resources go to the project's selected Region (ap-southeast-2).
-The account ID is not hard-coded: the CDK CLI fills CDK_DEFAULT_ACCOUNT from
-the current AWS credentials, so the public repo does not expose it.
+The account ID is not written in the code. The CDK CLI fills in CDK_DEFAULT_ACCOUNT
+from the current AWS credentials, so the public repo does not show it.
 """
 
 import os
@@ -20,10 +20,11 @@ app = cdk.App()
 env = cdk.Environment(account=os.environ.get("CDK_DEFAULT_ACCOUNT"), region=REGION)
 
 network = NetworkStack(app, "SdRag-Network", env=env)
-# termination protection for the real deployment; a rehearsal passes -c rehearsal=true
+# Termination protection is on for the real deployment. A rehearsal passes
+# -c rehearsal=true to turn it off.
 rehearsal = app.node.try_get_context("rehearsal") == "true"
-# where the dead-letter-queue alarm mails; the deploy job sets it from a secret, so the
-# address is in neither the repo nor the job log
+# The address that the dead-letter-queue alarm sends mail to. The deploy job sets it
+# from a secret, so the address is neither in the repo nor in the job log.
 alarm_email = os.environ.get("ALARM_EMAIL") or None
 data = DataStack(
     app,

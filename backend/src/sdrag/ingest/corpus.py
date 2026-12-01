@@ -1,11 +1,17 @@
-"""The document corpus as listed in data/manifest.csv, resolved to files on disk.
+"""The document corpus as listed in data/manifest.csv, with the file on disk for
+each document.
 
-The file that gets indexed is not always the downloaded one (data/scripts/fetch.py
-pins those): Korean statutes live in data/raw/corpus/kr/<field>/<family>/<kind>/ next
-to the HWPX/DOCX built from them, and "scan" documents are the synthetic scans in
-.../<field>/scans/ (paths: layout.py). Rows tagged eval-truth are ground truth for evaluation, never
-corpus. A clone of the repository has no downloads in data/raw/; the indexed files
-are then read from data/corpus/ (data/scripts/pack_corpus.py).
+The file that gets indexed is not always the file that was downloaded
+(data/scripts/fetch.py fixes the downloads). Korean statutes are kept in
+data/raw/corpus/kr/<field>/<family>/<kind>/, next to the HWPX and DOCX files built
+from them. "scan" documents are the synthetic scans in .../<field>/scans/. The
+paths are worked out in layout.py.
+
+Rows tagged eval-truth are ground truth for the evaluation. They are never part of
+the corpus.
+
+A fresh clone of the repository has no downloads in data/raw/. The indexed files
+are then read from data/corpus/ (made by data/scripts/pack_corpus.py).
 """
 
 import csv
@@ -17,24 +23,30 @@ from sdrag.ingest import layout
 
 @dataclass(frozen=True)
 class DocInfo:
-    """What is known about a document besides its text: the text is parsed from `path`
-    (ParsedDocument blocks, then chunks), never held here."""
+    """What we know about a document, apart from its text.
+
+    The text is not kept here. It is read from `path` when needed (first into
+    ParsedDocument blocks, then into chunks)."""
 
     id: str
-    lang: str  # ko | en
+    lang: str  # "ko" or "en"
     title: str
-    file_type: str  # pdf | hwpx | docx | scan: what the evaluation reports by
+    # "pdf", "hwpx", "docx" or "scan"; the evaluation reports results by this
+    file_type: str
     tags: tuple[str, ...]
     path: Path
 
 
+# the file extension for each file type
 EXT = {"pdf": ".pdf", "scan": ".pdf", "hwpx": ".hwpx", "docx": ".docx"}
 
 
 def corpus_path(data: Path, doc_id: str, fmt: str, tags=(), packed: bool | None = None) -> Path:
-    """The file indexed for a document (layout.py). packed: the copy in data/corpus/
-    (data/scripts/pack_corpus.py), used by default when data/raw/corpus/ is absent,
-    i.e. in a fresh clone of the repository."""
+    """The file that is indexed for a document (the paths are in layout.py).
+
+    packed means the copy in data/corpus/ (made by data/scripts/pack_corpus.py).
+    By default it is used when data/raw/corpus/ does not exist, that is, in a fresh
+    clone of the repository."""
     if packed is None:
         packed = not (data / "raw" / "corpus").exists()
     if packed:
@@ -51,17 +63,14 @@ def corpus_path(data: Path, doc_id: str, fmt: str, tags=(), packed: bool | None 
 
 
 def load_corpus(data: Path) -> list[DocInfo]:
+    """All corpus documents in data/manifest.csv, in the file's order."""
     with (data / "manifest.csv").open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
-    return [
-        DocInfo(
-            r["id"],
-            r["lang"],
-            r["title"],
-            r["format"],
-            tuple(r["tags"].split(";")),
-            corpus_path(data, r["id"], r["format"], r["tags"]),
-        )
-        for r in rows
-        if "eval-truth" not in r["tags"].split(";")
-    ]
+    docs = []
+    for row in rows:
+        tags = row["tags"].split(";")
+        if "eval-truth" in tags:  # ground truth for evaluation, not part of the corpus
+            continue
+        path = corpus_path(data, row["id"], row["format"], row["tags"])
+        docs.append(DocInfo(row["id"], row["lang"], row["title"], row["format"], tuple(tags), path))
+    return docs

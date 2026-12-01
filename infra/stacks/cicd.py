@@ -1,17 +1,19 @@
-"""GitHub Actions access to AWS without stored keys (OIDC).
+"""Access to AWS for GitHub Actions, without stored keys (OIDC).
 
-GitHub's token for a workflow run is exchanged for short-lived credentials of these
-roles; the trust policy accepts only this repository:
+GitHub gives each workflow run a token. The token is exchanged for short-lived
+credentials of the roles below. Their trust policy accepts only this repository.
 
-- DeployRole (jobs in the `aws` environment only, which allows the main branch): assumes the CDK bootstrap roles, which do the actual
-  deployment (cdk deploy), so this role itself holds no broad permissions.
-- EvalRole (pull requests and main of the repository): invokes the Bedrock models
-  the retrieval uses and Textract (the OCR check), and reads the corpus from S3, for the evaluation gate
-  (.github/workflows/eval.yml). Read-only plus model calls: a pull request cannot
-  change anything in the project.
+- DeployRole is for jobs in the `aws` environment only, and that environment allows
+  only the main branch. The role assumes the CDK bootstrap roles, which do the actual
+  deployment (cdk deploy). So this role itself has no broad permissions.
+- EvalRole is for pull requests and for the main branch of the repository. It is used
+  by the evaluation gate (.github/workflows/eval.yml). It calls the Bedrock models that
+  the retrieval uses and Textract (the OCR check), and it reads the corpus from S3.
+  It can only read and call models, so a pull request cannot change anything in the
+  project.
 
-Deployed once by hand (cdk deploy SdRag-CiCd); the role ARNs then go to the
-repository's Actions variables.
+This stack is deployed once by hand (cdk deploy SdRag-CiCd). The role ARNs then go
+into the repository's Actions variables.
 """
 
 from aws_cdk import CfnOutput, Duration, Stack
@@ -20,9 +22,10 @@ from constructs import Construct
 
 from stacks.app import MODELS
 
-# GitHub's token subject, in the immutable form the repository uses ("use_immutable_subject":
-# owner and repository names carry their numeric IDs, so a deleted and re-created repository
-# with the same name does not match). Check with:
+# The subject of GitHub's token, in the immutable form that the repository uses
+# ("use_immutable_subject"). In this form the owner and repository names carry their
+# numeric IDs. So a repository that is deleted and created again with the same name
+# does not match. To check it:
 #   gh api repos/yosangjeong/sd-rag/actions/oidc/customization/sub
 REPO = "yosangjeong@22970102/sd-rag@1456241745"
 
@@ -51,10 +54,11 @@ class CiCdStack(Stack):
         deploy = iam.Role(
             self,
             "DeployRole",
-            # a job with `environment: aws` (deploy.yml) gets the subject
-            # "repo:<repo>:environment:aws"; the environment allows the main branch only
-            # (repository settings). No ":ref:refs/heads/main" subject: any workflow on main
-            # without the environment (and its protection rules) could then deploy
+            # A job with `environment: aws` (deploy.yml) gets the subject
+            # "repo:<repo>:environment:aws". The environment allows only the main branch
+            # (in the repository settings). There is no ":ref:refs/heads/main" subject on
+            # purpose: with it, any workflow on main could deploy without the
+            # environment and its protection rules.
             assumed_by=principal([f"repo:{REPO}:environment:aws"]),
             max_session_duration=Duration.hours(1),
         )
@@ -74,13 +78,13 @@ class CiCdStack(Stack):
         eval_role.add_to_policy(
             iam.PolicyStatement(
                 actions=["bedrock:InvokeModel"],
-                # the same models as the service roles (app.py), so a model change
-                # reaches the gate too
+                # The same models as the service roles (app.py), so a change of model
+                # reaches the evaluation gate too.
                 resources=[f"arn:aws:bedrock:{self.region}::foundation-model/{m}" for m in MODELS],
             )
         )
-        # the index step OCRs with the Textract check on (backend config ocr_check=True);
-        # Textract accepts only "*" as the resource
+        # The index step runs OCR with the Textract check on (backend config
+        # ocr_check=True). Textract accepts only "*" as the resource.
         eval_role.add_to_policy(
             iam.PolicyStatement(actions=["textract:AnalyzeDocument"], resources=["*"])
         )

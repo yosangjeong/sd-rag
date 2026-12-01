@@ -1,11 +1,14 @@
-"""Bulk-index the public corpus inside AWS, as a one-off ECS task.
+"""Index the whole public corpus inside AWS, as an ECS task that runs once.
 
-The OpenSearch domain is in an isolated subnet, so the corpus is indexed from inside
-the VPC: infra/scripts/upload_corpus.sh puts three archives under s3://<bucket>/corpus/
-(the manifest and data/corpus/, the OCR cache, the embedding cache); this task
-unpacks them, runs the same pipeline as locally (pipeline.py) and writes the caches
-back if anything was added, so nothing already paid for (OCR pages, embeddings) is
-paid again.
+The OpenSearch domain is in an isolated subnet, so the corpus must be indexed from
+inside the VPC. It works like this:
+
+1. infra/scripts/upload_corpus.sh puts three archives under s3://<bucket>/corpus/:
+   the manifest with data/corpus/, the OCR cache, and the embedding cache.
+2. This task unpacks them and runs the same pipeline as on a laptop (pipeline.py).
+3. If anything was added to the caches, it writes them back to S3.
+
+So nothing already paid for (OCR pages, embeddings) is paid for again.
 
     python -m sdrag.ingest.from_s3 --bucket <bucket> [--strategy structure]
 """
@@ -21,47 +24,73 @@ import boto3
 
 from sdrag.common.config import settings
 
-WORK = Path("/tmp/corpus")
+WORK = Path("/tmp/corpus")  # the task's working folder
 
 
 def fetch(s3, bucket: str, name: str, dest: Path) -> None:
+    """Download s3://<bucket>/corpus/<name>.tgz and unpack it into dest."""
     dest.mkdir(parents=True, exist_ok=True)
     archive = WORK / f"{name}.tgz"
     s3.download_file(bucket, f"corpus/{name}.tgz", str(archive))
     with tarfile.open(archive) as tar:
-        tar.extractall(dest, filter="data")  # no absolute paths or links out of dest
+        # filter="data" refuses absolute paths and links that point outside dest
+        tar.extractall(dest, filter="data")
 
 
 def store(s3, bucket: str, name: str, src: Path, arcname: str) -> None:
+    """Pack the folder src and upload it as s3://<bucket>/corpus/<name>.tgz."""
     archive = WORK / f"{name}-new.tgz"
     with tarfile.open(archive, "w:gz") as tar:
         tar.add(src, arcname=arcname)
     s3.upload_file(str(archive), bucket, f"corpus/{name}.tgz")
 
 
+def count_entries(folder: Path) -> int:
+    """The number of cache entries under a folder. Each entry is one JSON file."""
+    return len(list(folder.rglob("*.json")))
+
+
 def main() -> None:
+    """Fetch the corpus and caches, run the pipeline, and save new cache entries."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--bucket", default=settings.upload_bucket)
     ap.add_argument("--strategy", default="structure")
     args = ap.parse_args()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     WORK.mkdir(parents=True, exist_ok=True)
-    fetch(s3, args.bucket, "corpus", WORK)  # -> WORK/data/manifest.csv, WORK/data/corpus/
-    fetch(s3, args.bucket, "ocr", WORK)  # -> WORK/ocr/
-    fetch(s3, args.bucket, "embed", WORK)  # -> WORK/embed/
+    fetch(s3, args.bucket, "corpus", WORK)  # gives WORK/data/manifest.csv and WORK/data/corpus/
+    fetch(s3, args.bucket, "ocr", WORK)  # gives WORK/ocr/
+    fetch(s3, args.bucket, "embed", WORK)  # gives WORK/embed/
     caches = {"ocr": WORK / "ocr", "embed": WORK / "embed"}
-    before = {k: sum(1 for _ in p.rglob("*.json")) for k, p in caches.items()}
-    env = os.environ | {"SDRAG_OCR_CACHE_DIR": str(caches["ocr"]),
-                        "SDRAG_EMBED_CACHE_DIR": str(caches["embed"])}  # fmt: skip
-    code = subprocess.call([sys.executable, "-m", "sdrag.ingest.pipeline", "--data", str(WORK / "data"),
-                            "--strategy", args.strategy, "--index", settings.index,
-                            "--replace-public", "--stats", str(WORK / "stats.json")],
-                           env=env)  # fmt: skip
-    for k, p in caches.items():
-        added = sum(1 for _ in p.rglob("*.json")) - before[k]
-        print(f"{k} cache: {added} new entries", flush=True)
+    # how many entries each cache has now, so we can see afterwards if any were added
+    before = {}
+    for name, folder in caches.items():
+        before[name] = count_entries(folder)
+    # The pipeline runs as a separate process. The cache folders are given to it
+    # through environment variables.
+    env = dict(os.environ)
+    env["SDRAG_OCR_CACHE_DIR"] = str(caches["ocr"])
+    env["SDRAG_EMBED_CACHE_DIR"] = str(caches["embed"])
+    command = [
+        sys.executable,
+        "-m",
+        "sdrag.ingest.pipeline",
+        "--data",
+        str(WORK / "data"),
+        "--strategy",
+        args.strategy,
+        "--index",
+        settings.index,
+        "--replace-public",
+        "--stats",
+        str(WORK / "stats.json"),
+    ]
+    code = subprocess.call(command, env=env)
+    for name, folder in caches.items():
+        added = count_entries(folder) - before[name]
+        print(f"{name} cache: {added} new entries", flush=True)
         if added:
-            store(s3, args.bucket, k, p, k)
+            store(s3, args.bucket, name, folder, name)
     if (WORK / "stats.json").exists():
         s3.upload_file(str(WORK / "stats.json"), args.bucket, f"corpus/ingest-{args.strategy}.json")
     sys.exit(code)

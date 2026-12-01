@@ -1,6 +1,7 @@
-"""HTTP API (FastAPI). Run locally with: uvicorn sdrag.api.main:app
+"""The HTTP API, built with FastAPI. To run it locally: uvicorn sdrag.api.main:app
 
-Endpoints (all but /health need a signed-in user; see auth.py):
+The endpoints are listed below. Every endpoint except /health needs a signed-in user
+(see auth.py).
 
 - POST /api/chat                 ask; answers with citations; stored in the conversation
 - POST /api/chat/stream          the same, streamed as NDJSON (stages, answer pieces, result)
@@ -13,12 +14,14 @@ Endpoints (all but /health need a signed-in user; see auth.py):
 - GET  /api/me                   the signed-in user (hash) and whether an evaluator
 - GET  /api/source/{chunk_id}    the text of a cited chunk, to show where it is
 
-Isolation: the user id comes only from the verified token; searches are limited to the
-user's documents and the public corpus (service.py), records are keyed by user
-(store.py), and /api/source refuses chunks of other users.
+How users are kept apart:
+- The user id comes only from the verified sign-in token.
+- Searches only look at the user's own documents and the public corpus (service.py).
+- Stored records are keyed by the user (store.py).
+- /api/source refuses to return chunks that belong to other users.
 
-Every request gets a request id, logged with each step (common/logs.py); each search
-and source view also writes an audit record.
+Every request gets a request id. Each step of the request is logged with that id
+(common/logs.py). Each search and each source view also writes an audit record.
 """
 
 import hashlib
@@ -53,33 +56,55 @@ from sdrag.service import RagService
 from sdrag.worker.job import ALLOWED, LocalQueue
 
 MAX_FILES, MAX_FILE_MB = 100, 50
-# files one user can upload per 24 hours: OCR is the cost (Qwen3-VL and the Textract
-# check per scanned page). The brief has 50+ files uploaded at once, so the limit is one
-# full request (MAX_FILES); accounts are made by the admin only (no self sign-up)
+# How many files one user can upload in 24 hours. The limit exists because OCR costs
+# money: each scanned page goes to Qwen3-VL and is checked by Textract. The brief asks
+# for 50+ files uploaded at once, so the limit is one full request (MAX_FILES).
+# Accounts are made by the admin only; users cannot sign themselves up.
 MAX_DAY_FILES = MAX_FILES
-MAX_NAME_BYTES = 200  # the file name is a path and an S3 key part (255 bytes on Linux)
-# one upload request's body: the page sends 10 files (500 MB at most); 100 files in one
-# request pass at 10 MB on average. Starlette spools the whole body to disk before the
-# endpoint runs, so this is checked as the body arrives (the task's disk is 20 GB)
+# The file name becomes part of a disk path and of an S3 key.
+# Linux allows at most 255 bytes per name.
+MAX_NAME_BYTES = 200
+# The largest body of one upload request, in MB. The web page sends 10 files per
+# request (500 MB at most). 100 files in one request still pass if they are 10 MB each
+# on average. Starlette writes the whole body to disk before our code runs, so the size
+# is checked while the body arrives (the task's disk is 20 GB).
 MAX_REQUEST_MB = 1024
 
 
 @lru_cache(maxsize=1)
 def get_deps() -> SimpleNamespace:
-    """Clients built once per process (they are thread-safe and keep connections)."""
-    client = make_client(settings.opensearch_url, settings.aws_region, 30)  # CloudFront allows 60
+    """Build the clients once per process. They are safe to share between threads, and
+    they keep their connections open."""
+    # 30 s timeout: CloudFront gives a whole request 60 s
+    client = make_client(settings.opensearch_url, settings.aws_region, 30)
     embedder = TitanEmbedder(settings.embed_model, settings.aws_region, settings.embed_dims)
-    # a request has 60 s at CloudFront: one model call gets 30 s and 3 attempts
+    # A request has 60 s at CloudFront, so one model call gets 30 s and 3 attempts.
     chat = BedrockChat(settings.llm_model, settings.aws_region, read_timeout=30, attempts=3)
-    store = DynamoStore(settings.table, settings.aws_region) if settings.table else MemoryStore()
-    deps = SimpleNamespace(client=client, embedder=embedder, chat=chat, store=store,
-                        index=settings.index, ocr=build_ocr(settings.ocr_model, settings.aws_region, settings.ocr_check),
-                        service=RagService(client, settings.index, embedder, chat))  # fmt: skip
+    if settings.table:
+        store = DynamoStore(settings.table, settings.aws_region)
+    else:
+        store = MemoryStore()  # local runs: records kept in memory only
+    ocr = build_ocr(settings.ocr_model, settings.aws_region, settings.ocr_check)
+    service = RagService(client, settings.index, embedder, chat)
+    deps = SimpleNamespace(
+        client=client,
+        embedder=embedder,
+        chat=chat,
+        store=store,
+        index=settings.index,
+        ocr=ocr,
+        service=service,
+    )
     if settings.upload_queue_url:
         from sdrag.worker.sqs import SqsQueue
 
-        deps.queue = SqsQueue(settings.upload_queue_url, settings.upload_bucket, settings.aws_region,
-                           settings.worker_cluster, settings.worker_service)  # fmt: skip
+        deps.queue = SqsQueue(
+            settings.upload_queue_url,
+            settings.upload_bucket,
+            settings.aws_region,
+            settings.worker_cluster,
+            settings.worker_service,
+        )
     else:
         deps.queue = LocalQueue(deps)
     return deps
@@ -87,19 +112,27 @@ def get_deps() -> SimpleNamespace:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # a search outage must not keep the API (health checks, sign-in, logs) from starting:
-    # the error is logged and searches fail until the index is reachable
+    # If the search service is down, the API must still start, because health checks,
+    # sign-in and logs do not need it. The error is logged, and searches fail until the
+    # index can be reached.
     try:
-        create_index(get_deps().client, settings.index, settings.embed_dims)  # no-op if it exists
+        # does nothing if the index already exists
+        create_index(get_deps().client, settings.index, settings.embed_dims)
     except Exception as e:  # noqa: BLE001
         log("error", path="startup", error=f"create_index: {type(e).__name__}: {e}")
     yield
 
 
 app = FastAPI(title="SD RAG API", version="0.2.0", lifespan=lifespan)
-if settings.env == "local":  # the Vite dev server; in AWS the page and /api/* share one origin
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
-                       allow_headers=["Authorization", "Content-Type", "X-Dev-User", "X-Dev-Groups"])  # fmt: skip
+# Locally, the page comes from the Vite dev server on another port, so the browser needs
+# CORS. In AWS the page and /api/* share one origin, so CORS is not needed there.
+if settings.env == "local":
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["Authorization", "Content-Type", "X-Dev-User", "X-Dev-Groups"],
+    )
 
 
 class _BodyTooLarge(Exception):
@@ -107,11 +140,13 @@ class _BodyTooLarge(Exception):
 
 
 class BodyLimit:
-    """413 for a request body over `limit` bytes, before it is spooled to disk: refused at
-    once from its Content-Length, or cut off as it arrives when it has none (chunked)."""
+    """Answer 413 ("too large") to a request body over `limit` bytes, before it is
+    written to disk. If the request states its size (Content-Length), it is refused at
+    once. If it does not (chunked upload), it is cut off as soon as it passes the limit."""
 
     def __init__(self, app, limit: int):
-        self.app, self.limit = app, limit
+        self.app = app
+        self.limit = limit
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -119,7 +154,9 @@ class BodyLimit:
         length = dict(scope["headers"]).get(b"content-length", b"0")
         if length.isdigit() and int(length) > self.limit:
             return await self._refuse(send)
-        seen, over, answered = 0, False, False
+        seen = 0  # body bytes received so far
+        over = False  # the body went over the limit
+        answered = False  # the 413 has been sent
 
         async def counted():
             nonlocal seen, over
@@ -127,7 +164,8 @@ class BodyLimit:
             seen += len(message.get("body", b""))
             if seen > self.limit:
                 over = True
-                raise _BodyTooLarge  # FastAPI turns it into a 400, replaced by the 413 below
+                # FastAPI turns this into a 400 answer; tracked() below sends a 413 instead
+                raise _BodyTooLarge
             return message
 
         async def tracked(message):
@@ -147,9 +185,11 @@ class BodyLimit:
     @staticmethod
     async def _refuse(send):
         body = b'{"detail":"request too large"}'
-        await send({"type": "http.response.start", "status": 413,
-                    "headers": [(b"content-type", b"application/json"),
-                                (b"content-length", str(len(body)).encode())]})  # fmt: skip
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+        ]
+        await send({"type": "http.response.start", "status": 413, "headers": headers})
         await send({"type": "http.response.body", "body": body})
 
 
@@ -158,8 +198,9 @@ app.add_middleware(BodyLimit, limit=MAX_REQUEST_MB * 2**20)
 
 @app.middleware("http")
 async def request_log(request: Request, call_next):
-    # always our own id: a client's, even well-formed, could join another request's
-    # trail in the evaluators' log view (ids are shown in responses)
+    # We always make our own id and never take one from the client. Ids are shown in
+    # responses, so a client could send another request's id and mix its own lines into
+    # that request's trail in the evaluators' log view.
     request_id = uuid.uuid4().hex[:12]
     request.state.request_id = request_id
     t = time.perf_counter()
@@ -168,91 +209,166 @@ async def request_log(request: Request, call_next):
     except Exception as e:
         log("error", request_id=request_id, path=request.url.path, error=f"{type(e).__name__}: {e}")
         raise
-    if request.url.path != "/health":  # the load balancer's checks, every 15 s per target
-        log("request", request_id=request_id, method=request.method, path=request.url.path,
-            status=response.status_code, latency_ms=round(1000 * (time.perf_counter() - t)))  # fmt: skip
+    # /health is not logged: the load balancer calls it every 15 s for each task
+    if request.url.path != "/health":
+        latency_ms = round(1000 * (time.perf_counter() - t))
+        log(
+            "request",
+            request_id=request_id,
+            method=request.method,
+            path=request.url.path,
+            status=response.status_code,
+            latency_ms=latency_ms,
+        )
     response.headers["x-request-id"] = request_id
     return response
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Liveness check used by the load balancer and ECS to decide if the task is healthy."""
+    """A simple "I am alive" check. The load balancer and ECS use it to decide whether
+    the task is healthy."""
     return {"status": "ok", "env": settings.env}
 
 
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
-    conversation_id: str | None = Field(default=None, max_length=64)  # ids are ours (new_id)
+    # our ids are short (store.new_id)
+    conversation_id: str | None = Field(default=None, max_length=64)
     mode: str = Field(default="basic", pattern="^(basic|agent)$")
-    documents: list[str] = Field(default_factory=list, max_length=50)  # search only these
+    # if given, search only these documents
+    documents: list[str] = Field(default_factory=list, max_length=50)
 
 
 def _history(deps, user: str, body: ChatIn) -> list[dict]:
+    """The earlier messages of the conversation (empty for a new one)."""
     if not body.conversation_id:
         return []
     conv = deps.store.conversation(user, body.conversation_id)
     if not conv:
         raise HTTPException(404, "conversation not found")
-    return [{"role": m["role"], "text": m["text"]} for m in conv["messages"]]
+    # only the role and text of each earlier message (not citations, times, ...)
+    history = []
+    for m in conv["messages"]:
+        history.append({"role": m["role"], "text": m["text"]})
+    return history
 
 
 def _finish(deps, user: str, body: ChatIn, request_id: str, reply) -> dict:
-    """Audit, store both turns, and the response body (both chat endpoints)."""
-    citations = [vars(c) for c in reply.answer.citations]
-    log("audit", action="search", request_id=request_id, user=user_hash(user),
-        documents=sorted({c["doc_id"] for c in citations}))  # fmt: skip
+    """The last steps of both chat endpoints: write the audit record, store the
+    question and the answer, and build the response body."""
+    citations = [vars(c) for c in reply.answer.citations]  # each citation as a dict
+    cited_docs = set()
+    for c in citations:
+        cited_docs.add(c["doc_id"])
+    log(
+        "audit",
+        action="search",
+        request_id=request_id,
+        user=user_hash(user),
+        documents=sorted(cited_docs),
+    )
     now = time.time()
     conv_id = deps.store.add_message(
         user, body.conversation_id, {"role": "user", "text": body.message, "ts": now}
     )
-    msg = {"role": "assistant", "text": reply.answer.text, "citations": citations,
-           "unchecked_figures": reply.answer.unchecked_figures, "mode": reply.mode,
-           "steps": [{"tool": s.get("tool")} for s in reply.steps], "ts": time.time(),
-           # the chips the page shows under an answer, kept for a reopened conversation
-           "latency_ms": round(reply.latency_ms),
-           "searched": reply.question if reply.question not in ("", body.message) else None}  # fmt: skip
+    steps = []  # only the tool name of each agent step
+    for step in reply.steps:
+        steps.append({"tool": step.get("tool")})
+    # the question as searched, kept only when it differs from what the user typed
+    if reply.question not in ("", body.message):
+        searched = reply.question
+    else:
+        searched = None
+    msg = {
+        "role": "assistant",
+        "text": reply.answer.text,
+        "citations": citations,
+        "unchecked_figures": reply.answer.unchecked_figures,
+        "mode": reply.mode,
+        "steps": steps,
+        "ts": time.time(),
+        # the chips the page shows under an answer, kept for a reopened conversation
+        "latency_ms": round(reply.latency_ms),
+        "searched": searched,
+    }
     deps.store.add_message(user, conv_id, msg)
-    return {"conversation_id": conv_id, "answer": reply.answer.text, "citations": citations,
-            "unchecked_figures": reply.answer.unchecked_figures,
-            "mode": reply.mode, "latency_ms": round(reply.latency_ms), "steps": reply.steps,
-            "searched": reply.question,
-            "tokens": {"input": reply.input_tokens, "output": reply.output_tokens}}  # fmt: skip
+    return {
+        "conversation_id": conv_id,
+        "answer": reply.answer.text,
+        "citations": citations,
+        "unchecked_figures": reply.answer.unchecked_figures,
+        "mode": reply.mode,
+        "latency_ms": round(reply.latency_ms),
+        "steps": reply.steps,
+        "searched": reply.question,
+        "tokens": {"input": reply.input_tokens, "output": reply.output_tokens},
+    }
 
 
 @app.post("/api/chat")
 def chat(body: ChatIn, request: Request, user: str = Depends(current_user)) -> dict:
-    deps, request_id = get_deps(), request.state.request_id
+    deps = get_deps()
+    request_id = request.state.request_id
     history = _history(deps, user, body)
-    log("question", request_id=request_id, user=user_hash(user), mode=body.mode, question=body.message,
-        scope=body.documents)  # fmt: skip
+    log(
+        "question",
+        request_id=request_id,
+        user=user_hash(user),
+        mode=body.mode,
+        question=body.message,
+        scope=body.documents,
+    )
     reply = deps.service.ask(user, body.message, body.mode, request_id, history, body.documents)
     return _finish(deps, user, body, request_id, reply)
 
 
 @app.post("/api/chat/stream")
 def chat_stream(body: ChatIn, request: Request, user: str = Depends(current_user)):
-    """The same answer as /api/chat, sent as it is made: one JSON object per line
-    (NDJSON) - {"type": "stage", "stage": "searching" | "ranking" | "writing"}, the
-    answer's {"type": "delta", "text": ...} pieces as the model writes them (raw: source
-    numbers not yet renumbered), {"type": "rewrite"} if the figure check sends the draft
-    back, then {"type": "done", ...the /api/chat body} or {"type": "error", ...}. The
-    page shows the deltas, then replaces them with the final text. A line goes out at
-    least every 10 seconds, so CloudFront's 60 s wait between bytes is not reached by
-    the searches either."""
-    deps, request_id = get_deps(), request.state.request_id
+    """The same answer as /api/chat, but sent piece by piece while it is made.
+
+    The body is one JSON object per line (NDJSON). The lines come in this order:
+    - {"type": "stage", "stage": "searching" | "ranking" | "writing"} as each step starts.
+    - {"type": "delta", "text": ...}: pieces of the answer as the model writes them.
+      They are raw: the source numbers are not renumbered yet.
+    - {"type": "rewrite"} if the figure check sends the draft back to be rewritten.
+    - Last, {"type": "done", ...the /api/chat body} or {"type": "error", ...}.
+
+    The page shows the pieces as they come, then replaces them with the final text.
+    A line goes out at least every 10 seconds. CloudFront gives up after 60 s without
+    a byte, so this keeps the connection open even during long searches."""
+    deps = get_deps()
+    request_id = request.state.request_id
     history = _history(deps, user, body)  # a 404 here is still a plain HTTP error
-    log("question", request_id=request_id, user=user_hash(user), mode=body.mode, question=body.message,
-        scope=body.documents, stream=True)  # fmt: skip
+    log(
+        "question",
+        request_id=request_id,
+        user=user_hash(user),
+        mode=body.mode,
+        question=body.message,
+        scope=body.documents,
+        stream=True,
+    )
+    # the answering thread puts events here; lines() below sends them to the browser
     events: queue.Queue = queue.Queue()
-    done = object()
+    done = object()  # a unique marker: "no more events"
 
     def run() -> None:
         try:
-            reply = deps.service.ask(user, body.message, body.mode, request_id, history, body.documents,
-                                  on_event=events.put)  # fmt: skip
-            events.put({"type": "done"} | _finish(deps, user, body, request_id, reply))
+            reply = deps.service.ask(
+                user,
+                body.message,
+                body.mode,
+                request_id,
+                history,
+                body.documents,
+                on_event=events.put,
+            )
+            final = {"type": "done"}
+            final.update(_finish(deps, user, body, request_id, reply))
+            events.put(final)
         except Exception as e:  # noqa: BLE001 - reported in the stream, logged here
+            # the error goes to the browser as a line, and the details to the log
             log(
                 "error",
                 request_id=request_id,
@@ -265,21 +381,25 @@ def chat_stream(body: ChatIn, request: Request, user: str = Depends(current_user
         finally:
             events.put(done)
 
+    # answer in a thread of its own, so this request can send lines while it works
     threading.Thread(target=run, daemon=True).start()
 
     def lines():
         while True:
             try:
                 event = events.get(timeout=10)
-            except queue.Empty:  # a keep-alive while the searches run
+            except queue.Empty:  # nothing for 10 s: send a "ping" to keep the line open
                 yield b'{"type": "ping"}\n'
                 continue
             if event is done:
                 return
             yield (json.dumps(event, ensure_ascii=False, default=str) + "\n").encode()
 
-    return StreamingResponse(lines(), media_type="application/x-ndjson",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})  # fmt: skip
+    return StreamingResponse(
+        lines(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/api/conversations")
@@ -289,19 +409,27 @@ def conversations(user: str = Depends(current_user)) -> list[dict]:
 
 @app.get("/api/conversations/{conv_id}")
 def conversation(conv_id: str, user: str = Depends(current_user)) -> dict:
-    c = get_deps().store.conversation(user, conv_id) if len(conv_id) <= 64 else None
+    if len(conv_id) <= 64:  # our ids are short; a longer one cannot exist
+        c = get_deps().store.conversation(user, conv_id)
+    else:
+        c = None
     if not c:
         raise HTTPException(404, "conversation not found")
     return c
 
 
 def _save_capped(f: UploadFile, local: Path, limit: int) -> tuple[int, str] | None:
-    """Copy the upload to disk in pieces, stopping at `limit` bytes: (size, SHA-256 of
-    the content), or None when it is larger (nothing is held whole in memory)."""
+    """Copy the upload to disk 1 MB at a time, and stop at `limit` bytes. The file is
+    never held whole in memory. Returns (size, SHA-256 of the content), or None when
+    the file is larger than the limit."""
     local.parent.mkdir(parents=True, exist_ok=True)
-    n, digest = 0, hashlib.sha256()
+    n = 0  # bytes read so far
+    digest = hashlib.sha256()
     with local.open("wb") as out:
-        while piece := f.file.read(2**20):
+        while True:
+            piece = f.file.read(2**20)  # 1 MB at a time
+            if not piece:  # end of the file
+                break
             n += len(piece)
             if n > limit:
                 break
@@ -314,9 +442,10 @@ def _save_capped(f: UploadFile, local: Path, limit: int) -> tuple[int, str] | No
 
 
 def _looks_like(path: Path, suffix: str) -> bool:
-    """The file's first bytes match its extension: "%PDF" within the first 1 KB for a
-    PDF, a zip ("PK") for DOCX and HWPX (an old binary HWP renamed .hwpx is refused here,
-    with a message, instead of failing in the worker)."""
+    """Check that the file's first bytes match its extension. A PDF must have "%PDF"
+    within its first 1 KB. DOCX and HWPX files are zip files, so they start with "PK".
+    An old binary HWP file renamed to .hwpx is refused here with a message, instead of
+    failing later in the worker."""
     with path.open("rb") as f:
         head = f.read(1024)
     if suffix == ".pdf":
@@ -325,18 +454,24 @@ def _looks_like(path: Path, suffix: str) -> bool:
 
 
 def _safe_name(raw: str) -> str:
-    """The upload's file name without a path or control characters, cut to
-    MAX_NAME_BYTES of UTF-8 keeping its extension (a longer one failed the whole batch:
-    "File name too long")."""
-    name = re.sub(r"[\x00-\x1f\x7f]", "", Path(raw.replace("\\", "/")).name) or "file"
+    """Clean the uploaded file's name. Any folder path and control characters are
+    removed. The name is cut to MAX_NAME_BYTES bytes of UTF-8, keeping its extension.
+    (A longer name once failed the whole batch with "File name too long".)"""
+    base = Path(raw.replace("\\", "/")).name  # the last part of a path, either slash
+    name = re.sub(r"[\x00-\x1f\x7f]", "", base)  # control characters out
+    if not name:
+        name = "file"
     stem, suffix = os.path.splitext(name)
     while len((stem + suffix).encode()) > MAX_NAME_BYTES and stem:
-        stem = stem[:-1]
-    return (stem + suffix) or "file"
+        stem = stem[:-1]  # one character shorter until it fits
+    if not stem + suffix:
+        return "file"
+    return stem + suffix
 
 
 def _accept(deps, user: str, f: UploadFile, name: str, have: dict, request: Request) -> dict:
-    """Check, store and queue one uploaded file: {"id", "file"} or {"file", "reason"}."""
+    """Check, store and queue one uploaded file. Returns {"id", "file"} when the file is
+    accepted, or {"file", "reason"} when it is refused."""
     if Path(name).suffix.lower() not in ALLOWED:
         return {"file": name, "reason": "only PDF, DOCX and HWPX"}
     doc_id = new_id()
@@ -350,18 +485,29 @@ def _accept(deps, user: str, f: UploadFile, name: str, have: dict, request: Requ
         return {"file": name, "reason": f"already uploaded (as {have[sha]})"}
     if not _looks_like(local, Path(name).suffix.lower()):
         local.unlink(missing_ok=True)
-        reason = ("not a PDF file" if name.lower().endswith(".pdf")
-                  else "not a DOCX/HWPX file (an old .hwp/.doc renamed? save it as HWPX, DOCX or PDF)")  # fmt: skip
+        if name.lower().endswith(".pdf"):
+            reason = "not a PDF file"
+        else:
+            reason = "not a DOCX/HWPX file (an old .hwp/.doc renamed? save it as HWPX, DOCX or PDF)"
         return {"file": name, "reason": reason}
-    deps.store.put_document(user, {"id": doc_id, "file": name, "bytes": size, "sha256": sha,
-                                "status": "queued", "queued": time.time()})  # fmt: skip
-    have[sha] = name  # the same file twice in one batch
+    record = {
+        "id": doc_id,
+        "file": name,
+        "bytes": size,
+        "sha256": sha,
+        "status": "queued",
+        "queued": time.time(),
+    }
+    deps.store.put_document(user, record)
+    have[sha] = name  # so the same file sent twice in one batch is caught too
     try:
         deps.queue.send(user, doc_id, local, name)
     except Exception as e:  # noqa: BLE001 - S3 or SQS refused it: no message, no worker
-        # a record left "queued" would never move and would block sending the file again
-        deps.store.update_document(user, doc_id, status="failed",
-                                error="접수하지 못했습니다 (잠시 뒤 다시 올려 주세요)")  # fmt: skip
+        # Mark the record failed. A record left "queued" would never move, and it would
+        # block the user from sending the same file again.
+        deps.store.update_document(
+            user, doc_id, status="failed", error="접수하지 못했습니다 (잠시 뒤 다시 올려 주세요)"
+        )
         del have[sha]
         local.unlink(missing_ok=True)
         log(
@@ -374,18 +520,29 @@ def _accept(deps, user: str, f: UploadFile, name: str, have: dict, request: Requ
     return {"id": doc_id, "file": name}
 
 
-# a plain def: FastAPI runs it in its thread pool, so the blocking S3 / SQS / DynamoDB
-# calls of a large batch do not stall other requests and the health check
+# This is a plain def (not async def). FastAPI then runs it in its thread pool, so the
+# slow S3, SQS and DynamoDB calls of a large batch do not hold up other requests or
+# the health check.
 @app.post("/api/documents")
 def upload(files: list[UploadFile], request: Request, user: str = Depends(current_user)) -> dict:
     if not files or len(files) > MAX_FILES:
         raise HTTPException(400, f"send 1 to {MAX_FILES} files")
-    deps, accepted, rejected = get_deps(), [], []
-    mine = deps.store.documents(user)
-    # the same content uploaded again (not a failed one) would be indexed twice
-    have = {x["sha256"]: x.get("file", "") for x in mine
-            if x.get("sha256") and x.get("status") != "failed"}  # fmt: skip
-    left = MAX_DAY_FILES - sum(1 for x in mine if float(x.get("queued", 0)) > time.time() - 86400)
+    deps = get_deps()
+    accepted = []
+    rejected = []
+    mine = deps.store.documents(user)  # this user's earlier uploads
+    # Files already uploaded (failed ones not counted). The same content uploaded again
+    # would be indexed twice. Maps the SHA-256 of the content to its file name.
+    have = {}
+    for x in mine:
+        if x.get("sha256") and x.get("status") != "failed":
+            have[x["sha256"]] = x.get("file", "")
+    # how many more files this user may upload today (uploads in the last 24 hours)
+    last_day = 0
+    for x in mine:
+        if float(x.get("queued", 0)) > time.time() - 86400:
+            last_day += 1
+    left = MAX_DAY_FILES - last_day
     for f in files:
         name = _safe_name(f.filename or "file")
         if left <= 0:
@@ -394,8 +551,12 @@ def upload(files: list[UploadFile], request: Request, user: str = Depends(curren
         try:
             outcome = _accept(deps, user, f, name, have, request)
         except Exception as e:  # noqa: BLE001 - one file's failure must not fail the batch
-            log("error", request_id=request.state.request_id, path="upload",
-                error=f"{type(e).__name__}: {e}"[:300])  # fmt: skip
+            log(
+                "error",
+                request_id=request.state.request_id,
+                path="upload",
+                error=f"{type(e).__name__}: {e}"[:300],
+            )
             outcome = {"file": name, "reason": "could not be saved, try again"}
         if "id" in outcome:
             accepted.append(outcome)
@@ -403,10 +564,14 @@ def upload(files: list[UploadFile], request: Request, user: str = Depends(curren
         else:
             rejected.append(outcome)
     if accepted:
-        # the page sends a selection 10 files a request: wake for all of this user's files
-        # still waiting, or every request asks for one worker and the second waits for the
-        # queue alarm (4-5 minutes)
-        waiting = sum(1 for x in mine if x.get("status") in ("queued", "processing", "retrying"))
+        # The page sends a selection of files 10 per request. Wake enough workers for all
+        # of this user's files that are still waiting. Otherwise every request asks for
+        # one worker only, and a second worker starts only when the queue alarm fires
+        # (4-5 minutes later).
+        waiting = 0  # this user's earlier files not finished yet
+        for x in mine:
+            if x.get("status") in ("queued", "processing", "retrying"):
+                waiting += 1
         try:
             deps.queue.wake(waiting + len(accepted))
         except Exception as e:  # noqa: BLE001 - the queue alarm still scales the worker
@@ -416,8 +581,13 @@ def upload(files: list[UploadFile], request: Request, user: str = Depends(curren
                 path="wake",
                 error=f"{type(e).__name__}: {e}",
             )
-    log("upload", request_id=request.state.request_id, user=user_hash(user),
-        accepted=len(accepted), rejected=len(rejected))  # fmt: skip
+    log(
+        "upload",
+        request_id=request.state.request_id,
+        user=user_hash(user),
+        accepted=len(accepted),
+        rejected=len(rejected),
+    )
     return {"accepted": accepted, "rejected": rejected}
 
 
@@ -427,14 +597,19 @@ def documents(user: str = Depends(current_user)) -> list[dict]:
 
 
 @app.get("/api/logs/{preset}")
-def logs(preset: str, request: Request, minutes: int = 60, request_id: str = "",
-         user: str = Depends(current_evaluator)) -> list[dict]:  # fmt: skip
-    """Fixed log queries for evaluator accounts (logs_api.PRESETS)."""
+def logs(
+    preset: str,
+    request: Request,
+    minutes: int = 60,
+    request_id: str = "",
+    user: str = Depends(current_evaluator),
+) -> list[dict]:
+    """Fixed log queries for evaluator accounts (see logs_api.PRESETS)."""
     try:
         rows = logs_api.query(preset, minutes, request_id)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
-    except RuntimeError as e:  # the query failed or timed out: shown as an error, not "none"
+    except RuntimeError as e:  # the query failed or timed out: an error, not "no rows"
         raise HTTPException(502, str(e)) from e
     log(
         "audit",
@@ -448,7 +623,8 @@ def logs(preset: str, request: Request, minutes: int = 60, request_id: str = "",
 
 @app.get("/api/me")
 def me(request: Request, user: str = Depends(current_user)) -> dict:
-    """Who is signed in; the UI shows the log viewer to evaluators."""
+    """Who is signed in, and whether they are an evaluator. The page shows the log
+    viewer to evaluators only."""
     h = request.headers
     try:
         current_evaluator(h.get("authorization"), h.get("x-dev-user"), h.get("x-dev-groups"))
@@ -475,14 +651,29 @@ def library(user: str = Depends(current_user)) -> list[dict]:
 @app.get("/api/source/{chunk_id}")
 def source(chunk_id: str, request: Request, user: str = Depends(current_user)) -> dict:
     deps = get_deps()
-    r = deps.client.search(index=deps.index, body={"size": 1, "query": {"bool": {"filter": [
-        {"term": {"chunk_id": chunk_id}}, {"terms": {"owner": [user, PUBLIC]}}]}},
+    # Find this chunk, but only if it is the user's own or public. Otherwise it is
+    # "not found", so a user cannot read other users' chunks.
+    filters = [
+        {"term": {"chunk_id": chunk_id}},
+        {"terms": {"owner": [user, PUBLIC]}},
+    ]
+    body = {
+        "size": 1,
+        "query": {"bool": {"filter": filters}},
         # owner: the user's Cognito id, never sent back (api/store.py)
-        "_source": {"excludes": ["embedding", "search_text", "owner"]}})  # fmt: skip
+        "_source": {"excludes": ["embedding", "search_text", "owner"]},
+    }
+    r = deps.client.search(index=deps.index, body=body)
     hits = r["hits"]["hits"]
     if not hits:
         raise HTTPException(404, "source not found")  # also when it belongs to someone else
     s = hits[0]["_source"]
-    log("audit", action="view", request_id=request.state.request_id, user=user_hash(user),
-        document=s["doc_id"], chunk=chunk_id)  # fmt: skip
+    log(
+        "audit",
+        action="view",
+        request_id=request.state.request_id,
+        user=user_hash(user),
+        document=s["doc_id"],
+        chunk=chunk_id,
+    )
     return s

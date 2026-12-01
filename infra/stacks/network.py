@@ -1,11 +1,12 @@
-"""Network layer: VPC, subnets and security groups.
+"""The network layer: the VPC, its subnets and the security groups.
 
-Assignment-scale design (no NAT gateway, to save ~$43/month):
-- PUBLIC subnets: the ALB and the ECS tasks. Tasks get a public IP so they can
-  call AWS APIs (Bedrock, ECR, SQS, ...) directly. Their security group only
-  accepts traffic from the ALB, so nothing on the internet can reach them.
-- ISOLATED subnets: OpenSearch. No route to or from the internet at all.
-- S3 gateway endpoint (free): S3 traffic stays on the AWS network.
+This is a design at the assignment's scale. It has no NAT gateway, which saves about
+$43 a month:
+- PUBLIC subnets hold the ALB and the ECS tasks. The tasks get a public IP, so they
+  can call AWS APIs (Bedrock, ECR, SQS, ...) directly. Their security group accepts
+  traffic only from the ALB, so nothing on the internet can reach them.
+- ISOLATED subnets hold OpenSearch. They have no route to or from the internet at all.
+- An S3 gateway endpoint (free) keeps S3 traffic on the AWS network.
 
 Production would instead put tasks in private subnets behind NAT or VPC
 interface endpoints (see docs/design.md, "Limitations").
@@ -21,8 +22,8 @@ API_PORT = 8000
 class NetworkStack(Stack):
     @property
     def availability_zones(self) -> list[str]:
-        # Fixed AZ list: stops CDK from looking AZs up and caching the result
-        # (which includes the account ID) in cdk.context.json.
+        # A fixed list of AZs. This stops CDK from looking the AZs up and saving the
+        # result (which includes the account ID) in cdk.context.json.
         return [f"{self.region}a", f"{self.region}b"]
 
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
@@ -48,15 +49,16 @@ class NetworkStack(Stack):
             },
         )
 
-        # Security groups are defined here (not in each stack) so the rules
-        # between layers are visible in one place:
+        # The security groups are defined here (not in each stack), so the rules between
+        # the layers can be seen in one place:
         #   CloudFront --80--> ALB --8000--> app tasks --443--> OpenSearch
         self.alb_sg = ec2.SecurityGroup(
             self, "AlbSg", vpc=self.vpc, description="ALB: public HTTP/HTTPS"
         )
-        # CloudFront reaches the ALB over HTTP on 80 (the only listener); requests without
-        # CloudFront's secret header are refused by the listener (app.py). Limiting the
-        # rule to CloudFront's prefix list needs a lookup at synth time: limitations.
+        # CloudFront reaches the ALB over HTTP on port 80 (the only listener). The
+        # listener refuses requests without CloudFront's secret header (app.py).
+        # Limiting this rule to CloudFront's prefix list would need a lookup at synth
+        # time, so it is listed under the limitations instead.
         self.alb_sg.add_ingress_rule(ec2.Peer.any_ipv4(), ec2.Port.tcp(80), "HTTP from CloudFront")
 
         self.app_sg = ec2.SecurityGroup(

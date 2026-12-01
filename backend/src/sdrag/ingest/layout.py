@@ -1,4 +1,5 @@
-"""Where things live under data/raw/ (not committed): one place for every path.
+"""Where files are kept under data/raw/. This folder is not in git. All the paths
+are worked out here, in one place.
 
     data/raw/
       corpus/<kr|us>/<labor|realestate>/   the documents, by country and field
@@ -13,9 +14,10 @@
       deploy/                              deploy outputs, rehearsal accounts (secrets)
       logs/                                run logs
 
-The field comes from the manifest tags ("realestate", otherwise labor); the country
-from the id (kr-*, us-*). Standard library only: data scripts that run outside the
-backend environment import it too.
+The field comes from the manifest tags: "realestate" if that tag is there, else
+labor. The country comes from the id (kr-* or us-*). This module uses only the
+standard library, because data scripts that run outside the backend environment
+import it too.
 """
 
 from pathlib import Path
@@ -24,45 +26,58 @@ FIELDS = ("labor", "realestate")
 
 
 def raw(data: Path) -> Path:
+    """The folder of files that are not in git."""
     return data / "raw"
 
 
 def country(doc_id: str) -> str:
-    return doc_id.split("-", 1)[0]  # kr | us
+    """The country of a document from its id: "kr" or "us"."""
+    return doc_id.split("-", 1)[0]
 
 
 def field(tags) -> str:
-    tags = tags.split(";") if isinstance(tags, str) else tags
-    return "realestate" if "realestate" in tags else "labor"
+    """The field of a document from its tags: "realestate" or "labor"."""
+    # tags is either the manifest's "a;b;c" text or a list (or tuple) of tags
+    if isinstance(tags, str):
+        tags = tags.split(";")
+    if "realestate" in tags:
+        return "realestate"
+    return "labor"
 
 
 def corpus_dir(data: Path, doc_id: str, tags) -> Path:
+    """The folder for a document's country and field."""
     return raw(data) / "corpus" / country(doc_id) / field(tags)
 
 
 def kr_dir(data: Path, doc_id: str, tags) -> Path:
-    """Folder of one Korean statute: .../<family>/<kind>/ (kind = law | dec | rul)."""
+    """The folder of one Korean statute: .../<family>/<kind>/.
+    kind is law (act), dec (decree) or rul (rule)."""
     family, _, kind = doc_id.rpartition("-")
     return corpus_dir(data, doc_id, tags) / family / kind
 
 
 def scan_path(data: Path, doc_id: str, tags) -> Path:
+    """The file of a synthetic scan."""
     return corpus_dir(data, doc_id, tags) / "scans" / f"{doc_id}.pdf"
 
 
 def truth_dir(data: Path, doc_id: str) -> Path:
+    """The folder of the HWPX edition used as ground truth for a PDF statute."""
     family, _, kind = doc_id.rpartition("-")
     return raw(data) / "truth" / family / kind
 
 
 def kr_family_roots(data: Path) -> list[Path]:
-    """Folders that hold Korean statute families, one per field."""
+    """The folders that hold the Korean statute families, one folder per field."""
     return [raw(data) / "corpus" / "kr" / f for f in FIELDS]
 
 
-def cache(data: Path, name: str) -> Path:  # ocr | embed | eval
+def cache(data: Path, name: str) -> Path:
+    """A cache folder. name is "ocr", "embed" or "eval"."""
     return raw(data) / "cache" / name
 
 
-def bench(data: Path, name: str) -> Path:  # ocr | embed | robustness
+def bench(data: Path, name: str) -> Path:
+    """A benchmark folder. name is "ocr", "embed" or "robustness"."""
     return raw(data) / "bench" / name

@@ -1,18 +1,23 @@
-"""Stateful resources, in a stack of their own so app changes never replace them.
+"""The resources that hold data (stateful resources).
 
-- OpenSearch 3.7 domain (with the optional nori plugin), one t3.small.search node
-  in an isolated subnet, reached only from the app security
-  group, over HTTPS with IAM (SigV4) auth: no passwords anywhere
-- DynamoDB table for per-user records (conversations, upload status), on-demand
-- S3 bucket for uploads and for the corpus files / caches used by the bulk ingest
-- SQS queue for upload jobs: the worker tries a job 3 times, a 4th delivery only records
-  the failure, and the dead-letter queue keeps what even that could not handle; an
-  alarm fires on its first message and mails the address given at deploy (ALARM_EMAIL)
-- Cognito user pool (admin-created users only: evaluator accounts) and an app client
-  for the managed login page (authorization code + PKCE)
+They are in a stack of their own, so a change to the app never replaces them.
 
-Assignment scale: single node, no replicas, no dedicated masters; production would
-use 3 AZs and replicas (docs/design.md, limitations).
+- An OpenSearch 3.7 domain, with the optional nori plugin. It has one t3.small.search
+  node in an isolated subnet. Only the app's security group can reach it, over HTTPS
+  with IAM (SigV4) authentication, so there are no passwords anywhere.
+- A DynamoDB table for each user's records (conversations, upload status), billed on
+  demand.
+- An S3 bucket for uploads, and for the corpus files and caches that the bulk ingest
+  uses.
+- An SQS queue for upload jobs. The worker tries a job 3 times. A 4th delivery only
+  records the failure. The dead-letter queue (DLQ) keeps what even that could not
+  handle. An alarm goes off on the DLQ's first message and sends mail to the address
+  given at deploy time (ALARM_EMAIL).
+- A Cognito user pool, with users created by the admin only (evaluator accounts), and
+  an app client for the managed login page (authorization code + PKCE).
+
+This is the assignment's scale: a single node, no replicas and no dedicated master
+nodes. Production would use 3 AZs and replicas (docs/design.md, limitations).
 """
 
 from aws_cdk import CfnOutput, Duration, Fn, RemovalPolicy, Stack
@@ -32,13 +37,16 @@ from constructs import Construct
 from stacks.network import NetworkStack
 
 OPENSEARCH_VERSION = os_.EngineVersion.open_search("3.7")  # the version run locally
-# nori is an optional plugin on AWS OpenSearch Service: a ZIP-PLUGIN package per engine
-# version and Region, associated with the domain (aws opensearch describe-packages
-# --filters Name=PackageName,Value=analysis-nori). Found missing in the first deploy:
-# "Unknown tokenizer type [nori_tokenizer]"
+# nori (the Korean analyzer) is an optional plugin on AWS OpenSearch Service. It is a
+# ZIP-PLUGIN package for each engine version and Region, and it is associated with the
+# domain. To find the package id:
+#   aws opensearch describe-packages --filters Name=PackageName,Value=analysis-nori
+# The first deploy did not have it and failed with
+# "Unknown tokenizer type [nori_tokenizer]".
 NORI_PACKAGE = {"ap-southeast-2": "G123153125"}  # analysis-nori for OpenSearch_3.7
-# the queue's default visibility, for a receive that names none: the worker names its own
-# (worker/main.py HOLD_S, 5 minutes, renewed every minute), so this does not limit a job
+# The queue's default visibility timeout. It is used only by a receive that does not
+# set its own. The worker sets its own (worker/main.py HOLD_S: 5 minutes, renewed every
+# minute), so this value does not limit how long a job can run.
 JOB_TIMEOUT = Duration.minutes(30)
 
 
@@ -62,8 +70,8 @@ class DataStack(Stack):
             security_groups=[network.search_sg],
             capacity=os_.CapacityConfig(
                 data_nodes=1,
-                # t3.small (2 GB): the index is 33 MB and its vectors ~30 MB, so the JVM heap
-                # is ample; it halves the largest line of the bill
+                # t3.small (2 GB): the index is 33 MB and its vectors about 30 MB, so the
+                # JVM heap is more than enough. It halves the largest line of the bill.
                 data_node_instance_type="t3.small.search",
                 multi_az_with_standby_enabled=False,
             ),
@@ -72,11 +80,13 @@ class DataStack(Stack):
             enforce_https=True,
             node_to_node_encryption=True,
             encryption_at_rest=os_.EncryptionAtRestOptions(enabled=True),
-            removal_policy=RemovalPolicy.DESTROY,  # an index can be rebuilt from S3 in minutes
+            # the index can be rebuilt from S3 in minutes, so it may be deleted
+            removal_policy=RemovalPolicy.DESTROY,
         )
-        # the domain defers to IAM: requests signed by this account's principals are let
-        # through to their identity policies, which only the app's task roles have
-        # (app.py grant_read_write); with no resource policy at all the domain denied them
+        # The domain leaves the decision to IAM. Requests signed by this account's
+        # principals are passed on to their identity policies, and only the app's task
+        # roles have such a policy (app.py grant_read_write). With no resource policy at
+        # all, the domain denied these requests.
         self.search.add_access_policies(
             iam.PolicyStatement(
                 principals=[iam.AccountRootPrincipal()],
@@ -85,8 +95,8 @@ class DataStack(Stack):
             )
         )
 
-        # associating a plugin runs a blue/green deployment of the domain (10-20 min); the
-        # index is created afterwards, by the corpus ingest task
+        # Associating a plugin runs a blue/green deployment of the domain (10-20 minutes).
+        # The index is created afterwards, by the corpus ingest task.
         nori = cr.AwsCustomResource(
             self,
             "Nori",
@@ -98,9 +108,10 @@ class DataStack(Stack):
                     "DomainName": self.search.domain_name,
                 },
                 physical_resource_id=cr.PhysicalResourceId.of("nori"),
-                # only "already associated" is ignored: a wrong package id or engine version
-                # (ValidationException, ResourceNotFound) must fail the deploy, not leave a
-                # domain without nori that the corpus ingest finds out about later
+                # Only "already associated" is ignored. A wrong package id or engine
+                # version (ValidationException, ResourceNotFound) must make the deploy
+                # fail. Otherwise the domain would be left without nori, and only the
+                # corpus ingest would find out later.
                 ignore_error_codes_matching="Conflict.*|ResourceAlreadyExists.*",
             ),
             policy=cr.AwsCustomResourcePolicy.from_statements(
@@ -118,15 +129,16 @@ class DataStack(Stack):
             ),
         )
         nori.node.add_dependency(self.search)
-        # the access policy above and nori share one CDK helper Lambda (created by the first,
-        # so a log_group passed here is ignored); its log group is kept 14 days like the
-        # service logs, not CDK's default of 2 years. The group exists only with the feature
-        # flag @aws-cdk/aws-lambda:useCdkManagedLogGroup (cdk.json; not in the unit tests)
+        # The access policy above and nori share one CDK helper Lambda. The first one
+        # creates it, so a log_group passed here is ignored. Its log group is kept for
+        # 14 days like the service logs, not for CDK's default of 2 years. The group
+        # exists only with the feature flag @aws-cdk/aws-lambda:useCdkManagedLogGroup
+        # (set in cdk.json; not set in the unit tests).
         helper = self.node.find_child("AWS679f53fac002430cb0da5b7982bd2287")
         helper_logs = helper.node.try_find_child("LogGroup")
         if helper_logs:
             helper_logs.node.default_child.retention_in_days = 14
-        # scripts/after_deploy.sh waits for nori on this domain by name
+        # scripts/after_deploy.sh finds this domain by name and waits for nori on it
         CfnOutput(self, "SearchDomainName", value=self.search.domain_name)
 
         self.records_table = ddb.TableV2(
@@ -155,21 +167,29 @@ class DataStack(Stack):
             "Uploads",
             visibility_timeout=JOB_TIMEOUT,
             enforce_ssl=True,
-            # 3 tries + 1 delivery that records "failed" when every try died mid-job
-            # (worker/main.py MAX_TRIES); the DLQ keeps what even that could not handle
+            # 3 tries, plus 1 delivery that records "failed" when every try died in the
+            # middle of the job (worker/main.py MAX_TRIES). The DLQ keeps what even that
+            # delivery could not handle.
             dead_letter_queue=sqs.DeadLetterQueue(queue=dlq, max_receive_count=4),
         )
 
-        # a message in the DLQ is a file no one will finish: say so at once rather than
-        # wait for someone to look. The address is not in the public repo: the deploy job
-        # passes it from a secret, and without one the alarm still shows in the console
+        # A message in the DLQ is a file that no one will finish. Say so at once, instead
+        # of waiting for someone to look. The mail address is not in the public repo: the
+        # deploy job passes it from a secret. Without an address, the alarm still shows
+        # in the console.
         self.alarm_topic = sns.Topic(self, "Alarms", enforce_ssl=True)
         if alarm_email:
-            # a fixed id: add_subscription(EmailSubscription(...)) names the resource after
-            # the address ("Alarms" + its letters), and the deploy log printed that name
-            # unmasked (GitHub masks only the exact secret), 12/1 rehearsal
-            sns.Subscription(self, "AlarmMail", topic=self.alarm_topic, endpoint=alarm_email,
-                             protocol=sns.SubscriptionProtocol.EMAIL)  # fmt: skip
+            # A fixed id. add_subscription(EmailSubscription(...)) names the resource
+            # after the address ("Alarms" + its letters). In the 12/1 rehearsal the
+            # deploy log printed that name unmasked, because GitHub masks only the
+            # exact secret.
+            sns.Subscription(
+                self,
+                "AlarmMail",
+                topic=self.alarm_topic,
+                endpoint=alarm_email,
+                protocol=sns.SubscriptionProtocol.EMAIL,
+            )
         dlq_alarm = cw.Alarm(
             self,
             "UploadsDlqNotEmpty",
@@ -183,9 +203,10 @@ class DataStack(Stack):
             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
         )
         dlq_alarm.add_alarm_action(cw_actions.SnsAction(self.alarm_topic))
-        # enforce_ssl gives the topic a policy of its own (one Deny), which replaces the
-        # default that let the account publish: without this Allow the alarm fired but
-        # "CloudWatch Alarms is not authorized to perform: SNS:Publish" (12/1 rehearsal)
+        # enforce_ssl gives the topic a policy of its own (one Deny). That policy replaces
+        # the default one, which let the account publish. Without this Allow, the alarm
+        # went off but failed with "CloudWatch Alarms is not authorized to perform:
+        # SNS:Publish" (12/1 rehearsal).
         self.alarm_topic.add_to_resource_policy(
             iam.PolicyStatement(
                 principals=[iam.ServicePrincipal("cloudwatch.amazonaws.com")],
@@ -207,7 +228,7 @@ class DataStack(Stack):
             account_recovery=cognito.AccountRecovery.NONE,
             removal_policy=RemovalPolicy.DESTROY,
         )
-        # evaluator accounts go in this group: it unlocks the in-app log viewer
+        # Evaluator accounts go in this group. Being in it opens the log viewer in the app.
         cognito.CfnUserPoolGroup(
             self,
             "Evaluators",
@@ -215,8 +236,8 @@ class DataStack(Stack):
             group_name="evaluators",
             description="may read the service logs",
         )
-        # the prefix must be unique across AWS; the account id would be, but the login URL
-        # is public, so a piece of this stack's UUID is used instead
+        # The prefix must be unique across all of AWS. The account id would be unique,
+        # but the login URL is public, so a piece of this stack's UUID is used instead.
         stack_uuid = Fn.select(2, Fn.split("/", self.stack_id))
         self.login_domain = self.user_pool.add_domain(
             "Login",

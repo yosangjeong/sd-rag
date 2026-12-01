@@ -1,21 +1,25 @@
-"""Who is calling: a Cognito user, proven by the ID token the browser sends.
+"""Who is calling: a Cognito user, proven by the ID token that the browser sends.
 
-The frontend signs in with the Cognito hosted login page and sends the ID token as
-``Authorization: Bearer <jwt>``. The API checks, with PyJWT and the user pool's
-public keys (JWKS, fetched once and cached):
+The web page signs in with the Cognito hosted login page. It then sends the ID token
+with every request, as ``Authorization: Bearer <jwt>``. The API checks the token with
+PyJWT and the user pool's public keys (JWKS, fetched once and then cached). It checks:
 
-- signature (RS256, a key of this user pool), expiry, issuer = this user pool,
-  audience = our app client, token_use = "id"
+- the signature (RS256, made with a key of this user pool),
+- that the token has not expired,
+- the issuer (must be this user pool),
+- the audience (must be our app client),
+- token_use (must be "id").
 
-The user id is the token's ``sub``. Nothing else from the request is trusted for
-identity, so a user cannot act as another by changing a header or a parameter.
+The user id is the token's ``sub`` field. Nothing else in the request is trusted to
+say who the user is, so a user cannot act as someone else by changing a header or a
+parameter.
 
-Group membership comes from the same token (``cognito:groups``): members of
-"evaluators" may also read the service logs (logs_api.py).
+The groups the user belongs to come from the same token (``cognito:groups``). Members
+of the "evaluators" group may also read the service logs (logs_api.py).
 
-Locally (settings.auth_mode = "dev") the user is taken from the X-Dev-User header
-(default "dev-user") and groups from X-Dev-Groups; the setting cannot be "dev" in AWS
-(config.py refuses it).
+Locally (settings.auth_mode = "dev"), the user is taken from the X-Dev-User header
+(default "dev-user") and the groups from X-Dev-Groups. The setting cannot be "dev" in
+AWS: config.py refuses it.
 """
 
 from functools import lru_cache
@@ -28,50 +32,73 @@ from sdrag.common.config import settings
 
 @lru_cache(maxsize=1)
 def _jwks() -> jwt.PyJWKClient:
-    url = (f"https://cognito-idp.{settings.aws_region}.amazonaws.com/"
-           f"{settings.cognito_user_pool_id}/.well-known/jwks.json")  # fmt: skip
+    # the user pool's public keys, which sign its tokens
+    url = (
+        f"https://cognito-idp.{settings.aws_region}.amazonaws.com/"
+        f"{settings.cognito_user_pool_id}/.well-known/jwks.json"
+    )
     return jwt.PyJWKClient(url, cache_keys=True)
 
 
 def claims_of(token: str) -> dict:
-    """The claims of a valid ID token; raises jwt.PyJWTError otherwise (an unknown key id
-    or a failed key fetch is a PyJWKClientError, which is not an InvalidTokenError)."""
+    """The claims (the fields) of a valid ID token. For any other token it raises
+    jwt.PyJWTError. Note: an unknown key id, or a failed fetch of the keys, raises
+    PyJWKClientError, which is a PyJWTError but not an InvalidTokenError."""
     key = _jwks().get_signing_key_from_jwt(token).key
     issuer = (
         f"https://cognito-idp.{settings.aws_region}.amazonaws.com/{settings.cognito_user_pool_id}"
     )
-    claims = jwt.decode(token, key, algorithms=["RS256"], audience=settings.cognito_client_id,
-                        issuer=issuer, options={"require": ["exp", "sub", "iss", "aud"]})  # fmt: skip
+    claims = jwt.decode(
+        token,
+        key,
+        algorithms=["RS256"],
+        audience=settings.cognito_client_id,
+        issuer=issuer,
+        options={"require": ["exp", "sub", "iss", "aud"]},
+    )
     if claims.get("token_use") != "id":
         raise jwt.InvalidTokenError("not an ID token")
     return claims
 
 
 def _claims(authorization: str | None, x_dev_user: str | None, x_dev_groups: str | None) -> dict:
+    """The signed-in user's claims, from the token (or from the dev headers locally).
+    Raises a 401 error when there is no valid token."""
     if settings.auth_mode == "dev":
-        groups = [g for g in (x_dev_groups or "").split(",") if g]
+        # The header "a,b" gives the groups ["a", "b"]. No header gives no groups.
+        groups = []
+        for g in (x_dev_groups or "").split(","):
+            if g:
+                groups.append(g)
         return {"sub": x_dev_user or "dev-user", "cognito:groups": groups}
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "sign-in required")
     try:
-        return claims_of(authorization.split(" ", 1)[1])
-    except jwt.PyJWTError as e:  # a forged key id too: 401, not 500
+        token = authorization.split(" ", 1)[1]  # the part after "Bearer "
+        return claims_of(token)
+    except jwt.PyJWTError as e:  # a made-up key id also lands here: 401, not 500
         raise HTTPException(401, "invalid or expired token") from e
 
 
-def current_user(authorization: str | None = Header(default=None),
-                 x_dev_user: str | None = Header(default=None),
-                 x_dev_groups: str | None = Header(default=None)) -> str:  # fmt: skip
+def current_user(
+    authorization: str | None = Header(default=None),
+    x_dev_user: str | None = Header(default=None),
+    x_dev_groups: str | None = Header(default=None),
+) -> str:
     return _claims(authorization, x_dev_user, x_dev_groups)["sub"]
 
 
-EVALUATORS = "evaluators"  # Cognito group of the evaluator accounts: may read the logs
+# The Cognito group of the evaluator accounts. Its members may read the logs.
+EVALUATORS = "evaluators"
 
 
-def current_evaluator(authorization: str | None = Header(default=None),
-                      x_dev_user: str | None = Header(default=None),
-                      x_dev_groups: str | None = Header(default=None)) -> str:  # fmt: skip
-    """A signed-in member of the evaluators group (403 for anyone else)."""
+def current_evaluator(
+    authorization: str | None = Header(default=None),
+    x_dev_user: str | None = Header(default=None),
+    x_dev_groups: str | None = Header(default=None),
+) -> str:
+    """The user id of a signed-in member of the evaluators group. Anyone else gets a
+    403 error."""
     claims = _claims(authorization, x_dev_user, x_dev_groups)
     if EVALUATORS not in claims.get("cognito:groups", []):
         raise HTTPException(403, "evaluators only")

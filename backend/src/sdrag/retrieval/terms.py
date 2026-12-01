@@ -1,29 +1,32 @@
-"""Everyday words -> the words the statutes use, for keyword search.
+"""Map everyday words to the words the statutes use, to help keyword search.
 
-People ask "집주인이 월세를 올린대요" or "my landlord won't fix the heater"; the statutes
-say 임대인, 차임, lessor. BM25 matches words, so a question in everyday words misses
-the article that answers it (the embedding search is less affected). `expand` appends
-the statute's terms to the query for BM25; the question itself is kept, and the
-vector search embeds the question unchanged.
+People ask "집주인이 월세를 올린대요" or "my landlord won't fix the heater", but the
+statutes say 임대인, 차임 and lessor. BM25 matches words, so a question written in
+everyday words misses the article that answers it. (The embedding search is less
+affected.) `expand` adds the statute's terms to the query that BM25 searches. The
+question itself is kept, and the vector search embeds the question unchanged.
 
-A word is listed only if the statutes themselves rarely use it (under
-`STATUTE_WORD_MIN_USES` times in that country's corpus, checked by tests/test_terms.py): where
-the statutes use the everyday word too (퇴직금, 산재보험, 연차, landlord, tenant),
-adding the formal term only blurred the query (measured on the evaluation sets: 산재 ->
-"산업재해 업무상 재해" pushed the right article down in three real questions).
+A word is in the table only if the statutes themselves rarely use it: fewer than
+`STATUTE_WORD_MIN_USES` times in that country's corpus (tests/test_terms.py checks
+this). Where the statutes use the everyday word too (퇴직금, 산재보험, 연차, landlord,
+tenant), adding the formal term only made the query less precise. We measured this on
+the evaluation sets: expanding 산재 to "산업재해 업무상 재해" pushed the right article
+down in three real questions.
 
-The table is general vocabulary of Korean labor and housing law and of the US
-statutes in the corpus, written from the statutes' own terms, not from evaluation
-questions. One part is different and says so: popular section names ("RESPA Section
-8") mapped to their codified sections, added after two real CFPB questions asked by
-those names were missed (docs/decisions.md, "Statute terms").
+The table is the general vocabulary of Korean labor and housing law and of the US
+statutes in the corpus. It was written from the statutes' own terms, not from the
+evaluation questions. One part is different, and we say so: popular section names
+(such as "RESPA Section 8") mapped to their codified sections. That part was added
+after two real CFPB questions that used those names were missed (docs/decisions.md,
+"Statute terms").
 """
 
 import re
 
 STATUTE_WORD_MIN_USES = 10
 
-# everyday or administrative Korean -> statute terms (주택임대차보호법, 근로기준법, ...)
+# everyday or administrative Korean words, and the statute terms for them
+# (from 주택임대차보호법, 근로기준법 and others)
 KO = {
     "집주인": "임대인",
     "건물주": "임대인",
@@ -68,8 +71,8 @@ KO = {
     "외국인 노동자": "외국인근로자",
 }
 
-# everyday English -> the terms of the US statutes in the corpus (FLSA, FMLA, OSH Act,
-# Fair Housing Act, RESPA / Regulation X)
+# everyday English words, and the terms the US statutes in the corpus use for them
+# (FLSA, FMLA, OSH Act, Fair Housing Act, RESPA and Regulation X)
 EN = {
     "fired": "discharge termination",
     "laid off": "layoff termination",
@@ -84,7 +87,7 @@ EN = {
     "wheelchair": "handicap reasonable modification accommodation",
 }
 
-# popular section names -> the codified section and its heading
+# popular section names, and the codified section (with its heading) each one means
 SECTIONS = [
     (r"\bRESPA\s+Section\s+8\b", "12 U.S.C. 2607 prohibition against kickbacks and unearned fees"),
     (r"\bRESPA\s+Section\s+6\b", "12 U.S.C. 2605 servicing of mortgage loans"),
@@ -95,13 +98,18 @@ SECTIONS = [
     (r"\bFLSA\s+Section\s+13\b", "29 U.S.C. 213 exemptions"),
     (r"\bOSH Act\s+Section\s+11\(c\)", "29 U.S.C. 660(c) discharge or discrimination"),
 ]
+# The same tables as compiled patterns. They ignore upper and lower case. An English
+# word is matched from its start, so "retaliat" matches "retaliated" and "retaliation".
 _SECTIONS = [(re.compile(p, re.IGNORECASE), t) for p, t in SECTIONS]
-_EN = [(re.compile(rf"\b{re.escape(k)}", re.IGNORECASE), v) for k, v in EN.items()]
+_EN = []
+for _word, _terms in EN.items():
+    _EN.append((re.compile(rf"\b{re.escape(_word)}", re.IGNORECASE), _terms))
 
 
 def expand(query: str) -> str:
-    """Query expansion: the query with the statute terms of the everyday words it contains
-    appended (집주인 -> + 임대인), for BM25 only."""
+    """Query expansion: add to the query the statute terms of the everyday words in it.
+
+    For example, a query with 집주인 gets 임대인 added at the end. This is for BM25 only."""
     add: list[str] = []
     for word, terms in KO.items():
         if word in query:
@@ -112,5 +120,13 @@ def expand(query: str) -> str:
     for pattern, terms in _SECTIONS:
         if pattern.search(query):
             add.append(terms)
-    extra = [t for t in dict.fromkeys(" ".join(add).split()) if t.lower() not in query.lower()]
-    return f"{query} {' '.join(extra)}" if extra else query
+    # Keep each added word once. dict.fromkeys keeps the first copy and the order.
+    # Also skip the words that the query already contains.
+    added_words = dict.fromkeys(" ".join(add).split())
+    extra = []
+    for t in added_words:
+        if t.lower() not in query.lower():
+            extra.append(t)
+    if not extra:
+        return query
+    return f"{query} {' '.join(extra)}"

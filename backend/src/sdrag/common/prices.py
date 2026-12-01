@@ -1,6 +1,9 @@
-"""On-demand list prices for the cost estimate in the logs: USD per 1M tokens
-(input, output), ap-southeast-2, AWS Price List API, 2026-11-14 (the same table as
-eval/run_retrieval.py). An estimate: the bill is in AWS Billing; tokens are logged too."""
+"""On-demand list prices, used for the cost estimate in the logs.
+
+Prices are in USD per 1 million tokens, as (input, output). They are for
+ap-southeast-2, from the AWS Price List API on 2026-11-14 (the same table as in
+eval/run_retrieval.py). This is only an estimate: the real bill is in AWS Billing.
+The tokens are logged too."""
 
 PRICES = {
     "zai.glm-4.7": (0.62, 2.27),
@@ -10,7 +13,8 @@ PRICES = {
 
 
 def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float | None:
-    """None for a model not in the table (it is not guessed)."""
+    """The estimated cost in USD. None for a model that is not in the table (its price
+    is not guessed)."""
     if model not in PRICES:
         return None
     pin, pout = PRICES[model]
