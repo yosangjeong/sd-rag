@@ -476,29 +476,38 @@ def _accept(deps, user: str, f: UploadFile, name: str, have: dict, request: Requ
         return {"file": name, "reason": "only PDF, DOCX and HWPX"}
     doc_id = new_id()
     local = Path(settings.upload_dir) / user_hash(user) / doc_id / name
-    saved = _save_capped(f, local, MAX_FILE_MB * 2**20)
-    if saved is None:
-        return {"file": name, "reason": f"over {MAX_FILE_MB} MB"}
-    size, sha = saved
-    if sha in have:
+    try:
+        saved = _save_capped(f, local, MAX_FILE_MB * 2**20)
+        if saved is None:
+            return {"file": name, "reason": f"over {MAX_FILE_MB} MB"}
+        size, sha = saved
+        if sha in have:
+            local.unlink(missing_ok=True)
+            return {"file": name, "reason": f"already uploaded (as {have[sha]})"}
+        if not _looks_like(local, Path(name).suffix.lower()):
+            local.unlink(missing_ok=True)
+            if name.lower().endswith(".pdf"):
+                reason = "not a PDF file"
+            else:
+                reason = (
+                    "not a DOCX/HWPX file (an old .hwp/.doc renamed? save it as HWPX, DOCX or PDF)"
+                )
+            return {"file": name, "reason": reason}
+        record = {
+            "id": doc_id,
+            "file": name,
+            "bytes": size,
+            "sha256": sha,
+            "status": "queued",
+            "queued": time.time(),
+        }
+        deps.store.put_document(user, record)
+    except Exception:
+        # An error nobody expected (a dropped connection, a full disk, DynamoDB down).
+        # Remove the partly written file, as every refusal above does, and let
+        # upload() report the error.
         local.unlink(missing_ok=True)
-        return {"file": name, "reason": f"already uploaded (as {have[sha]})"}
-    if not _looks_like(local, Path(name).suffix.lower()):
-        local.unlink(missing_ok=True)
-        if name.lower().endswith(".pdf"):
-            reason = "not a PDF file"
-        else:
-            reason = "not a DOCX/HWPX file (an old .hwp/.doc renamed? save it as HWPX, DOCX or PDF)"
-        return {"file": name, "reason": reason}
-    record = {
-        "id": doc_id,
-        "file": name,
-        "bytes": size,
-        "sha256": sha,
-        "status": "queued",
-        "queued": time.time(),
-    }
-    deps.store.put_document(user, record)
+        raise
     have[sha] = name  # so the same file sent twice in one batch is caught too
     try:
         deps.queue.send(user, doc_id, local, name)

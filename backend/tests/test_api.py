@@ -387,3 +387,17 @@ def test_a_request_body_over_the_limit_is_refused_as_it_arrives():
     r = c.post("/up", content=pieces(), headers={"content-type": "multipart/form-data; boundary=b"})
     assert r.status_code == 413 and r.json() == {"detail": "request too large"}
     assert reached == [1]
+
+
+def test_a_file_that_fails_unexpectedly_leaves_no_copy_on_disk(api, monkeypatch, tmp_path):
+    c, d = api
+    monkeypatch.setattr(main.settings, "upload_dir", str(tmp_path))
+
+    def store_down(*a):
+        raise RuntimeError("DynamoDB unavailable")
+
+    monkeypatch.setattr(d.store, "put_document", store_down)
+    pdf = ("files", ("a.pdf", b"%PDF-1.4 x", "application/pdf"))
+    r = c.post("/api/documents", files=[pdf], headers=as_user("alice")).json()
+    assert r["accepted"] == [] and "saved" in r["rejected"][0]["reason"]
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == []
