@@ -3,19 +3,73 @@
 
 | system | n | span_hit@1 | span_hit@5 | span_hit@10 | span_recall@10 | span_mrr | span_ndcg10 | doc_hit@10 | p50 ms | p95 ms |
 |---|---|---|---|---|---|---|---|---|---|---|
-| agent+rerank@chunks-structure~glm-4.7 | 82 | 0.866 | 0.988 | 0.988 | 0.976 | 0.921 | 0.952 | 1.000 | 5040 | 11055 |
-| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 82 | 0.902 | 0.976 | 0.988 | 0.988 | 0.933 | 0.968 | 0.988 | 5806 | 7699 |
-| bilingual_union+rerank@chunks-fixed~glm-4.7 | 82 | 0.866 | 0.939 | 0.963 | 0.963 | 0.901 | 0.932 | 0.988 | 3176 | 3761 |
-| bilingual_union+rerank@chunks-structure~glm-4.7 | 82 | 0.890 | 0.988 | 0.988 | 0.988 | 0.931 | 0.968 | 0.988 | 5168 | 6871 |
-| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 82 | 0.878 | 0.988 | 0.988 | 0.988 | 0.922 | 0.961 | 0.988 | 3065 | 3696 |
-| bm25@chunks-fixed | 82 | 0.354 | 0.549 | 0.634 | 0.634 | 0.443 | 0.492 | 0.720 | 2 | 3 |
-| bm25@chunks-structure | 82 | 0.342 | 0.610 | 0.671 | 0.665 | 0.450 | 0.512 | 0.720 | 2 | 2 |
-| dense@chunks-fixed | 82 | 0.500 | 0.768 | 0.854 | 0.854 | 0.627 | 0.691 | 0.951 | 254 | 310 |
-| dense@chunks-structure | 82 | 0.500 | 0.756 | 0.878 | 0.872 | 0.619 | 0.689 | 0.976 | 259 | 307 |
-| hybrid+rerank@chunks-structure~glm-4.7 | 82 | 0.817 | 0.915 | 0.915 | 0.915 | 0.858 | 0.894 | 0.976 | 1478 | 2082 |
-| hybrid@chunks-fixed | 82 | 0.463 | 0.756 | 0.829 | 0.829 | 0.583 | 0.646 | 0.939 | 260 | 306 |
-| hybrid@chunks-structure | 82 | 0.439 | 0.793 | 0.854 | 0.848 | 0.582 | 0.658 | 0.927 | 261 | 322 |
-| wide+rerank+jur@chunks-structure~glm-4.7 | 82 | 0.915 | 0.976 | 0.988 | 0.988 | 0.945 | 0.976 | 1.000 | 5618 | 7013 |
+| agent+rerank@chunks-structure~glm-4.7 | 82 | 0.866 | 0.988 | 0.988 | 0.976 | 0.921 | 0.930 | 1.000 | 5040 | 11055 |
+| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 82 | 0.902 | 0.976 | 0.988 | 0.988 | 0.933 | 0.947 | 0.988 | 5806 | 7699 |
+| bilingual_union+rerank@chunks-fixed~glm-4.7 | 82 | 0.866 | 0.939 | 0.963 | 0.963 | 0.901 | 0.914 | 0.988 | 3176 | 3761 |
+| bilingual_union+rerank@chunks-structure~glm-4.7 | 82 | 0.890 | 0.988 | 0.988 | 0.988 | 0.931 | 0.946 | 0.988 | 5168 | 6871 |
+| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 82 | 0.878 | 0.988 | 0.988 | 0.988 | 0.922 | 0.939 | 0.988 | 3065 | 3696 |
+| bm25@chunks-fixed | 82 | 0.354 | 0.549 | 0.634 | 0.634 | 0.443 | 0.486 | 0.720 | 2 | 3 |
+| bm25@chunks-structure | 82 | 0.342 | 0.610 | 0.671 | 0.665 | 0.450 | 0.502 | 0.720 | 2 | 2 |
+| dense@chunks-fixed | 82 | 0.500 | 0.768 | 0.854 | 0.854 | 0.627 | 0.679 | 0.951 | 254 | 310 |
+| dense@chunks-structure | 82 | 0.500 | 0.756 | 0.878 | 0.872 | 0.619 | 0.684 | 0.976 | 259 | 307 |
+| hybrid+rerank@chunks-structure~glm-4.7 | 82 | 0.817 | 0.915 | 0.915 | 0.915 | 0.858 | 0.873 | 0.976 | 1478 | 2082 |
+| hybrid@chunks-fixed | 82 | 0.463 | 0.756 | 0.829 | 0.829 | 0.583 | 0.639 | 0.939 | 260 | 306 |
+| hybrid@chunks-structure | 82 | 0.439 | 0.793 | 0.854 | 0.848 | 0.582 | 0.648 | 0.927 | 261 | 322 |
+| wide+rerank+jur@chunks-structure~glm-4.7 | 82 | 0.915 | 0.976 | 0.988 | 0.988 | 0.945 | 0.955 | 1.000 | 5618 | 7013 |
+
+### answers=agree
+
+| system | n | span_hit@1 | span_hit@5 | span_hit@10 | span_recall@10 | span_mrr | span_ndcg10 | doc_hit@10 | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| agent+rerank@chunks-structure~glm-4.7 | 78 | 0.859 | 0.987 | 0.987 | 0.974 | 0.917 | 0.927 | 1.000 | 5005 | 11055 |
+| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 78 | 0.897 | 0.974 | 0.987 | 0.987 | 0.929 | 0.944 | 0.987 | 5869 | 8034 |
+| bilingual_union+rerank@chunks-fixed~glm-4.7 | 78 | 0.872 | 0.949 | 0.974 | 0.974 | 0.909 | 0.922 | 0.987 | 3143 | 3761 |
+| bilingual_union+rerank@chunks-structure~glm-4.7 | 78 | 0.885 | 0.987 | 0.987 | 0.987 | 0.928 | 0.944 | 0.987 | 5209 | 7003 |
+| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 78 | 0.872 | 0.987 | 0.987 | 0.987 | 0.918 | 0.936 | 0.987 | 3033 | 3696 |
+| bm25@chunks-fixed | 78 | 0.359 | 0.564 | 0.654 | 0.654 | 0.453 | 0.498 | 0.731 | 2 | 3 |
+| bm25@chunks-structure | 78 | 0.346 | 0.628 | 0.692 | 0.686 | 0.460 | 0.515 | 0.731 | 2 | 2 |
+| dense@chunks-fixed | 78 | 0.526 | 0.769 | 0.859 | 0.859 | 0.643 | 0.693 | 0.949 | 254 | 317 |
+| dense@chunks-structure | 78 | 0.513 | 0.769 | 0.885 | 0.878 | 0.629 | 0.694 | 0.974 | 263 | 308 |
+| hybrid+rerank@chunks-structure~glm-4.7 | 78 | 0.821 | 0.923 | 0.923 | 0.923 | 0.864 | 0.879 | 0.974 | 1475 | 2130 |
+| hybrid@chunks-fixed | 78 | 0.487 | 0.782 | 0.846 | 0.846 | 0.605 | 0.660 | 0.936 | 260 | 306 |
+| hybrid@chunks-structure | 78 | 0.462 | 0.808 | 0.859 | 0.853 | 0.601 | 0.663 | 0.936 | 259 | 322 |
+| wide+rerank+jur@chunks-structure~glm-4.7 | 78 | 0.910 | 0.974 | 0.987 | 0.987 | 0.942 | 0.952 | 1.000 | 5618 | 7045 |
+
+### answers=disagree
+
+| system | n | span_hit@1 | span_hit@5 | span_hit@10 | span_recall@10 | span_mrr | span_ndcg10 | doc_hit@10 | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| agent+rerank@chunks-structure~glm-4.7 | 4 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 8607 | 8613 |
+| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 4 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 4570 | 5627 |
+| bilingual_union+rerank@chunks-fixed~glm-4.7 | 4 | 0.750 | 0.750 | 0.750 | 0.750 | 0.750 | 0.750 | 1.000 | 3424 | 3577 |
+| bilingual_union+rerank@chunks-structure~glm-4.7 | 4 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 4876 | 5096 |
+| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 4 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 3473 | 3553 |
+| bm25@chunks-fixed | 4 | 0.250 | 0.250 | 0.250 | 0.250 | 0.250 | 0.250 | 0.500 | 2 | 2 |
+| bm25@chunks-structure | 4 | 0.250 | 0.250 | 0.250 | 0.250 | 0.250 | 0.250 | 0.500 | 2 | 2 |
+| dense@chunks-fixed | 4 | 0.000 | 0.750 | 0.750 | 0.750 | 0.312 | 0.423 | 1.000 | 253 | 280 |
+| dense@chunks-structure | 4 | 0.250 | 0.500 | 0.750 | 0.750 | 0.417 | 0.497 | 1.000 | 244 | 246 |
+| hybrid+rerank@chunks-structure~glm-4.7 | 4 | 0.750 | 0.750 | 0.750 | 0.750 | 0.750 | 0.750 | 1.000 | 1557 | 1588 |
+| hybrid@chunks-fixed | 4 | 0.000 | 0.250 | 0.500 | 0.500 | 0.156 | 0.237 | 1.000 | 284 | 289 |
+| hybrid@chunks-structure | 4 | 0.000 | 0.500 | 0.750 | 0.750 | 0.215 | 0.341 | 0.750 | 280 | 294 |
+| wide+rerank+jur@chunks-structure~glm-4.7 | 4 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 5422 | 5626 |
+
+### field=realestate
+
+| system | n | span_hit@1 | span_hit@5 | span_hit@10 | span_recall@10 | span_mrr | span_ndcg10 | doc_hit@10 | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| agent+rerank@chunks-structure~glm-4.7 | 82 | 0.866 | 0.988 | 0.988 | 0.976 | 0.921 | 0.930 | 1.000 | 5040 | 11055 |
+| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 82 | 0.902 | 0.976 | 0.988 | 0.988 | 0.933 | 0.947 | 0.988 | 5806 | 7699 |
+| bilingual_union+rerank@chunks-fixed~glm-4.7 | 82 | 0.866 | 0.939 | 0.963 | 0.963 | 0.901 | 0.914 | 0.988 | 3176 | 3761 |
+| bilingual_union+rerank@chunks-structure~glm-4.7 | 82 | 0.890 | 0.988 | 0.988 | 0.988 | 0.931 | 0.946 | 0.988 | 5168 | 6871 |
+| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 82 | 0.878 | 0.988 | 0.988 | 0.988 | 0.922 | 0.939 | 0.988 | 3065 | 3696 |
+| bm25@chunks-fixed | 82 | 0.354 | 0.549 | 0.634 | 0.634 | 0.443 | 0.486 | 0.720 | 2 | 3 |
+| bm25@chunks-structure | 82 | 0.342 | 0.610 | 0.671 | 0.665 | 0.450 | 0.502 | 0.720 | 2 | 2 |
+| dense@chunks-fixed | 82 | 0.500 | 0.768 | 0.854 | 0.854 | 0.627 | 0.679 | 0.951 | 254 | 310 |
+| dense@chunks-structure | 82 | 0.500 | 0.756 | 0.878 | 0.872 | 0.619 | 0.684 | 0.976 | 259 | 307 |
+| hybrid+rerank@chunks-structure~glm-4.7 | 82 | 0.817 | 0.915 | 0.915 | 0.915 | 0.858 | 0.873 | 0.976 | 1478 | 2082 |
+| hybrid@chunks-fixed | 82 | 0.463 | 0.756 | 0.829 | 0.829 | 0.583 | 0.639 | 0.939 | 260 | 306 |
+| hybrid@chunks-structure | 82 | 0.439 | 0.793 | 0.854 | 0.848 | 0.582 | 0.648 | 0.927 | 261 | 322 |
+| wide+rerank+jur@chunks-structure~glm-4.7 | 82 | 0.915 | 0.976 | 0.988 | 0.988 | 0.945 | 0.955 | 1.000 | 5618 | 7013 |
 
 ### file_type=docx
 
@@ -57,19 +111,19 @@
 
 | system | n | span_hit@1 | span_hit@5 | span_hit@10 | span_recall@10 | span_mrr | span_ndcg10 | doc_hit@10 | p50 ms | p95 ms |
 |---|---|---|---|---|---|---|---|---|---|---|
-| agent+rerank@chunks-structure~glm-4.7 | 17 | 0.882 | 0.941 | 0.941 | 0.941 | 0.912 | 1.022 | 1.000 | 6754 | 11331 |
-| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 17 | 0.941 | 0.941 | 0.941 | 0.941 | 0.941 | 1.044 | 0.941 | 5870 | 6644 |
-| bilingual_union+rerank@chunks-fixed~glm-4.7 | 17 | 0.824 | 0.882 | 0.882 | 0.882 | 0.843 | 0.942 | 0.941 | 2921 | 3491 |
-| bilingual_union+rerank@chunks-structure~glm-4.7 | 17 | 0.882 | 0.941 | 0.941 | 0.941 | 0.912 | 1.022 | 0.941 | 5494 | 7280 |
-| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 17 | 0.882 | 0.941 | 0.941 | 0.941 | 0.912 | 1.022 | 0.941 | 2984 | 3403 |
-| bm25@chunks-fixed | 17 | 0.294 | 0.529 | 0.706 | 0.706 | 0.414 | 0.509 | 0.765 | 2 | 3 |
-| bm25@chunks-structure | 17 | 0.235 | 0.647 | 0.765 | 0.765 | 0.379 | 0.537 | 0.765 | 2 | 2 |
-| dense@chunks-fixed | 17 | 0.529 | 0.706 | 0.882 | 0.882 | 0.622 | 0.753 | 0.882 | 239 | 282 |
-| dense@chunks-structure | 17 | 0.471 | 0.706 | 0.882 | 0.882 | 0.594 | 0.726 | 0.941 | 255 | 308 |
-| hybrid+rerank@chunks-structure~glm-4.7 | 17 | 0.824 | 0.882 | 0.882 | 0.882 | 0.853 | 0.963 | 0.941 | 1510 | 1878 |
-| hybrid@chunks-fixed | 17 | 0.353 | 0.765 | 0.765 | 0.765 | 0.533 | 0.643 | 0.882 | 248 | 285 |
-| hybrid@chunks-structure | 17 | 0.412 | 0.824 | 0.824 | 0.824 | 0.590 | 0.725 | 0.882 | 244 | 280 |
-| wide+rerank+jur@chunks-structure~glm-4.7 | 17 | 0.882 | 0.941 | 0.941 | 0.941 | 0.912 | 1.022 | 1.000 | 5641 | 7168 |
+| agent+rerank@chunks-structure~glm-4.7 | 17 | 0.882 | 0.941 | 0.941 | 0.941 | 0.912 | 0.919 | 1.000 | 6754 | 11331 |
+| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 17 | 0.941 | 0.941 | 0.941 | 0.941 | 0.941 | 0.941 | 0.941 | 5870 | 6644 |
+| bilingual_union+rerank@chunks-fixed~glm-4.7 | 17 | 0.824 | 0.882 | 0.882 | 0.882 | 0.843 | 0.853 | 0.941 | 2921 | 3491 |
+| bilingual_union+rerank@chunks-structure~glm-4.7 | 17 | 0.882 | 0.941 | 0.941 | 0.941 | 0.912 | 0.919 | 0.941 | 5494 | 7280 |
+| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 17 | 0.882 | 0.941 | 0.941 | 0.941 | 0.912 | 0.919 | 0.941 | 2984 | 3403 |
+| bm25@chunks-fixed | 17 | 0.294 | 0.529 | 0.706 | 0.706 | 0.414 | 0.479 | 0.765 | 2 | 3 |
+| bm25@chunks-structure | 17 | 0.235 | 0.647 | 0.765 | 0.765 | 0.379 | 0.489 | 0.765 | 2 | 2 |
+| dense@chunks-fixed | 17 | 0.529 | 0.706 | 0.882 | 0.882 | 0.622 | 0.699 | 0.882 | 239 | 282 |
+| dense@chunks-structure | 17 | 0.471 | 0.706 | 0.882 | 0.882 | 0.594 | 0.705 | 0.941 | 255 | 308 |
+| hybrid+rerank@chunks-structure~glm-4.7 | 17 | 0.824 | 0.882 | 0.882 | 0.882 | 0.853 | 0.861 | 0.941 | 1510 | 1878 |
+| hybrid@chunks-fixed | 17 | 0.353 | 0.765 | 0.765 | 0.765 | 0.533 | 0.613 | 0.882 | 248 | 285 |
+| hybrid@chunks-structure | 17 | 0.412 | 0.824 | 0.824 | 0.824 | 0.590 | 0.677 | 0.882 | 244 | 280 |
+| wide+rerank+jur@chunks-structure~glm-4.7 | 17 | 0.882 | 0.941 | 0.941 | 0.941 | 0.912 | 0.919 | 1.000 | 5641 | 7168 |
 
 ### file_type=hwpx+pdf
 
@@ -129,19 +183,19 @@
 
 | system | n | span_hit@1 | span_hit@5 | span_hit@10 | span_recall@10 | span_mrr | span_ndcg10 | doc_hit@10 | p50 ms | p95 ms |
 |---|---|---|---|---|---|---|---|---|---|---|
-| agent+rerank@chunks-structure~glm-4.7 | 69 | 0.884 | 1.000 | 1.000 | 1.000 | 0.937 | 0.979 | 1.000 | 5015 | 11055 |
-| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 69 | 0.927 | 1.000 | 1.000 | 1.000 | 0.954 | 0.991 | 1.000 | 5779 | 8034 |
-| bilingual_union+rerank@chunks-fixed~glm-4.7 | 69 | 0.884 | 0.971 | 0.986 | 0.986 | 0.924 | 0.961 | 1.000 | 3151 | 3722 |
-| bilingual_union+rerank@chunks-structure~glm-4.7 | 69 | 0.913 | 1.000 | 1.000 | 1.000 | 0.952 | 0.989 | 1.000 | 5140 | 6838 |
-| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 69 | 0.899 | 1.000 | 1.000 | 1.000 | 0.941 | 0.981 | 1.000 | 3085 | 3779 |
-| bm25@chunks-fixed | 69 | 0.348 | 0.536 | 0.623 | 0.623 | 0.438 | 0.488 | 0.725 | 2 | 3 |
-| bm25@chunks-structure | 69 | 0.333 | 0.594 | 0.667 | 0.667 | 0.441 | 0.511 | 0.725 | 2 | 2 |
-| dense@chunks-fixed | 69 | 0.522 | 0.841 | 0.899 | 0.899 | 0.661 | 0.737 | 0.986 | 255 | 317 |
-| dense@chunks-structure | 69 | 0.536 | 0.812 | 0.899 | 0.899 | 0.659 | 0.730 | 0.986 | 261 | 307 |
-| hybrid+rerank@chunks-structure~glm-4.7 | 69 | 0.826 | 0.913 | 0.913 | 0.913 | 0.865 | 0.902 | 0.986 | 1500 | 2130 |
-| hybrid@chunks-fixed | 69 | 0.464 | 0.768 | 0.841 | 0.841 | 0.589 | 0.659 | 0.957 | 262 | 306 |
-| hybrid@chunks-structure | 69 | 0.449 | 0.797 | 0.855 | 0.855 | 0.583 | 0.665 | 0.942 | 263 | 323 |
-| wide+rerank+jur@chunks-structure~glm-4.7 | 69 | 0.927 | 1.000 | 1.000 | 1.000 | 0.961 | 0.997 | 1.000 | 5499 | 6908 |
+| agent+rerank@chunks-structure~glm-4.7 | 69 | 0.884 | 1.000 | 1.000 | 1.000 | 0.937 | 0.953 | 1.000 | 5015 | 11055 |
+| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 69 | 0.927 | 1.000 | 1.000 | 1.000 | 0.954 | 0.966 | 1.000 | 5779 | 8034 |
+| bilingual_union+rerank@chunks-fixed~glm-4.7 | 69 | 0.884 | 0.971 | 0.986 | 0.986 | 0.924 | 0.939 | 1.000 | 3151 | 3722 |
+| bilingual_union+rerank@chunks-structure~glm-4.7 | 69 | 0.913 | 1.000 | 1.000 | 1.000 | 0.952 | 0.964 | 1.000 | 5140 | 6838 |
+| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 69 | 0.899 | 1.000 | 1.000 | 1.000 | 0.941 | 0.956 | 1.000 | 3085 | 3779 |
+| bm25@chunks-fixed | 69 | 0.348 | 0.536 | 0.623 | 0.623 | 0.438 | 0.480 | 0.725 | 2 | 3 |
+| bm25@chunks-structure | 69 | 0.333 | 0.594 | 0.667 | 0.667 | 0.441 | 0.499 | 0.725 | 2 | 2 |
+| dense@chunks-fixed | 69 | 0.522 | 0.841 | 0.899 | 0.899 | 0.661 | 0.724 | 0.986 | 255 | 317 |
+| dense@chunks-structure | 69 | 0.536 | 0.812 | 0.899 | 0.899 | 0.659 | 0.725 | 0.986 | 261 | 307 |
+| hybrid+rerank@chunks-structure~glm-4.7 | 69 | 0.826 | 0.913 | 0.913 | 0.913 | 0.865 | 0.877 | 0.986 | 1500 | 2130 |
+| hybrid@chunks-fixed | 69 | 0.464 | 0.768 | 0.841 | 0.841 | 0.589 | 0.652 | 0.957 | 262 | 306 |
+| hybrid@chunks-structure | 69 | 0.449 | 0.797 | 0.855 | 0.855 | 0.583 | 0.653 | 0.942 | 263 | 323 |
+| wide+rerank+jur@chunks-structure~glm-4.7 | 69 | 0.927 | 1.000 | 1.000 | 1.000 | 0.961 | 0.971 | 1.000 | 5499 | 6908 |
 
 ### kind=multi
 
@@ -237,16 +291,16 @@
 
 | system | n | span_hit@1 | span_hit@5 | span_hit@10 | span_recall@10 | span_mrr | span_ndcg10 | doc_hit@10 | p50 ms | p95 ms |
 |---|---|---|---|---|---|---|---|---|---|---|
-| agent+rerank@chunks-structure~glm-4.7 | 41 | 0.829 | 1.000 | 1.000 | 0.976 | 0.906 | 0.958 | 1.000 | 5812 | 11669 |
-| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 41 | 0.902 | 0.976 | 1.000 | 1.000 | 0.943 | 1.001 | 1.000 | 5753 | 7170 |
-| bilingual_union+rerank@chunks-fixed~glm-4.7 | 41 | 0.878 | 0.927 | 0.976 | 0.976 | 0.906 | 0.956 | 1.000 | 3019 | 3581 |
-| bilingual_union+rerank@chunks-structure~glm-4.7 | 41 | 0.878 | 1.000 | 1.000 | 1.000 | 0.932 | 0.993 | 1.000 | 5186 | 6728 |
-| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 41 | 0.878 | 1.000 | 1.000 | 1.000 | 0.932 | 0.993 | 1.000 | 2906 | 3581 |
-| bm25@chunks-fixed | 41 | 0.488 | 0.780 | 0.927 | 0.927 | 0.624 | 0.705 | 1.000 | 2 | 3 |
-| bm25@chunks-structure | 41 | 0.463 | 0.878 | 0.951 | 0.939 | 0.631 | 0.727 | 1.000 | 2 | 2 |
-| dense@chunks-fixed | 41 | 0.488 | 0.780 | 0.878 | 0.878 | 0.621 | 0.706 | 0.976 | 255 | 317 |
-| dense@chunks-structure | 41 | 0.439 | 0.756 | 0.927 | 0.915 | 0.588 | 0.689 | 1.000 | 257 | 307 |
-| hybrid+rerank@chunks-structure~glm-4.7 | 41 | 0.878 | 1.000 | 1.000 | 1.000 | 0.932 | 0.993 | 1.000 | 1500 | 2082 |
-| hybrid@chunks-fixed | 41 | 0.537 | 0.902 | 0.951 | 0.951 | 0.673 | 0.759 | 1.000 | 256 | 306 |
-| hybrid@chunks-structure | 41 | 0.561 | 0.927 | 0.976 | 0.963 | 0.721 | 0.808 | 1.000 | 260 | 306 |
-| wide+rerank+jur@chunks-structure~glm-4.7 | 41 | 0.878 | 0.976 | 1.000 | 1.000 | 0.930 | 0.988 | 1.000 | 5737 | 7054 |
+| agent+rerank@chunks-structure~glm-4.7 | 41 | 0.829 | 1.000 | 1.000 | 0.976 | 0.906 | 0.915 | 1.000 | 5812 | 11669 |
+| bilingual_union+rerank+jur@chunks-structure~glm-4.7 | 41 | 0.902 | 0.976 | 1.000 | 1.000 | 0.943 | 0.958 | 1.000 | 5753 | 7170 |
+| bilingual_union+rerank@chunks-fixed~glm-4.7 | 41 | 0.878 | 0.927 | 0.976 | 0.976 | 0.906 | 0.919 | 1.000 | 3019 | 3581 |
+| bilingual_union+rerank@chunks-structure~glm-4.7 | 41 | 0.878 | 1.000 | 1.000 | 1.000 | 0.932 | 0.951 | 1.000 | 5186 | 6728 |
+| bilingual_union+rerank@chunks-structure~glm-4.7~labor-prompts | 41 | 0.878 | 1.000 | 1.000 | 1.000 | 0.932 | 0.951 | 1.000 | 2906 | 3581 |
+| bm25@chunks-fixed | 41 | 0.488 | 0.780 | 0.927 | 0.927 | 0.624 | 0.692 | 1.000 | 2 | 3 |
+| bm25@chunks-structure | 41 | 0.463 | 0.878 | 0.951 | 0.939 | 0.631 | 0.707 | 1.000 | 2 | 2 |
+| dense@chunks-fixed | 41 | 0.488 | 0.780 | 0.878 | 0.878 | 0.621 | 0.683 | 0.976 | 255 | 317 |
+| dense@chunks-structure | 41 | 0.439 | 0.756 | 0.927 | 0.915 | 0.588 | 0.680 | 1.000 | 257 | 307 |
+| hybrid+rerank@chunks-structure~glm-4.7 | 41 | 0.878 | 1.000 | 1.000 | 1.000 | 0.932 | 0.951 | 1.000 | 1500 | 2082 |
+| hybrid@chunks-fixed | 41 | 0.537 | 0.902 | 0.951 | 0.951 | 0.673 | 0.747 | 1.000 | 256 | 306 |
+| hybrid@chunks-structure | 41 | 0.561 | 0.927 | 0.976 | 0.963 | 0.721 | 0.788 | 1.000 | 260 | 306 |
+| wide+rerank+jur@chunks-structure~glm-4.7 | 41 | 0.878 | 0.976 | 1.000 | 1.000 | 0.930 | 0.946 | 1.000 | 5737 | 7054 |

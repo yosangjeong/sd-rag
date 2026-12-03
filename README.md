@@ -190,8 +190,13 @@ about $0.00001, not counted):
 | per article | dense | 0.46 | 0.79 | 0.58 | 0.63 | 0.3 s | 0 |
 | per article | hybrid | 0.42 | 0.78 | 0.54 | 0.59 | 0.3 s | 0 |
 | per article | hybrid + reranker | 0.78 | 0.85 | 0.81 | 0.82 | 1.5 s | 0.004 |
-| per article | + translation candidates | 0.85 | 0.93 | 0.89 | 0.90 | 3.0 s | 0.006 |
+| per article | + translation candidates | 0.85 | 0.93 | 0.89 | 0.89 | 3.0 s | 0.006 |
 | per article | **served** (+ wider pool, jurisdiction) | **0.85** | **0.96** | **0.90** | **0.91** | 5.7 s | 0.012 |
+
+p50 is the scoring script's: it asks for the jurisdiction, the translation and the statute
+terms one after another, where the service asks for the three at once, so the rows with
+them read about two model round trips slower than the service answers (its own latency is
+measured on the deployment, `eval/latency_bench.py`). Scores are not affected.
 
 Fixed windows are 400 tokens with a 60-token overlap, per-article chunks at most 500, so the
 two rows differ in size as well as in where they cut. The gold spans added by re-pooling

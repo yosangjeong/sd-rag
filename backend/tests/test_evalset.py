@@ -1,3 +1,4 @@
+import math
 import sys
 from pathlib import Path
 
@@ -64,3 +65,13 @@ def test_parse_json_strips_fences_and_thinking():
     assert parse_json('<think>hmm {"a": 0}</think>Sure:\n```json\n{"a": 1}\n```') == {"a": 1}
     assert parse_json("Here: [1, 2] and more") == [1, 2]
     assert parse_json("no json") is None
+
+
+def test_one_chunk_covering_two_gold_spans_scores_ndcg_1_not_more():
+    # uncapped, this gave 2.0 / 1.631 = 1.226
+    gold = [Gold("d", 0, 10, ""), Gold("d", 20, 30, "")]
+    s = score([chunk("d", 0, 40)], gold, ks=(1,))
+    assert s.span_recall[1] == 1.0 and s.span_ndcg10 == 1.0
+    # lower down, both gains still count at that rank: 2 / log2(4) / ideal
+    s = score([chunk("x", 0, 5), chunk("x", 5, 9), chunk("d", 0, 40)], gold, ks=(3,))
+    assert round(s.span_ndcg10, 4) == round(1.0 / (1 + 1 / math.log2(3)), 4)

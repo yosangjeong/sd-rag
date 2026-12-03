@@ -3,6 +3,8 @@ them), so no number is copied by hand.
 
     cd backend && uv run python ../eval/report_tables.py            # the test sets (final)
     cd backend && uv run python ../eval/report_tables.py --dev      # the development record
+    # the same tables from other sets (eval/rehearse_final.sh: its stand-in sets)
+    cd backend && uv run python ../eval/report_tables.py --sets <gen> <real> <supplement>
 
 Each table is a list of (label, set folder, system) rows; a system is the result-file
 label without its model suffix ("wide+rerank+jur@chunks-structure" for
@@ -123,18 +125,26 @@ def slices(folder: str) -> str:
 
 def agent(folders: list[tuple[str, str]]) -> str:
     """The served agent mode against the basic mode, per set."""
-    out = ["| Set | System | hit@1 | hit@10 | MRR | p50 | $/query |", "|---|---|---|---|---|---|---|"]
+    out = [
+        "| Set | System | hit@1 | hit@10 | MRR | p50 | $/query |",
+        "|---|---|---|---|---|---|---|",
+    ]
     for label, folder in folders:
         summ = summary(folder)
-        for i, (name, system) in enumerate((("basic", SERVED), ("**agent on the wide pool** (served agent mode)", AGENT))):
+        for i, (name, system) in enumerate(
+            (("basic", SERVED), ("**agent on the wide pool** (served agent mode)", AGENT))
+        ):
             overall = system_summary(summ, system, folder)["all=all"]
             out.append(f"| {label if i == 0 else ''} | {name} | {f2(overall['span_hit@1'])} | {f2(overall['span_hit@10'])} "
                        f"| {f2(overall['span_mrr'])} | {p50(overall['latency_ms_p50'])} | {dollars(overall['cost_usd_per_query'])} |")  # fmt: skip
     return "\n".join(out)
 
 
-def final() -> list[tuple[str, str]]:
-    gen, real, supp = "mixed_gen_test", "mixed_real_test", "mixed_gen_test_supplement"
+FINAL_SETS = ("mixed_gen_test", "mixed_real_test", "mixed_gen_test_supplement")
+
+
+def final(gen: str, real: str, supp: str) -> list[tuple[str, str]]:
+    """The tables README shows after the final measurement (the test sets)."""
     both = f"{gen}+{real}"  # run_retrieval.py --set <gen> <real>: one summary, by question
     return [
         ("Headline (hit@10 / MRR)", headline([("Generated and real together", both), ("Generated", gen),
@@ -160,7 +170,15 @@ def dev() -> list[tuple[str, str]]:
 
 
 def main() -> None:
-    tables = dev() if sys.argv[1:] == ["--dev"] else final()
+    args = sys.argv[1:]
+    if args == ["--dev"]:
+        tables = dev()
+    elif args[:1] == ["--sets"] and len(args) == 4:
+        tables = final(*args[1:])
+    elif not args:
+        tables = final(*FINAL_SETS)
+    else:
+        raise SystemExit("usage: report_tables.py [--dev | --sets <gen> <real> <supplement>]")
     print("\n\n".join(f"### {title}\n\n{table}" for title, table in tables))
 
 

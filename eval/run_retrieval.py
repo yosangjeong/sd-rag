@@ -115,8 +115,13 @@ def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
         steps = None
         country = searcher.country = jurisdiction(aux, item.question) if by_country else None
         if agent:
-            if country:  # as served: the agent's document list matches what it can search
+            # as served: the agent's document list matches what it can search, set again
+            # for every question (a question with no country must not keep the list of
+            # the question before it)
+            if country:
                 agent.documents = [d for d in all_docs if not is_other_country(d, country)]
+            else:
+                agent.documents = all_docs
             pool = None
             if (
                 "pool" in stages

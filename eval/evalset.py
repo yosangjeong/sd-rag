@@ -304,6 +304,11 @@ def score(retrieved: list[dict], gold: list[Gold], also: list[Gold] = (), ks=KS)
         span_recall={k: sum(1 for f in found_at if f and f <= k) / len(units) for k in ks},
         span_hit={k: float(bool(first and first <= k)) for k in ks},
         span_mrr=1 / first if first and first <= MRR_DEPTH else 0.0,
-        span_ndcg10=dcg / idcg,
+        # At most 1. One chunk that covers two units puts both gains at its rank, which
+        # can beat the ideal (one unit per rank): 2.0 / 1.631 = 1.226 for one chunk over
+        # two units at rank 1. Uncapped, that favoured long chunks. Capping the gain per
+        # rank instead would score that chunk 0.61, as if it had missed, and penalize
+        # an article chunk that holds both units.
+        span_ndcg10=min(1.0, dcg / idcg),
         doc_hit={k: float(bool(doc_rank and doc_rank <= k)) for k in ks},
     )

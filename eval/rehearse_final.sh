@@ -49,4 +49,6 @@ uv run python $E/run_retrieval.py --set $D/$GEN.jsonl $D/$REAL.jsonl
 uv run python $E/answers.py --set fresh --fresh-sets $GEN $REAL $SUPP $UNANS --version $VERSION
 uv run python $E/answer_slices.py $VERSION $GEN $REAL $SUPP
 uv run python $E/yesno.py --count $VERSION
+# 5. README's tables, as they will be printed from the test sets' summaries
+uv run python $E/report_tables.py --sets $GEN $REAL $SUPP
 echo "rehearsal done: read the summaries above, then ../eval/rehearse_final.sh --clean"
