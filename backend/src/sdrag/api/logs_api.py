@@ -40,7 +40,7 @@ PRESETS = {
         " | filter event = 'error' or status >= 500 | sort @timestamp desc | limit 50"
     ),
     "audit": (
-        "fields @timestamp, user, action, document, documents, chunk"
+        "fields @timestamp, user, action, preset, document, documents, chunk"
         " | filter event = 'audit' | sort @timestamp desc | limit 100"
     ),
     "ingest": (

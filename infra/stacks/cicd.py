@@ -90,8 +90,16 @@ class CiCdStack(Stack):
         )
         eval_role.add_to_policy(
             iam.PolicyStatement(
-                actions=["s3:GetObject", "s3:ListBucket"],
-                resources=[f"arn:aws:s3:::{bucket_name}", f"arn:aws:s3:::{bucket_name}/corpus/*"],
+                actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{bucket_name}/corpus/*"]
+            )
+        )
+        # Listing (so a missing file is a 404, not a 403) only under corpus/: the
+        # bucket also holds the evaluators' uploads, whose names this role need not see.
+        eval_role.add_to_policy(
+            iam.PolicyStatement(
+                actions=["s3:ListBucket"],
+                resources=[f"arn:aws:s3:::{bucket_name}"],
+                conditions={"StringLike": {"s3:prefix": ["corpus/*"]}},
             )
         )
         CfnOutput(self, "DeployRoleArn", value=deploy.role_arn)

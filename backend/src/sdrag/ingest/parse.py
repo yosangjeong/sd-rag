@@ -64,7 +64,10 @@ MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 # An article start such as 제4조(해고 예고의 예외...) or 제12조의3(...), at the start
 # of a paragraph or line. The title in brackets is required, because a wrapped line
 # can also start with "제26조에 따른 ..." (a reference, not a new article).
-RE_ARTICLE = re.compile(r"^\s*(제\s*\d+\s*조(?:\s*의\s*\d+)?)\s*(\([^)]*\))")
+# The title stays on its line and is at most 100 characters: if its ")" is missing
+# ("제1조(목적 이 법은 ..."), the next ")" may be paragraphs away, and that whole text
+# became the heading of every chunk below it (a 40,501-character heading, 12/3 review).
+RE_ARTICLE = re.compile(r"^\s*(제\s*\d+\s*조(?:\s*의\s*\d+)?)\s*(\([^)\n]{0,100}\))")
 # An annex header from law.go.kr: [별표 3], [별표 2의2] or [별표].
 # It often comes after "■ <title> ".
 RE_ANNEX = re.compile(r"\[별표\s*(\d+(?:\s*의\s*\d+)?)?\]")
@@ -529,6 +532,16 @@ def parse_docx(path: Path) -> ParsedDocument:
         # Damaged XML or a missing part. The original error type meant nothing to the
         # user, so we show a clear message instead.
         raise UnreadableFile("파일이 손상되어 읽을 수 없습니다 (DOCX 본문 오류)") from e
+    except ValueError as e:
+        # python-docx: "not a Word file", for a macro document (.docm) or a template
+        # (.dotx) renamed to .docx. They have word/document.xml, so they pass the check
+        # at upload, but their content type is another one.
+        raise UnreadableFile(
+            "DOCX 문서가 아닙니다 (매크로 문서나 서식 파일은 Word에서 .docx로 저장해 올려 주세요)"
+        ) from e
+    except RuntimeError as e:
+        # zipfile: "File ... is encrypted, password required for extraction"
+        raise UnreadableFile("암호가 걸린 파일은 읽을 수 없습니다 (암호를 풀어 올려 주세요)") from e
     tracker = HeadingTracker()
 
     def walk(container_el, parent):

@@ -176,3 +176,38 @@ def test_after_sigterm_the_worker_takes_no_new_message():
 def test_the_heartbeat_renews_within_the_hold():
     hb = w.Heartbeat(Sqs(), "r")
     assert hb.every < hb.extend == w.HOLD_S
+
+
+def test_the_local_queue_tries_again_then_marks_the_file_failed(tmp_path):
+    # Locally there is no SQS to deliver the file again: it stayed "retrying" for ever.
+    from sdrag.worker import job
+
+    store = MemoryStore()
+    store.put_document("u1", {"id": "d1", "status": "queued"})
+    deps = SimpleNamespace(store=store, client=mock.Mock(), index="i")
+    path = tmp_path / "a.pdf"
+    path.write_bytes(b"%PDF")
+    q = job.LocalQueue(deps, workers=1, retry_s=0)
+    busy = {"status": "retrying", "stage": "", "error": "검색 서버가 바쁩니다"}
+
+    def first_busy(user, doc_id, p, name, d):
+        if process.call_count < 2:
+            d.store.update_document(user, doc_id, **busy)
+            return busy
+        d.store.update_document(user, doc_id, status="done")
+        return {"status": "done"}
+
+    with mock.patch.object(job, "process", side_effect=first_busy) as process:
+        q.send("u1", "d1", path, "a.pdf")
+        q.pool.shutdown(wait=True)
+    assert process.call_count == 2 and store.documents("u1")[0]["status"] == "done"
+    assert not path.exists()  # the local copy is deleted, as SqsQueue does
+
+    path.write_bytes(b"%PDF")
+    q = job.LocalQueue(deps, workers=1, retry_s=0)
+    with mock.patch.object(job, "process", return_value=busy) as process:
+        q.send("u1", "d1", path, "a.pdf")
+        q.pool.shutdown(wait=True)
+    doc = store.documents("u1")[0]
+    assert process.call_count == job.LOCAL_TRIES
+    assert doc["status"] == "failed" and doc["error"].endswith("(재시도 끝)")

@@ -34,7 +34,7 @@ them is marked "measured on 12/3".
 9. Service, security and logging: Streaming the answer; Where an answer's time goes; Follow-ups that point further back; Duplicate uploads and conversation items; Upload limits; Prompt injection
 10. Infrastructure and deployment: Constraints; The CI eval gate; Deploy procedure; Dead-letter queue alarm
 11. Evaluation: Set names follow their role; Gold answers; Generated questions; Real questions; Held-out real questions; A fresh test set; A supplement to the fresh set; Development sets and a human check; Pooling; Judges (trust, v3, human grading, Answer agreement); Run-to-run variation; One file: Claude and ChatGPT compared; Scoring and tooling
-12. Reviews and fixes: Code review (2026-11-16); Consistency audit; Full code review (2026-11-28); Siblings treated alike; Code review, third pass (2026-11-29)
+12. Reviews and fixes: Code review (2026-11-16); Consistency audit; Full code review (2026-11-28); Siblings treated alike; Code review, third pass (2026-11-29); Reviews before the final measurement (2026-12-03)
 13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Still to run
 
 ## 1. Corpus and parsing
@@ -2028,6 +2028,42 @@ at once both read the same daily count; a worker whose final status write fails 
 boto's own retries on the last receive leaves the file "processing" (the chunk clean-up
 before it already catches its errors); GitHub Actions and the Python base image are
 pinned to tags, not digests.
+
+### Reviews before the final measurement (2026-12-03)
+
+Study-session reviews of the code and the scoring, before the test sets were run. Fixes
+that change a number:
+
+- **nDCG@10 could pass 1.** `evalset.score` added every unit found at a rank, so one
+  chunk covering two gold units put 2 at its rank against an ideal of one unit per rank
+  (2.0 / 1.631 = 1.226). nDCG is now capped at 1. Capping the gain per rank instead was
+  measured and dropped: it scored such a chunk 0.61, as if half missed, and lowered
+  article chunks that hold both units (the set means fell by up to 0.039). Stored rows:
+  33 of 9,557 were over 1 and are now 1.0 (no other value touched); the three summaries
+  rebuilt (`labor_gen_dev`, `labor_gen_dev2`, `realestate_gen_dev2`, means down by at
+  most 0.003, 0.008 and 0.021). README's ablation table changes in one cell (translation
+  candidates, nDCG 0.90 -> 0.89). Re-scoring the stored rows in full was not done: some
+  were scored before later gold fixes and the MRR depth of 20, and their other values
+  would change for reasons unrelated to this fix.
+- **The scored agent kept the previous question's document list** when a question had
+  no single country (`run_retrieval.py` set it only for a country); the service builds
+  it per request. Now set for every question.
+- README says the scored p50 is the script's (jurisdiction, translation and statute
+  terms called one after another; the service calls them at once).
+- `report_tables.py` takes the set names, and the rehearsal prints the final tables from
+  its stand-in sets (step 5), so that step runs once before the real one.
+
+Fixes with no effect on the corpus or the scores: an article title must close on its
+line within 100 characters (an unclosed bracket made one 40,501-character heading; the
+corpus chunks, OCR pages included, are byte-identical before and after); `.docm`/`.dotx`
+renamed to `.docx` and encrypted files get a message; the LLM cache is written
+atomically; a broken citation (`[2[7]]`) no longer ends in a 500; the bulk index retries
+documents refused with 429 (the helper raised before its own retry); uploads check the
+sign-in before the body is read, and other requests take at most 1 MB; empty
+conversation ids and blank questions are refused; a late delivery of a finished file
+keeps its chunks; the local queue tries a file again, then marks it failed; each statute
+version gets its own source card; the audit log query shows the preset; the eval role
+lists only `corpus/`; old site assets are kept during a deploy.
 
 ## 13. Rehearsals
 

@@ -6,6 +6,7 @@ from docx import Document
 from sdrag.ingest.parse import (
     HeadingTracker,
     KoreanSpacing,
+    UnreadableFile,
     _pdf_cell,
     dehyphenate,
     parse,
@@ -641,3 +642,37 @@ def test_a_table_continued_on_later_pages_keeps_its_last_page(tmp_path, monkeypa
     pages = [(c.page_start, c.page_end) for c in chunks]
     assert pages[0] == (1, 1) and pages[-1] == (3, 3) and (1, 2) in pages
     assert all(a <= b for a, b in pages) and pages == sorted(pages)
+
+
+def test_an_article_title_without_its_bracket_does_not_swallow_the_text(tmp_path):
+    # "제1조(목적 이 법은 ..." with no ")": the title ran to the next ")" paragraphs away
+    path = tmp_path / "a.docx"
+    d = Document()
+    # one paragraph whose lines are broken inside it (python-docx writes "\n" as a break)
+    lines = ["제1조(목적 이 법은 근로조건의 기준을 정한다."]
+    for i in range(30):
+        lines.append(f"{i + 1}. 근로자는 이 법에 따른 권리를 가진다.")
+    lines.append("다만, 다른 법에 특별한 규정이 있으면 그에 따른다(예시).")
+    d.add_paragraph("\n".join(lines))
+    d.save(path)
+    headings = set()
+    for b in parse(path).blocks:
+        headings.add(b.heading)
+    assert max(len(h or "") for h in headings) < 120
+
+
+def test_a_macro_document_renamed_to_docx_gets_a_clear_message(tmp_path):
+    src = tmp_path / "plain.docx"
+    Document().save(src)
+    macro = tmp_path / "a.docx"
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(macro, "w") as zout:
+        for item in zin.infolist():
+            data = zin.read(item)
+            if item.filename == "[Content_Types].xml":
+                data = data.replace(
+                    b"wordprocessingml.document.main+xml",
+                    b"ms-word.document.macroEnabled.main+xml",
+                )
+            zout.writestr(item, data)
+    with pytest.raises(UnreadableFile, match="DOCX 문서가 아닙니다"):
+        parse(macro)

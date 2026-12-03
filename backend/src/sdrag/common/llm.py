@@ -17,6 +17,7 @@ from pathlib import Path
 import boto3
 from botocore.config import Config
 
+from sdrag.common.files import write_atomic
 from sdrag.common.text import strip_think
 
 
@@ -141,8 +142,9 @@ class CachedChat:
         if path.exists():
             return Completion(**json.loads(path.read_text(encoding="utf-8")))
         c = self.inner.complete(system, user, max_tokens, temperature)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(asdict(c), ensure_ascii=False), encoding="utf-8")
+        # whole or not at all: a run stopped while writing must not leave half a file
+        # that every later run fails to read
+        write_atomic(path, json.dumps(asdict(c), ensure_ascii=False))
         return c
 
 

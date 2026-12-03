@@ -209,15 +209,52 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
     return result
 
 
+# Local runs: how many times a file is tried, and the wait between tries. In AWS the
+# queue does this (worker/main.py MAX_TRIES, a retry after 60 s).
+LOCAL_TRIES = 3
+LOCAL_RETRY_S = 10
+
+
 class LocalQueue:
     """Runs jobs in threads inside the API process. For local development only."""
 
-    def __init__(self, deps, workers: int = 4) -> None:
+    def __init__(self, deps, workers: int = 4, retry_s: float = LOCAL_RETRY_S) -> None:
         self.deps = deps
         self.pool = ThreadPoolExecutor(workers)
+        self.retry_s = retry_s
 
     def send(self, user: str, doc_id: str, path: Path, filename: str, key: str = "") -> None:
-        self.pool.submit(process, user, doc_id, path, filename, self.deps)
+        self.pool.submit(self._run, user, doc_id, path, filename)
+
+    def _run(self, user: str, doc_id: str, path: Path, filename: str) -> None:
+        """Process the file as the SQS worker does: a passing failure (a busy service,
+        the index not ready yet) is tried again, and after the last try the file is
+        marked failed. Without this a file stayed "retrying" for ever, and the same file
+        could not be uploaded again. The local copy is deleted at the end, as
+        SqsQueue.send deletes it once it is in S3."""
+        try:
+            for attempt in range(1, LOCAL_TRIES + 1):
+                result = process(user, doc_id, path, filename, self.deps)
+                if result["status"] != "retrying":
+                    return
+                if attempt < LOCAL_TRIES:
+                    time.sleep(self.retry_s)
+            # as worker/main.py _give_up: what a busy index took is removed
+            _remove_chunks(self.deps, f"u-{doc_id}")
+            error = (result.get("error") or "처리하지 못했습니다") + " (재시도 끝)"
+            self.deps.store.update_document(
+                user, doc_id, status="failed", stage="", error=error, finished=time.time()
+            )
+            log(
+                "ingest",
+                user=user_hash(user),
+                doc_id=doc_id,
+                status="failed",
+                stage="",
+                error=error,
+            )
+        finally:
+            path.unlink(missing_ok=True)
 
     def wake(self, files: int = 1) -> None:
         pass  # nothing to wake: the threads are always there

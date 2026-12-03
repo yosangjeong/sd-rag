@@ -62,21 +62,24 @@ export default function Answer({ text, citations, onOpen, label }) {
 }
 
 // Sources list: citations of the same place (several chunks of one article) on one card,
-// with the statute version (versions.jsx) when the article has been amended
+// with the statute version (versions.jsx) when the article has been amended. The two
+// versions of an amended article share the label (title, article, page), so the card
+// is keyed by the full heading too: each version gets its own card, badge and source.
 export function Sources({ citations, onOpen, label }) {
   const groups = [];
   for (const c of citations) {
     const l = label(c);
-    const g = groups.find((x) => x.label === l);
+    const key = `${l}|${c.heading || ""}`;
+    const g = groups.find((x) => x.key === key);
     if (g) g.items.push(c);
-    else groups.push({ label: l, heading: c.heading, items: [c] });
+    else groups.push({ key, label: l, heading: c.heading, items: [c] });
   }
   return (
     <div className="sources">
       <div className="sources-title">근거 {groups.length}곳</div>
       <ul>
         {groups.map((g) => (
-          <li key={g.label}>
+          <li key={g.key}>
             <button className="source-card" onClick={() => onOpen(g.items[0])}>
               <span className="nums">{g.items.map((c) => c.n).join(" · ")}</span>
               <span className="where">{g.label}</span>

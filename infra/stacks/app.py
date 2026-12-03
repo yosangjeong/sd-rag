@@ -391,6 +391,11 @@ class AppStack(Stack):
             # These two belong to SiteEntry below: this deployment neither uploads nor
             # deletes them.
             exclude=["index.html", "config.json"],
+            # Old asset files are kept. With pruning, they were deleted before SiteEntry
+            # wrote the new index.html, and a page opened in between asked for scripts
+            # that were gone (a blank page for some seconds). The cost: earlier builds'
+            # files stay in the bucket (a few hundred KB each).
+            prune=False,
             log_group=deploy_logs,
         )
         # index.html and config.json name the current asset files and the Cognito client.
