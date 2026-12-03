@@ -33,5 +33,23 @@
   "candidates": 209,
   "added": 9,
   "items_with_new_also": 8
+ },
+ "mixed_gen_test": {
+  "candidates": 8811,
+  "added": 133,
+  "items_with_new_also": 73,
+  "added_shared_with_tuning": 4
+ },
+ "mixed_real_test": {
+  "candidates": 1812,
+  "added": 14,
+  "items_with_new_also": 12,
+  "added_shared_with_tuning": 0
+ },
+ "mixed_gen_test_supplement": {
+  "candidates": 416,
+  "added": 8,
+  "items_with_new_also": 3,
+  "added_shared_with_tuning": 1
  }
 }
