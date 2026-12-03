@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from typing import ClassVar
+from unittest import mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -436,6 +437,44 @@ def test_an_upload_with_no_token_is_refused_before_its_body_is_read(api, monkeyp
     assert sent == []  # not one piece of the file was read
     # a question with no token still gets FastAPI's own 401
     assert c.post("/api/chat", json={"message": "a"}).status_code == 401
+
+
+def test_a_blank_question_or_an_empty_conversation_id_is_refused_before_any_work(api):
+    c, d = api
+    assert c.post("/api/chat", json={"message": "   "}).status_code == 422
+    r = c.post("/api/chat", json={"message": "a", "conversation_id": ""})
+    assert r.status_code == 422
+    assert d.service.calls == []  # no search, no model call
+
+
+def test_an_empty_conversation_id_in_the_store_starts_a_new_conversation():
+    # DynamoStore took "" as an existing conversation and its conditional write failed
+    from sdrag.api.store import DynamoStore
+
+    store = DynamoStore.__new__(DynamoStore)  # no AWS client: the table is a fake
+    store.table = mock.Mock()
+    conv_id = store.add_message("u", "", {"role": "user", "text": "hi"})
+    assert conv_id
+    store.table.update_item.assert_not_called()
+    keys = [c.kwargs["Item"]["sk"] for c in store.table.put_item.call_args_list]
+    assert keys[0] == f"CONV#{conv_id}"
+
+
+def test_a_file_that_could_not_be_queued_does_not_count_against_the_daily_limit(api, monkeypatch):
+    c, d = api
+    monkeypatch.setattr(main, "MAX_DAY_FILES", 1)
+
+    def queue_down(*a):
+        raise RuntimeError("SQS unavailable")
+
+    working_send = d.queue.send
+    monkeypatch.setattr(d.queue, "send", queue_down)
+    pdf = [("files", ("a.pdf", b"%PDF-1.4 a", "application/pdf"))]
+    r = c.post("/api/documents", files=pdf).json()
+    assert r["rejected"][0]["reason"] == "could not be queued, try again"
+    monkeypatch.setattr(d.queue, "send", working_send)  # the queue is back
+    r = c.post("/api/documents", files=pdf).json()
+    assert [x["file"] for x in r["accepted"]] == ["a.pdf"]
 
 
 def test_a_file_that_fails_unexpectedly_leaves_no_copy_on_disk(api, monkeypatch, tmp_path):

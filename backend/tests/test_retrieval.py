@@ -291,3 +291,74 @@ def test_a_chunk_is_marked_ocr_if_any_of_its_pages_was_scanned():
         return to_source(doc, Chunk("d", 0, "x", 0, 1, "text", None, start, end), [0.0], {3})["ocr"]
 
     assert ocr(2, 3) and ocr(3, None) and not ocr(1, 2) and not ocr(None, None)
+
+
+class BusyNode:
+    """A fake search node that refuses some documents as busy (429), or for good."""
+
+    def __init__(self, busy_times: int, bad_id: str = ""):
+        self.busy_times = busy_times  # how many requests refuse document "a" as busy
+        self.bad_id = bad_id  # a document refused for good (400)
+        self.sent = []  # the ids of each request, in order
+        # the helper turns each document into JSON with the client's own serializer
+        from types import SimpleNamespace
+
+        from opensearchpy.serializer import JSONSerializer
+
+        self.transport = SimpleNamespace(serializer=JSONSerializer())
+
+    def bulk(self, body, **kwargs):
+        import json
+
+        lines = body.strip().split("\n")
+        ids = []
+        for line in lines[0::2]:  # action lines; the source lines are in between
+            ids.append(json.loads(line)["index"]["_id"])
+        self.sent.append(ids)
+        items = []
+        for i in ids:
+            status = 201
+            if i == "a" and len(self.sent) <= self.busy_times:
+                status = 429
+            if i == self.bad_id:
+                status = 400
+            items.append({"index": {"_id": i, "status": status}})
+        return {"errors": status != 201, "items": items}
+
+
+def _sources(*ids):
+    sources = []
+    for i in ids:
+        sources.append({"chunk_id": i, "text": i})
+    return sources
+
+
+def test_bulk_index_sends_again_only_the_documents_refused_as_busy(monkeypatch):
+    import opensearchpy.helpers.actions
+
+    from sdrag.retrieval import index
+
+    monkeypatch.setattr(opensearchpy.helpers.actions.time, "sleep", lambda s: None)
+    node = BusyNode(busy_times=2)
+    index.bulk_index(node, "i", _sources("a", "b", "c"))
+    assert node.sent == [["a", "b", "c"], ["a"], ["a"]]
+
+
+def test_bulk_index_raises_for_a_document_refused_for_good(monkeypatch):
+    import opensearchpy.helpers.actions
+    import pytest
+    from opensearchpy.helpers import BulkIndexError
+
+    from sdrag.retrieval import index
+    from sdrag.worker.job import _transient
+
+    monkeypatch.setattr(opensearchpy.helpers.actions.time, "sleep", lambda s: None)
+    node = BusyNode(busy_times=0, bad_id="b")
+    with pytest.raises(BulkIndexError) as e:
+        index.bulk_index(node, "i", _sources("a", "b"))
+    assert not _transient(e.value)  # a bad document is not worth another try
+    # busy every time: after the helper's 5 retries, an error the worker tries again
+    node = BusyNode(busy_times=99)
+    with pytest.raises(BulkIndexError) as e:
+        index.bulk_index(node, "i", _sources("a", "b"))
+    assert len(node.sent) == 6 and _transient(e.value)

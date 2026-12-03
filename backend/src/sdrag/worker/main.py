@@ -207,6 +207,14 @@ def _give_up(deps, job: dict, error: str) -> None:
     )
 
 
+def _status(deps, job: dict) -> str | None:
+    """The status recorded for this job's file, or None if there is no record."""
+    for d in deps.store.documents(job["user"]):
+        if d.get("id") == job["doc_id"]:
+            return d.get("status")
+    return None
+
+
 def handle(message: dict, sqs, s3, deps) -> None:
     """Process one message: download the file, run the job, then delete the message
     or schedule a retry."""
@@ -217,7 +225,10 @@ def handle(message: dict, sqs, s3, deps) -> None:
     receives = int(attributes.get("ApproximateReceiveCount", "1"))
     # Every try died in the middle of the job (out of memory, or the task was stopped).
     if receives > MAX_TRIES:
-        _give_up(deps, job, "처리 도중 작업이 멈췄습니다 (재시도 끝)")
+        # Or the last try finished the file but could not delete the message: then the
+        # file is done, and its chunks must stay.
+        if _status(deps, job) != "done":
+            _give_up(deps, job, "처리 도중 작업이 멈췄습니다 (재시도 끝)")
         sqs.delete_message(QueueUrl=settings.upload_queue_url, ReceiptHandle=receipt)
         return
     last_try = receives >= MAX_TRIES

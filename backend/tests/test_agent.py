@@ -169,6 +169,15 @@ def test_cited_sources_are_numbered_from_one_in_order_of_first_citation():
     assert [(c.n, c.chunk_id) for c in a.citations] == [(1, "e"), (2, "b"), (3, "c")]
 
 
+def test_a_number_that_is_not_a_source_cannot_leave_a_broken_citation():
+    # Removing "[7]" from "[2[7]]" leaves "[2]". It was not in the list made before the
+    # removal, so renumbering failed (KeyError) and the request ended with a 500.
+    hits = [hit(c) for c in "abcdef"]
+    a = answer(FakeChat("답 [2[7]]. 또 [[7]9]. 끝 [3]."), "q", hits)
+    assert a.text == "답 [1]. 또 . 끝 [2]."
+    assert [(c.n, c.chunk_id) for c in a.citations] == [(1, "b"), (2, "c")]
+
+
 def test_list_and_range_citations_are_split_into_sources():
     # "[2, 5]" kept its old numbers after renumbering and pointed at the wrong sources
     hits = [hit(c) for c in "abcde"]

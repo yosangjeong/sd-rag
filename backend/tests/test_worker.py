@@ -18,9 +18,9 @@ class Sqs:
         self.later.append(VisibilityTimeout)
 
 
-def _run(receives: int, result: dict | None):
+def _run(receives: int, result: dict | None, status: str = "processing"):
     store = MemoryStore()
-    store.put_document("u1", {"id": "d1", "status": "processing", "stage": "parsing"})
+    store.put_document("u1", {"id": "d1", "status": status, "stage": "parsing"})
     deps = SimpleNamespace(store=store, client=mock.Mock(), index="i")
     sqs, s3 = Sqs(), mock.Mock()
     m = {"Body": '{"user": "u1", "doc_id": "d1", "filename": "a.pdf", "key": "k"}',
@@ -56,6 +56,14 @@ def test_a_delivery_after_every_try_died_marks_failed_without_running():
     process.assert_not_called()
     assert doc["status"] == "failed" and "멈췄습니다" in doc["error"]
     assert sqs.deleted == ["r"] and doc["removed"] == [{"term": {"doc_id": "u-d1"}}]
+
+
+def test_a_late_delivery_of_a_file_already_done_keeps_it():
+    # the last try finished the file but its delete_message failed, so SQS sent it again
+    doc, sqs, process = _run(w.MAX_TRIES + 1, None, status="done")
+    process.assert_not_called()
+    assert doc["status"] == "done" and doc["removed"] == []  # chunks kept
+    assert sqs.deleted == ["r"]
 
 
 def test_a_final_failure_writes_the_ingest_line_like_every_outcome():

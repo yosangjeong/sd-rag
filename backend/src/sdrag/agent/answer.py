@@ -350,8 +350,6 @@ def _cited(text: str, hits: list[Hit]) -> tuple[str, list[Citation]]:
         return _split_cites(m, len(hits))
 
     text = RE_LIST_CITE.sub(split_list, text)
-    cited_numbers = [int(m) for m in RE_CITE.findall(text)]
-    cited = sorted(set(cited_numbers))  # each number once, smallest first
 
     # a number that is not a source is removed from the text rather than shown as a link
     def keep_if_source(m: re.Match) -> str:
@@ -359,7 +357,15 @@ def _cited(text: str, hits: list[Hit]) -> tuple[str, list[Citation]]:
             return m.group(0)
         return ""
 
-    text = RE_CITE.sub(keep_if_source, text)
+    # Removing one can make a new one: "[2[7]]" becomes "[2]", "[[7]9]" becomes "[9]".
+    # So remove until nothing changes, and only then list the numbers left.
+    while True:
+        cleaned = RE_CITE.sub(keep_if_source, text)
+        if cleaned == text:
+            break
+        text = cleaned
+    cited_numbers = [int(m) for m in RE_CITE.findall(text)]
+    cited = sorted(set(cited_numbers))  # each number once, smallest first
     citations = []
     for n in cited:
         if 1 <= n <= len(hits):

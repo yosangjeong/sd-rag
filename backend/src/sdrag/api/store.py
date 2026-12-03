@@ -129,7 +129,7 @@ class DynamoStore:
         return f"USER#{user}"
 
     def add_message(self, user, conv_id, message):
-        new = conv_id is None  # no id given: start a new conversation
+        new = not conv_id  # no id given: start a new conversation (as MemoryStore does)
         conv_id = conv_id or new_id()
         key = {"pk": self._pk(user), "sk": f"CONV#{conv_id}"}
         now = int(time.time())

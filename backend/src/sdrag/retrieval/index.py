@@ -179,14 +179,19 @@ RETRYABLE = (429, 502, 503, 504)
 def bulk_index(client: OpenSearch, name: str, sources: list[dict], attempts: int = 6) -> None:
     """Write the chunks to the index in batches of 200.
 
-    When the node rejects some documents as busy (429), the helper retries them, waiting
-    longer each time. When a whole request fails because the node is busy, it is sent
-    again after 2, 4, 8 ... seconds. Each document id is its chunk id, so sending a
-    chunk again overwrites it instead of making a copy."""
+    When the node rejects some documents as busy (429), the helper sends only those
+    again, up to 5 times, waiting 2, 4, 8 ... seconds (at most 60). A document still
+    refused after that, or refused for another reason, raises BulkIndexError. When a
+    whole request fails because the node is busy, it is sent again after 2, 4, 8 ...
+    seconds. Each document id is its chunk id, so sending a chunk again overwrites it
+    instead of making a copy."""
     actions = [{"_index": name, "_id": s["chunk_id"], "_source": s} for s in sources]
     for attempt in range(attempts):
         try:
-            helpers.bulk(
+            # raise_on_error=False: with the default (True) the helper raises at the
+            # first refused document, before its own 429 retry runs. The errors are
+            # returned instead, and raised below once the retries are over.
+            _, errors = helpers.bulk(
                 client,
                 actions,
                 chunk_size=200,
@@ -194,7 +199,12 @@ def bulk_index(client: OpenSearch, name: str, sources: list[dict], attempts: int
                 max_retries=5,
                 initial_backoff=2,
                 max_backoff=60,
+                raise_on_error=False,
             )
+            if errors:
+                # the same error as the default would raise; worker/job.py _transient
+                # counts it as passing when every document was refused as busy (429)
+                raise helpers.BulkIndexError(f"{len(errors)} document(s) failed to index.", errors)
             return
         except TransportError as e:
             if e.status_code not in RETRYABLE or attempt == attempts - 1:

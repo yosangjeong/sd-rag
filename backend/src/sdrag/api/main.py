@@ -293,9 +293,11 @@ def health() -> dict[str, str]:
 
 
 class ChatIn(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
-    # our ids are short (store.new_id)
-    conversation_id: str | None = Field(default=None, max_length=64)
+    # at least one character that is not a space: a blank question goes no further (422)
+    message: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    # Our ids are short (store.new_id). No id (null) starts a new conversation; an empty
+    # one is refused (422) instead of failing after the answer is made.
+    conversation_id: str | None = Field(default=None, min_length=1, max_length=64)
     mode: str = Field(default="basic", pattern="^(basic|agent)$")
     # if given, search only these documents
     documents: list[str] = Field(default_factory=list, max_length=50)
@@ -575,8 +577,13 @@ def _accept(deps, user: str, f: UploadFile, name: str, have: dict, request: Requ
     except Exception as e:  # noqa: BLE001 - S3 or SQS refused it: no message, no worker
         # Mark the record failed. A record left "queued" would never move, and it would
         # block the user from sending the same file again.
+        # not_queued: no work was done, so the file does not count against the daily limit
         deps.store.update_document(
-            user, doc_id, status="failed", error="접수하지 못했습니다 (잠시 뒤 다시 올려 주세요)"
+            user,
+            doc_id,
+            status="failed",
+            error="접수하지 못했습니다 (잠시 뒤 다시 올려 주세요)",
+            not_queued=True,
         )
         del have[sha]
         local.unlink(missing_ok=True)
@@ -607,9 +614,12 @@ def upload(files: list[UploadFile], request: Request, user: str = Depends(curren
     for x in mine:
         if x.get("sha256") and x.get("status") != "failed":
             have[x["sha256"]] = x.get("file", "")
-    # how many more files this user may upload today (uploads in the last 24 hours)
+    # how many more files this user may upload today (uploads in the last 24 hours;
+    # a file that could not be queued is not counted)
     last_day = 0
     for x in mine:
+        if x.get("not_queued"):
+            continue
         if float(x.get("queued", 0)) > time.time() - 86400:
             last_day += 1
     left = MAX_DAY_FILES - last_day
