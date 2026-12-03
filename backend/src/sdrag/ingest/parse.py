@@ -64,10 +64,10 @@ MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 # An article start such as 제4조(해고 예고의 예외...) or 제12조의3(...), at the start
 # of a paragraph or line. The title in brackets is required, because a wrapped line
 # can also start with "제26조에 따른 ..." (a reference, not a new article).
-# The title stays on its line and is at most 100 characters: if its ")" is missing
+# The title stays on its line and is at most 200 characters: if its ")" is missing
 # ("제1조(목적 이 법은 ..."), the next ")" may be paragraphs away, and that whole text
 # became the heading of every chunk below it (a 40,501-character heading, 12/3 review).
-RE_ARTICLE = re.compile(r"^\s*(제\s*\d+\s*조(?:\s*의\s*\d+)?)\s*(\([^)\n]{0,100}\))")
+RE_ARTICLE = re.compile(r"^\s*(제\s*\d+\s*조(?:\s*의\s*\d+)?)\s*(\([^)\n]{0,200}\))")
 # An annex header from law.go.kr: [별표 3], [별표 2의2] or [별표].
 # It often comes after "■ <title> ".
 RE_ANNEX = re.compile(r"\[별표\s*(\d+(?:\s*의\s*\d+)?)?\]")

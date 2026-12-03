@@ -437,6 +437,8 @@ def test_an_upload_with_no_token_is_refused_before_its_body_is_read(api, monkeyp
     assert sent == []  # not one piece of the file was read
     # a question with no token still gets FastAPI's own 401
     assert c.post("/api/chat", json={"message": "a"}).status_code == 401
+    # a CORS preflight (no token) is not refused by the sign-in check
+    assert c.options("/api/documents").status_code != 401
 
 
 def test_a_blank_question_or_an_empty_conversation_id_is_refused_before_any_work(api):

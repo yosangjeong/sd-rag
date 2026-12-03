@@ -118,7 +118,9 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
     """Run the whole job for one uploaded file, and return its result.
 
     deps is an object with: store, client (OpenSearch), index, embedder and ocr."""
-    deps.store.update_document(user, doc_id, status="processing", stage="parsing")
+    # not_queued=False: the API marks a file whose send failed, but a send that timed
+    # out may still have reached the queue; a file a worker runs counts after all
+    deps.store.update_document(user, doc_id, status="processing", stage="parsing", not_queued=False)
     t0 = time.perf_counter()
 
     # Show OCR progress in the document's status, every 5 pages and at the last page.
@@ -234,7 +236,17 @@ class LocalQueue:
         SqsQueue.send deletes it once it is in S3."""
         try:
             for attempt in range(1, LOCAL_TRIES + 1):
-                result = process(user, doc_id, path, filename, self.deps)
+                try:
+                    result = process(user, doc_id, path, filename, self.deps)
+                except Exception as e:  # noqa: BLE001 - e.g. the store, before process's own try
+                    # In AWS the message would come back; here it is a passing failure
+                    log(
+                        "error",
+                        path="local-queue",
+                        doc_id=doc_id,
+                        error=f"{type(e).__name__}: {e}"[:300],
+                    )
+                    result = {"status": "retrying", "error": "처리하지 못했습니다"}
                 if result["status"] != "retrying":
                     return
                 if attempt < LOCAL_TRIES:

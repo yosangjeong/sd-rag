@@ -2054,7 +2054,7 @@ that change a number:
   its stand-in sets (step 5), so that step runs once before the real one.
 
 Fixes with no effect on the corpus or the scores: an article title must close on its
-line within 100 characters (an unclosed bracket made one 40,501-character heading; the
+line within 200 characters (an unclosed bracket made one 40,501-character heading; the
 corpus chunks, OCR pages included, are byte-identical before and after); `.docm`/`.dotx`
 renamed to `.docx` and encrypted files get a message; the LLM cache is written
 atomically; a broken citation (`[2[7]]`) no longer ends in a 500; the bulk index retries

@@ -93,8 +93,9 @@ class CiCdStack(Stack):
                 actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{bucket_name}/corpus/*"]
             )
         )
-        # Listing (so a missing file is a 404, not a 403) only under corpus/: the
-        # bucket also holds the evaluators' uploads, whose names this role need not see.
+        # Listing only under corpus/: the bucket also holds the evaluators' uploads,
+        # whose names this role need not see. (A missing corpus file is then a 403, not
+        # a 404: S3 checks the list right on a read without the prefix.)
         eval_role.add_to_policy(
             iam.PolicyStatement(
                 actions=["s3:ListBucket"],

@@ -225,9 +225,9 @@ def handle(message: dict, sqs, s3, deps) -> None:
     receives = int(attributes.get("ApproximateReceiveCount", "1"))
     # Every try died in the middle of the job (out of memory, or the task was stopped).
     if receives > MAX_TRIES:
-        # Or the last try finished the file but could not delete the message: then the
-        # file is done, and its chunks must stay.
-        if _status(deps, job) != "done":
+        # Or the last try finished the file but could not delete the message: then its
+        # outcome stands (done: its chunks stay; failed: its own reason stays).
+        if _status(deps, job) not in ("done", "failed"):
             _give_up(deps, job, "처리 도중 작업이 멈췄습니다 (재시도 끝)")
         sqs.delete_message(QueueUrl=settings.upload_queue_url, ReceiptHandle=receipt)
         return

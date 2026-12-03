@@ -192,7 +192,9 @@ class BodyLimit:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        if self.sign_in is not None and scope["path"] == self.upload_path:
+        # POST only: a browser's CORS preflight (OPTIONS, locally) carries no token
+        is_upload = scope["path"] == self.upload_path and scope["method"] == "POST"
+        if self.sign_in is not None and is_upload:
             headers = {}
             for name, value in scope["headers"]:
                 headers[name.decode("latin-1")] = value.decode("latin-1")

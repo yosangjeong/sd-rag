@@ -64,6 +64,9 @@ def test_a_late_delivery_of_a_file_already_done_keeps_it():
     process.assert_not_called()
     assert doc["status"] == "done" and doc["removed"] == []  # chunks kept
     assert sqs.deleted == ["r"]
+    # a file that failed for its own reason keeps that reason
+    doc, sqs, _ = _run(w.MAX_TRIES + 1, None, status="failed")
+    assert doc["status"] == "failed" and "멈췄습니다" not in doc.get("error", "")
 
 
 def test_a_final_failure_writes_the_ingest_line_like_every_outcome():
@@ -211,3 +214,13 @@ def test_the_local_queue_tries_again_then_marks_the_file_failed(tmp_path):
     doc = store.documents("u1")[0]
     assert process.call_count == job.LOCAL_TRIES
     assert doc["status"] == "failed" and doc["error"].endswith("(재시도 끝)")
+
+    # process itself raises (the store, before its own try): tried again, then failed
+    path.write_bytes(b"%PDF")
+    store.put_document("u1", {"id": "d1", "status": "queued"})
+    q = job.LocalQueue(deps, workers=1, retry_s=0)
+    with mock.patch.object(job, "process", side_effect=RuntimeError("store down")) as process:
+        q.send("u1", "d1", path, "a.pdf")
+        q.pool.shutdown(wait=True)
+    assert process.call_count == job.LOCAL_TRIES
+    assert store.documents("u1")[0]["status"] == "failed"
