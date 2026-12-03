@@ -335,8 +335,10 @@ class Searcher:
         if terms_query:
             texts.append(terms_query)
         # Every search here is independent of the others, so they are all sent at once.
-        # Run one after another, the 9 searches and 3 embeddings took 0.78 s at the
-        # median (2026-11-28).
+        # Sent one after another (the BM25 and vector searches of each query, their
+        # embeddings, the definitions search, then the cross-reference searches), wide
+        # took 0.78 s at the median on 40 dev questions; sent at once, 0.27 s with the
+        # same pool (2026-11-28, docs/decisions.md).
         # What every BM25 search here sends (the main one, definitions and references):
         # the question and its translation, each with the statute terms of its everyday
         # words added (집주인 gets 임대인), and the statute-terms query as it is (it is
