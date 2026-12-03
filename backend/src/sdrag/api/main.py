@@ -69,6 +69,12 @@ MAX_NAME_BYTES = 200
 # on average. Starlette writes the whole body to disk before our code runs, so the size
 # is checked while the body arrives (the task's disk is 20 GB).
 MAX_REQUEST_MB = 1024
+# The largest body of any other request (a question is at most 2,000 characters and 50
+# document ids, under 20 KB). FastAPI reads a JSON body into memory before it checks the
+# sign-in, so without this a request with no token could fill the API's 1 GB of memory.
+MAX_OTHER_KB = 1024
+# the only path that takes the large limit above
+UPLOAD_PATH = "/api/documents"
 
 
 @lru_cache(maxsize=1)
@@ -140,19 +146,29 @@ class _BodyTooLarge(Exception):
 
 
 class BodyLimit:
-    """Answer 413 ("too large") to a request body over `limit` bytes, before it is
-    written to disk. If the request states its size (Content-Length), it is refused at
-    once. If it does not (chunked upload), it is cut off as soon as it passes the limit."""
+    """Answer 413 ("too large") to a request body over the limit, before it is read into
+    memory or written to disk. The limit is `upload_limit` bytes for `upload_path` and
+    `limit` bytes for every other path (`upload_limit` not given: `limit` everywhere).
+    If the request states its size (Content-Length), it is refused at once. If it does
+    not (chunked upload), it is cut off as soon as it passes the limit."""
 
-    def __init__(self, app, limit: int):
+    def __init__(self, app, limit: int, upload_limit: int | None = None, upload_path: str = ""):
         self.app = app
-        self.limit = limit
+        self.other_limit = limit
+        self.upload_limit = upload_limit
+        self.upload_path = upload_path
+
+    def limit_for(self, path: str) -> int:
+        if self.upload_limit is not None and path == self.upload_path:
+            return self.upload_limit
+        return self.other_limit
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        limit = self.limit_for(scope["path"])
         length = dict(scope["headers"]).get(b"content-length", b"0")
-        if length.isdigit() and int(length) > self.limit:
+        if length.isdigit() and int(length) > limit:
             return await self._refuse(send)
         seen = 0  # body bytes received so far
         over = False  # the body went over the limit
@@ -162,7 +178,7 @@ class BodyLimit:
             nonlocal seen, over
             message = await receive()
             seen += len(message.get("body", b""))
-            if seen > self.limit:
+            if seen > limit:
                 over = True
                 # FastAPI turns this into a 400 answer; tracked() below sends a 413 instead
                 raise _BodyTooLarge
@@ -193,7 +209,12 @@ class BodyLimit:
         await send({"type": "http.response.body", "body": body})
 
 
-app.add_middleware(BodyLimit, limit=MAX_REQUEST_MB * 2**20)
+app.add_middleware(
+    BodyLimit,
+    limit=MAX_OTHER_KB * 2**10,
+    upload_limit=MAX_REQUEST_MB * 2**20,
+    upload_path=UPLOAD_PATH,
+)
 
 
 @app.middleware("http")

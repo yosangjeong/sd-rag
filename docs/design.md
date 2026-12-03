@@ -62,7 +62,8 @@ that bulk-indexes the corpus from S3 inside the VPC.
 
 **Upload path.** `POST /api/documents` takes 1 to 100 files a request, 50 MB each, 100
 files per user per 24 hours; a body over 1 GB is refused with 413 before it is spooled to
-disk (`BodyLimit`, from its Content-Length or as a chunked body arrives). The page sends
+disk (`BodyLimit`, from its Content-Length or as a chunked body arrives). Every other
+path takes at most 1 MB, because FastAPI reads a JSON body before it checks the sign-in. The page sends
 the files 10 to a request and goes on after a failed request, listing the unsent files.
 The API stores each file in S3 and enqueues it; a worker downloads it, first makes sure
 the index exists with the vector mapping (`retrieval/index.ensure_index`; minutes after a
@@ -189,7 +190,7 @@ trail of searches and source views (who, which document). Queries for evaluators
 | Yes/no answers | 5 of 47 stored yes/no answers opened with the word their body contradicts; a prompt rule fixed 2, a code rule turns "Yes, X do not ..." into "No, ..." (the other 2); a reversal in another form can remain | a structured answer (conclusion field + text) checked against the body |
 | Korean legal terms in English | a term can be glossed with the wrong Korean concept (권리금 as "Jeonsegeum", r0037) | a fixed bilingual glossary of statute terms in the answer prompt |
 | CloudFront to ALB | HTTP over the internet; the ALB accepts only requests with CloudFront's secret header, but its security group is open to every address (the CloudFront prefix list needs a lookup at synth time) | CloudFront VPC origin (internal ALB), or HTTPS with a certificate and the prefix list |
-| Statute versions in the answer | when only one version of an amended article ranks into the 6 answer sources, the other is not added (not measured) | add the sibling version from the pool |
+| Statute versions in the answer | when one version of an amended article ranks into the 6 answer sources, the other version is added after it, from the reranked pool or else from the index (same document and heading). (added in 2 of 50 development answers, v18 in decisions.md). If that index search fails, the answer goes on with one version and cannot say what changes when | retry the lookup, or store both versions in one chunk |
 | Agent ablation | in the development record, measured on the real-estate sets (82 + 83), not on the 338 labor questions; the served agent mode is scored on every test set on 12/3 | the same table for every set |
 | Rules from case law | the corpus is statute text; a rule set by courts or ministry guidance is not in it ("unused annual leave is paid" comes from case law; the Act only says the leave expires and when the employer owes nothing), so the answer follows the articles it has. A prompt rule "open with the general rule" was tried on 2026-11-16 and made it worse ("원칙적으로 받을 수 없습니다"): dropped | add guidance and case summaries as sources, labelled as such |
 | Derived figures | the figure check matches values in the cited sources; a worked step "a - b = c" passes when a and b are in them and c is right (also rounded after "약"), and a table's bare number may carry a unit in the answer ("100,665" -> "100,665백만원", 12/1). A figure worked out without the step ("3년 근속 → 16일") is still flagged although right; 1 flag in 332 stored answers | recognize any arithmetic in the answer and check its inputs |

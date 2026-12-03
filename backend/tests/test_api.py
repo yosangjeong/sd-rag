@@ -389,6 +389,33 @@ def test_a_request_body_over_the_limit_is_refused_as_it_arrives():
     assert reached == [1]
 
 
+def test_only_the_upload_path_takes_the_large_body_limit():
+    # A JSON body is read into memory before the sign-in check, so a question gets the
+    # small limit and is refused before it is read.
+    from fastapi import FastAPI, Request
+
+    app = FastAPI()
+
+    @app.post("/api/chat")
+    async def chat(request: Request) -> dict:
+        return {"n": len(await request.body())}
+
+    @app.post("/api/documents")
+    async def documents(request: Request) -> dict:
+        return {"n": len(await request.body())}
+
+    app.add_middleware(
+        main.BodyLimit, limit=1000, upload_limit=10_000, upload_path="/api/documents"
+    )
+    c = TestClient(app)
+    assert c.post("/api/chat", content=b"x" * 500).status_code == 200
+    assert c.post("/api/chat", content=b"x" * 5000).status_code == 413
+    assert c.post("/api/documents", content=b"x" * 5000).status_code == 200
+    assert c.post("/api/documents", content=b"x" * 20_000).status_code == 413
+    # the limits the app itself uses
+    assert main.MAX_OTHER_KB * 2**10 < main.MAX_REQUEST_MB * 2**20
+
+
 def test_a_file_that_fails_unexpectedly_leaves_no_copy_on_disk(api, monkeypatch, tmp_path):
     c, d = api
     monkeypatch.setattr(main.settings, "upload_dir", str(tmp_path))
