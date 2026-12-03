@@ -2052,6 +2052,14 @@ that change a number:
   terms called one after another; the service calls them at once).
 - `report_tables.py` takes the set names, and the rehearsal prints the final tables from
   its stand-in sets (step 5), so that step runs once before the real one.
+- **`repool.py --final` now judges as the test sets were built**: in each item's field's
+  words (it judged the 163 real-estate items as labor law), a real question with "another
+  country's law never counts" (it had no country rule), and a generated item against its
+  corrected reference (`reference_fixes.json`, 21 test items). It also counts the spans it
+  adds that a tuning item shares (the sets dropped such items; pooling had no check).
+- `run_retrieval.py` writes each row as it is made and goes on from them after a failure
+  (the agent system runs for hours; one error lost every row of it); `answers.py` refuses
+  to erase stored answers without `--reuse`.
 
 Fixes with no effect on the corpus or the scores: an article title must close on its
 line within 200 characters (an unclosed bracket made one 40,501-character heading; the

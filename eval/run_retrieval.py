@@ -90,10 +90,11 @@ class Meter:
 
 
 def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
-               aux_chat=None) -> list[dict]:  # fmt: skip
+               aux_chat=None, sink=None) -> list[dict]:  # fmt: skip
     """rerank_chat: the reranker's model when it is not `chat`'s; aux_chat: the chat
     for translation, jurisdiction and statute terms (a cached one keeps them the same
-    across runs that compare rerankers)."""
+    across runs that compare rerankers); sink: called with each row as it is made (main
+    writes it to disk at once, so a failure mid-run keeps the rows already paid for)."""
     aux = aux_chat or chat
     spec, index = system.split("@")
     mode, *stages = spec.split("+")
@@ -161,6 +162,8 @@ def run_system(system: str, items, client, embedder, chat, rerank_chat=None,
             **({"country": country} if by_country else {}),
             "scores": asdict(scores), "retrieved": retrieved,
         } | ({"agent_steps": steps} if steps is not None else {}))  # fmt: skip
+        if sink:
+            sink(rows[-1])
     return rows
 
 
@@ -293,14 +296,37 @@ def main() -> None:
     aux = CachedChat(chat, LLM_CACHE) if args.cache_aux else None
     rerank_chat = BedrockChat(args.rerank_llm, settings.aws_region) if args.rerank_llm else None
     for system in args.systems:
-        rows = run_system(system, items, client, embedder, chat, rerank_chat, aux)
         uses_llm = "+rerank" in system or system.startswith(("bilingual", "agent"))
         label = f"{system}~{args.llm.split('.', 1)[1]}" if uses_llm else system  # e.g. ~glm-4
         if rerank_chat and "+rerank" in system:
             label += f"~rr-{args.rerank_llm.split('.', 1)[1].split(':')[0]}"
+        # Rows go to <label>.jsonl.partial as they are made. Run again after a failure,
+        # and the questions already there are not asked again (they were paid for).
+        # The file becomes <label>.jsonl, in the set's order, when every question is in.
+        partial = out / f"{label}.jsonl.partial"
+        done = {}
+        if partial.exists():
+            for line in partial.read_text("utf-8").splitlines():
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:  # the last line, cut by a kill
+                    continue
+                done[row["qid"]] = row
+            print(f"{label}: {len(done)} questions kept from an interrupted run")
+        todo = [it for it in items if it.qid not in done]
+        with partial.open("a", encoding="utf-8") as f:
+
+            def write_row(row: dict, f=f, done=done) -> None:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+                f.flush()
+                done[row["qid"]] = row
+
+            run_system(system, todo, client, embedder, chat, rerank_chat, aux, sink=write_row)
+        rows = [done[it.qid] for it in items]
         (out / f"{label}.jsonl").write_text(
             "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8"
         )
+        partial.unlink()
         print(f"{label}: done ({len(rows)} questions)")
     # the summary covers every system run on this set so far, not only this run's
     results = stored(out)

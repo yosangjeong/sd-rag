@@ -219,6 +219,9 @@ def main() -> None:
                 except json.JSONDecodeError:  # the last line of a run killed mid-write
                     continue
                 done[r["qid"]] = r
+        elif path.exists() and path.read_text("utf-8").strip():
+            # paid answers are there (answers are not cached): never erase them by a re-run
+            raise SystemExit(f"{path} has answers: add --reuse to go on, or move it away")
         else:
             path.write_text("", "utf-8")
         lock = threading.Lock()

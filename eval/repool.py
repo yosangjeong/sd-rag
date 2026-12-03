@@ -32,12 +32,33 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from evalset import DATA, LLM_CACHE, doc_texts, load_items, overlaps, save_items, score
-from finalize_qa import CONFIRM_MODEL, JUDGE_MODEL, confirm, judge_generated, sha256
+from evalset import (
+    DATA,
+    LLM_CACHE,
+    doc_texts,
+    load_items,
+    overlaps,
+    reference,
+    save_items,
+    score,
+)
+from finalize_qa import (
+    CONFIRM_MODEL,
+    CONFIRM_SYSTEM,
+    JUDGE_MODEL,
+    JURISDICTION,
+    confirm,
+    field_prompt,
+    judge_generated,
+    sha256,
+)
+from fresh_real import FRESH_SOURCES
 from opensearchpy import OpenSearch
+from sample_passages import set_docs
 
 from sdrag.common.config import settings
 from sdrag.common.llm import BedrockChat, CachedChat
+from sdrag.common.text import is_korean
 
 SETS = ("labor_gen_dev", "realestate_gen_dev", "labor_gen_dev2", "labor_real_dev2", "realestate_gen_dev2",
         "realestate_real_dev2")  # fmt: skip
@@ -117,6 +138,15 @@ def main() -> None:
     texts = doc_texts()
     judge_chat = CachedChat(BedrockChat(JUDGE_MODEL, settings.aws_region), LLM_CACHE)
     confirmer = CachedChat(BedrockChat(CONFIRM_MODEL, settings.aws_region), LLM_CACHE)
+    # the real test questions' sources (efl-, dolf-, ...) next to the development ones
+    for prefix, (_, where) in FRESH_SOURCES.items():
+        JURISDICTION[prefix] = where
+    realestate_docs = set_docs("realestate")
+    # the tuning items' spans (finalize_qa.py drops a test item that shares one)
+    tuning = []
+    for tuning_set in ("labor_gen_dev.jsonl", "realestate_gen_dev.jsonl", "labor_real_dev.jsonl"):
+        for it in load_items(DATA / "eval" / tuning_set):
+            tuning.extend([*it.gold, *it.also])
 
     def chunk(key: tuple[str, str]) -> dict:
         index, cid = key
@@ -155,12 +185,38 @@ def main() -> None:
             cands = [c for c in (chunk(x) for x in keys) if c]
             if not cands:
                 return it, []
-            # a real question has no reference answer: its gold quote stands in, as in
-            # finalize_qa.py's do_real
-            ref = it.meta.get("check_answer") or it.meta.get("answer") or it.gold[0].quote
+            # judged as the set was built: in the item's field's words (finalize_qa.py
+            # do_generated, fresh_real.py), a real question with its country rule
+            field = it.meta.get("field") or (
+                "realestate" if any(g.doc_id in realestate_docs for g in it.gold) else "labor"
+            )
+            rule = ""
+            if it.kind == "real":
+                # a real question: its gold quote stands in for the reference, as when
+                # the set was built (fresh_real.py confirms against the best passage)
+                ref = it.gold[0].quote
+                where = JURISDICTION.get(it.qid.split("-")[0])
+                if where:
+                    law = where[1]
+                elif is_korean(it.gold[0].quote):  # a source not in the table: its gold says
+                    law = "Korean law"
+                else:
+                    law = "US federal law"
+                rule = (
+                    f"\nThe question was asked by a real user about {law}. Passages from "
+                    "another country's law never count, however close."
+                )
+            else:
+                # the reference answer as corrected (reference_fixes.json), as grading uses
+                ref = reference(it) or it.gold[0].quote
             probe = replace(it, meta=it.meta | {"check_answer": ref})
-            found, _ = judge_generated(judge_chat, texts, probe, cands)
-            return it, [g for g in found if confirm(confirmer, it.question, ref, g, texts)]
+            found, _ = judge_generated(judge_chat, texts, probe, cands, field, rule)
+            system = field_prompt(CONFIRM_SYSTEM, field) + rule
+            kept = []
+            for g in found:
+                if confirm(confirmer, it.question, ref, g, texts, system):
+                    kept.append(g)
+            return it, kept
 
         with ThreadPoolExecutor(args.workers) as ex:
             results = list(ex.map(judge_one, todo))
@@ -179,9 +235,19 @@ def main() -> None:
                 added += len(new)
                 with_new += 1
         save_items(path, items)
+        # The test sets dropped every item whose answer a tuning item shares
+        # (finalize_qa.py). Pooling adds spans without that check: count the ones that
+        # overlap a tuning item's spans (reported, not dropped after the fact).
+        shared_with_tuning = 0
+        for it, new in results:
+            for g in new:
+                if any(overlaps(vars(g), h) for h in tuning):
+                    shared_with_tuning += 1
         log[name] = {"candidates": n_candidates, "added": added,
-                     "items_with_new_also": with_new}  # fmt: skip
-        print(f"  added {added} also-spans", flush=True)
+                     "items_with_new_also": with_new,
+                     "added_shared_with_tuning": shared_with_tuning}  # fmt: skip
+        print(f"  added {added} also-spans ({shared_with_tuning} shared with a tuning item)",
+              flush=True)  # fmt: skip
 
         # re-score every stored result file of this set with the new spans
         by_qid = {it.qid: it for it in items}

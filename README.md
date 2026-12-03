@@ -196,7 +196,10 @@ about $0.00001, not counted):
 p50 is the scoring script's: it asks for the jurisdiction, the translation and the statute
 terms one after another, where the service asks for the three at once, so the rows with
 them read about two model round trips slower than the service answers (its own latency is
-measured on the deployment, `eval/latency_bench.py`). Scores are not affected.
+measured on the deployment, `eval/latency_bench.py`). Scores are not affected. The
+"+ translation candidates" row also differs from the served one in the reranker's
+passage windows: it picks them from the question alone, the served one from every query
+it searched.
 
 Fixed windows are 400 tokens with a 60-token overlap, per-article chunks at most 500, so the
 two rows differ in size as well as in where they cut. The gold spans added by re-pooling
@@ -257,7 +260,9 @@ Overnight 2026-11-16).
 | scanned PDF (OCR) | 17 | 0.82 / 0.52 | 1.00 / 0.97 |
 | answer in a table | 10 | 0.80 / 0.50 | 0.90 / 0.81 |
 
-Every set and slice: `data/eval/results/retrieval-70docs/<set>/summary.md`.
+An item whose gold spans two file types or two answer languages is in no file-type or
+language row, so those rows do not add up to the set. Every set and slice:
+`data/eval/results/retrieval-70docs/<set>/summary.md`.
 
 ## Repository
 

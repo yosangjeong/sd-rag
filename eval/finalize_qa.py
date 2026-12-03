@@ -144,8 +144,10 @@ def field_prompt(prompt: str, field: str) -> str:
 
 
 def judge_generated(
-    llm, texts, item: Item, cands: list[dict], field: str = "labor"
+    llm, texts, item: Item, cands: list[dict], field: str = "labor", rule: str = ""
 ) -> tuple[list[Gold], dict]:
+    """rule: a sentence added to the judge's instructions (repool.py: the country rule
+    of a real question)."""
     new = [c for c in cands if not any(overlaps(c, g) for g in item.gold)]
     if not new:
         return [], {"n_candidates": 0}
@@ -155,7 +157,7 @@ def judge_generated(
         f"Reference answer: {item.meta.get('check_answer') or item.meta.get('answer')}\n\n"
         f"Candidates:\n\n{candidates_block(new)}"
     )
-    c = llm.complete(field_prompt(POOL_SYSTEM, field), user, max_tokens=1200)
+    c = llm.complete(field_prompt(POOL_SYSTEM, field) + rule, user, max_tokens=1200)
     out = parse_json(c.text)
     found = []
     for x in (out or {}).get("also", []) if isinstance(out, dict) else []:

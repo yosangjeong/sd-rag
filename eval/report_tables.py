@@ -120,6 +120,9 @@ def slices(folder: str) -> str:
             out.append(f"| {label} | {served[key]['n']} "
                        f"| {f2(hybrid[key]['span_hit@10'])} / {f2(hybrid[key]['span_mrr'])} "
                        f"| {f2(served[key]['span_hit@10'])} / {f2(served[key]['span_mrr'])} |")  # fmt: skip
+    out.append("")
+    out.append("An item whose gold spans two file types or two answer languages is in no "
+               "file-type or language row, so those rows do not add up to the set.")  # fmt: skip
     return "\n".join(out)
 
 
@@ -149,7 +152,7 @@ def final(gen: str, real: str, supp: str) -> list[tuple[str, str]]:
     return [
         ("Headline (hit@10 / MRR)", headline([("Generated and real together", both), ("Generated", gen),
                                                ("Real user questions (government FAQs)", real),
-                                               ("Supplement (scanned tables, US act + regulation pairs; looser overlap rule)", supp)])),
+                                               ("Supplement (scanned tables, US act + regulation pairs; looser exclusion)", supp)])),
         ("Ablation (generated and real together)", ablation(both)),
         ("By slice (generated and real together; hit@10 / MRR)", slices(both)),
         ("Agent mode", agent([(f"generated ({gen})", gen), (f"real ({real})", real)])),
