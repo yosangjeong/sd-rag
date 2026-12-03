@@ -38,6 +38,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -145,18 +146,43 @@ class _BodyTooLarge(Exception):
     pass
 
 
+def sign_in_error(headers: dict[str, str]) -> HTTPException | None:
+    """The 401 error for a request that is not signed in, or None if it is. The same
+    check as the endpoints' Depends(current_user), but run on the headers alone."""
+    try:
+        current_user(
+            headers.get("authorization"), headers.get("x-dev-user"), headers.get("x-dev-groups")
+        )
+    except HTTPException as e:
+        return e
+    return None
+
+
 class BodyLimit:
     """Answer 413 ("too large") to a request body over the limit, before it is read into
     memory or written to disk. The limit is `upload_limit` bytes for `upload_path` and
     `limit` bytes for every other path (`upload_limit` not given: `limit` everywhere).
     If the request states its size (Content-Length), it is refused at once. If it does
-    not (chunked upload), it is cut off as soon as it passes the limit."""
+    not (chunked upload), it is cut off as soon as it passes the limit.
 
-    def __init__(self, app, limit: int, upload_limit: int | None = None, upload_path: str = ""):
+    On `upload_path` the sign-in is checked first, with `sign_in` (a function that takes
+    the headers and returns an error or None). FastAPI reads a multipart body before it
+    runs Depends(current_user), so without this a request with no token could still
+    write up to `upload_limit` bytes to disk before its 401."""
+
+    def __init__(
+        self,
+        app,
+        limit: int,
+        upload_limit: int | None = None,
+        upload_path: str = "",
+        sign_in=None,
+    ):
         self.app = app
         self.other_limit = limit
         self.upload_limit = upload_limit
         self.upload_path = upload_path
+        self.sign_in = sign_in
 
     def limit_for(self, path: str) -> int:
         if self.upload_limit is not None and path == self.upload_path:
@@ -166,6 +192,14 @@ class BodyLimit:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        if self.sign_in is not None and scope["path"] == self.upload_path:
+            headers = {}
+            for name, value in scope["headers"]:
+                headers[name.decode("latin-1")] = value.decode("latin-1")
+            # in a thread: the first check fetches the user pool's keys over the network
+            error = await run_in_threadpool(self.sign_in, headers)
+            if error is not None:
+                return await self._answer(send, error.status_code, error.detail)
         limit = self.limit_for(scope["path"])
         length = dict(scope["headers"]).get(b"content-length", b"0")
         if length.isdigit() and int(length) > limit:
@@ -200,12 +234,17 @@ class BodyLimit:
 
     @staticmethod
     async def _refuse(send):
-        body = b'{"detail":"request too large"}'
+        await BodyLimit._answer(send, 413, "request too large")
+
+    @staticmethod
+    async def _answer(send, status: int, detail: str):
+        """Send a JSON error answer {"detail": ...}, as FastAPI's own errors look."""
+        body = json.dumps({"detail": detail}).encode()
         headers = [
             (b"content-type", b"application/json"),
             (b"content-length", str(len(body)).encode()),
         ]
-        await send({"type": "http.response.start", "status": 413, "headers": headers})
+        await send({"type": "http.response.start", "status": status, "headers": headers})
         await send({"type": "http.response.body", "body": body})
 
 
@@ -214,6 +253,7 @@ app.add_middleware(
     limit=MAX_OTHER_KB * 2**10,
     upload_limit=MAX_REQUEST_MB * 2**20,
     upload_path=UPLOAD_PATH,
+    sign_in=sign_in_error,
 )
 
 

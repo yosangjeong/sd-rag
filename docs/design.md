@@ -62,8 +62,9 @@ that bulk-indexes the corpus from S3 inside the VPC.
 
 **Upload path.** `POST /api/documents` takes 1 to 100 files a request, 50 MB each, 100
 files per user per 24 hours; a body over 1 GB is refused with 413 before it is spooled to
-disk (`BodyLimit`, from its Content-Length or as a chunked body arrives). Every other
-path takes at most 1 MB, because FastAPI reads a JSON body before it checks the sign-in. The page sends
+disk (`BodyLimit`, from its Content-Length or as a chunked body arrives). FastAPI reads a
+body before it checks the sign-in, so the upload path checks the token first (401 before
+any of the body is read), and every other path takes at most 1 MB. The page sends
 the files 10 to a request and goes on after a failed request, listing the unsent files.
 The API stores each file in S3 and enqueues it; a worker downloads it, first makes sure
 the index exists with the vector mapping (`retrieval/index.ensure_index`; minutes after a

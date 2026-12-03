@@ -416,6 +416,28 @@ def test_only_the_upload_path_takes_the_large_body_limit():
     assert main.MAX_OTHER_KB * 2**10 < main.MAX_REQUEST_MB * 2**20
 
 
+def test_an_upload_with_no_token_is_refused_before_its_body_is_read(api, monkeypatch):
+    c, _ = api
+    monkeypatch.setattr(main.settings, "auth_mode", "cognito")
+    sent = []
+
+    def pieces():  # records how much of the body the server took
+        yield b'--b\r\nContent-Disposition: form-data; name="files"; filename="a.pdf"\r\n\r\n'
+        for _ in range(50):
+            sent.append(1)
+            yield b"x" * 100
+
+    r = c.post(
+        "/api/documents",
+        content=pieces(),
+        headers={"content-type": "multipart/form-data; boundary=b"},
+    )
+    assert r.status_code == 401 and r.json() == {"detail": "sign-in required"}
+    assert sent == []  # not one piece of the file was read
+    # a question with no token still gets FastAPI's own 401
+    assert c.post("/api/chat", json={"message": "a"}).status_code == 401
+
+
 def test_a_file_that_fails_unexpectedly_leaves_no_copy_on_disk(api, monkeypatch, tmp_path):
     c, d = api
     monkeypatch.setattr(main.settings, "upload_dir", str(tmp_path))
