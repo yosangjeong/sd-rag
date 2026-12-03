@@ -1,0 +1,891 @@
+[
+ {
+  "qid": "cfpbf-001",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "Answer says 'No' citing 1024.41(a), but 1024.41(g) and its commentary require the servicer to evaluate a complete application and not move for/conduct a foreclosure sale; the key fact is missing and the 'No' misleads."
+ },
+ {
+  "qid": "cfpbf-002",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The three §1024.30(b) exemptions are stated; the extras are true (§1024.30(c)(2) principal-residence scope; §1024.5(b) business-purpose, temporary financing, vacant land)."
+ },
+ {
+  "qid": "cfpbf-005",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Gives the §1024.35(a) notice-of-error and §1024.36(a) information-request contents correctly; a qualified written request is one form of these, so not naming it is not a material omission."
+ },
+ {
+  "qid": "cfpbf-006",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Answer gives the 2605(f) actual damages and up to $2,000 for a pattern or practice, plus the 30+15-day limits, but omits costs and attorney's fees and the 7-day and pre-foreclosure limits of § 1024.35(e)(3); the judge's partial stands."
+ },
+ {
+  "qid": "cfpbf-008",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer gives 12 USC 2609(a)(2): monthly 1/12 of estimated annual charges plus a cushion not over 1/6, and the settlement limit of (a)(1); noting escrow covers taxes/insurance, not interest, is true."
+ },
+ {
+  "qid": "cfpbf-013",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "§1024.36(i) request/response is stated; the acknowledgment-form step is true (§1024.32(c): servicer may require a confirmed successor to execute an acknowledgment form before receiving notices)."
+ },
+ {
+  "qid": "cfpbf-017",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The extra deadlines are true: 42 U.S.C. §3610(a)(1)(A)(i) 'not later than one year' for a HUD complaint and §3613 two years for a civil action."
+ },
+ {
+  "qid": "cfpbf-018",
+  "v4_grade": "no_answer",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The reference itself says the regulation does not address renters; the answer says the same (servicer/borrower loss-mitigation rules only), which matches the reference and passage."
+ },
+ {
+  "qid": "dolf-001",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "§516.28(a)(3) ties the tip credit to 'the difference between $2.13 and the applicable minimum wage'; the answer repeats that but never says the employer must pay at least $2.13 cash, and leads with contractor (EO 13658) figures; kept, borderline."
+ },
+ {
+  "qid": "dolf-003",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Matches §214(b): 85% or $1.60 (whichever higher) in retail/service and higher education, 85% or $1.30 in agriculture; the judge's reason misreads the answer."
+ },
+ {
+  "qid": "dolf-004",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer states 29 USC 214(a): learners/apprentices may be employed under special certificates below the minimum wage subject to limits on time, number, proportion, and length of service (the reference's key fact); the 214(b) student rules are true extra detail."
+ },
+ {
+  "qid": "dolf-007",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "For breast-milk breaks 29 USC 218d(b) says unpaid unless otherwise required by law or not relieved of duty; the answer says 'No' but also says short rest periods must be paid, so the conclusion is inconsistent for general breaks and omits the 'otherwise required by law' condition."
+ },
+ {
+  "qid": "dolf-010",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Reference wrong/overbroad: the statute exempts employers with fewer than 50 employees only 'if such requirements would impose an undue hardship', so 'Yes, but ... unless undue hardship' matches the statute."
+ },
+ {
+  "qid": "dolf-016",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "The answer gives the §541.602(a) ready-willing-able rule but turns it into a 'No' to a question about a voluntary absence the rule does not address. It also skips the personal-absence deduction rule, so it only partly answers."
+ },
+ {
+  "qid": "dolf-017",
+  "v4_grade": "wrong",
+  "new_grade": "no_answer",
+  "changed": true,
+  "reason": "The answer says the documents do not address prospective pay reductions, which is a decline; also, the reference's 'No' is doubtful, because § 541.602 bars deductions for quality or quantity of work, not prospective salary changes, and the corpus has no text on economic downturns."
+ },
+ {
+  "qid": "dolf-018",
+  "v4_grade": "no_answer",
+  "new_grade": "no_answer",
+  "changed": false,
+  "reason": "The answer says the sources do not address furlough days; 785.17 (leave word where reachable = not working) was available. Declines."
+ },
+ {
+  "qid": "dolf-019",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "§216(b): liable for 'unpaid minimum wages, or ... overtime compensation ... and in an additional equal amount as liquidated damages' is stated; the rest is true extra detail."
+ },
+ {
+  "qid": "dolf-032",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "29 U.S.C. §657(c)(1) makes records available 'to the Secretary or the Secretary of Health and Human Services', and employee access in (c)(3) covers only exposure records. The answer's flat 'cannot stop you' is unsupported."
+ },
+ {
+  "qid": "dolf-036",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "29 USC 667(c)(2) sets only a floor ('at least as effective'), so states can be stricter; the answer says they may not impose higher penalties, contradicting this."
+ },
+ {
+  "qid": "efl-012",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "퇴직급여법 제19조② applies 제17조① (급여 종류는 연금 또는 일시금) to DC plans and 제20조⑥ allows transfer to an IRP; the answer says the documents do not cover DC benefit forms, contradicting the passage."
+ },
+ {
+  "qid": "efl-015",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Answer does not name Employment Security Act Art. 2 (no discrimination by 신체적 조건 in employment decisions) and cites a gender-discrimination remedy; kept the judge's partial."
+ },
+ {
+  "qid": "f0004",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer lists the five prohibited categories of the Dispatch Act Art. 5(3) (construction sites, port loading, seafarers, hazardous work, decree items) and the six decree items of Decree Art. 2(2) exactly; the extra categories are true statute text (Art. 5(3)1-4), so they do not lower the grade."
+ },
+ {
+  "qid": "f0012",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "29 USC 212(d): 'the Secretary may by regulation require employers to obtain from any employee proof of age'; the answer names the thing required (proof of age); who imposes the duty is not what the question asks. [Kept at partial: the re-reader marked it unsure; the stricter grade is used.]"
+ },
+ {
+  "qid": "f0013",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The five 이해관계인 match 시행령 제3조의2; the extra category is true: 상가건물 임대차보호법 제4조④ '임대차계약을 체결하려는 자는 임대인의 동의를 받아 관할 세무서장에게 제3항에 따른 정보제공을 요청할 수 있다' (outside the judge's passage)."
+ },
+ {
+  "qid": "f0029",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "Answer describes the Wage Claim Guarantee Fund Deliberation Committee, not the 임금체불정보심의위원회 of 시행규칙 제7조의2 (Vice Minister chair; 3 officials, 2 lawyers/labor attorneys, 2 professors, 3 others)."
+ },
+ {
+  "qid": "f0030",
+  "v4_grade": "wrong",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "Reference narrower: Art. 4-5(7) delegates the 'certification criteria' (인증기준) to the Ministry ordinance, and the enforcement rule says '법 제4조의5제7항에 따른 고용서비스 우수기관의 인증 및 재인증 기준은 ... 1. 전문 인력과 전산망 등의 시설ㆍ장비 2. 서비스 내용과 그 실적이 우수할 것' - exactly the answer's two criteria. [Kept at partial: the re-reader marked it unsure; the stricter grade is used.]"
+ },
+ {
+  "qid": "f0041",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "Annex 3 table splits row 가: 1) refusal to submit = 500만원, 2) false list = 800만원; the question asks about refusing, so 8,000,000 won is the false-list figure."
+ },
+ {
+  "qid": "f0042",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Gives the 14-day period the decree sets for 100kg-1ton ('30일(...100킬로그램 이상 1톤 미만인 경우에는 14일) 이내'); the starting point was not asked."
+ },
+ {
+  "qid": "f0050",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer gives the lien on 1-4 family residential property and all four (B)(i)-(iv) alternatives of 12 USC 2602(1); 'manufactured home' and the exclusions (business purpose, temporary financing, vacant land) are true detail from Reg X 12 CFR 1024.2/1024.5(b), and temporary financing is in fact covered as an exception."
+ },
+ {
+  "qid": "f0056",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "Art. 12 (광역 직업소개) states the condition (no suitable job/applicant within commuting area); the answer says the documents lack the rule and gives an unrelated foreign-worker provision. Kept wrong (could also be read as no_answer)."
+ },
+ {
+  "qid": "f0060",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "§100.146: report may be used 'solely to determine a penalty or remedy after the violation ... has been adjudicated or admitted' and only in that proceeding; the answer states this, and its qualified 'No' matches the privilege rule (§100.144-145), so there is no contradiction. [Kept at partial: the re-reader marked it unsure; the stricter grade is used.]"
+ },
+ {
+  "qid": "f0063",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "States 별표5 제3호 exactly ('월평균부당금액에 진료제한조치기간에 해당하는 개월수를 곱한 금액의 2배'); the other two rows are true extra detail."
+ },
+ {
+  "qid": "f0078",
+  "v4_grade": "wrong",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Reference narrower: 시행령 [별표 26] only lists the substances to be kept under the 허용기준, while the numeric limits are in 산업안전보건법 시행규칙 [별표 19] '유해인자별 노출 농도의 허용기준(제145조제1항 관련)', which lists 6가크롬, 납, 니켈 etc.; the answer names 산업안전보건법 and that 별표 19, consistent with the statute."
+ },
+ {
+  "qid": "f0082",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer states the key fact of Decree Art. 10 (continuous employment under 6 months before the start date); the other cases are extra detail and do not contradict the passage."
+ },
+ {
+  "qid": "f0089",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Key timing ('no later than the time of each referral', or loan application if lender requires a provider) is stated; the face-to-face/telephone/3-business-day rule is true statute text, 12 USC 2607(c)(4)(A)(ii) ('in the case of a referral made by telephone, within 3 business days'), which §1024.15(b) defers to."
+ },
+ {
+  "qid": "f0094",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Gives the 근로기준법 제44조① condition (직상 수급인의 귀책사유로 임금을 지급하지 못한 경우, and the 상위 수급인 when it caused that fault); the decree's list of 귀책사유 is elaboration, not a condition that changes the answer. [Kept at partial: the re-reader marked it unsure; the stricter grade is used.]"
+ },
+ {
+  "qid": "f0100",
+  "v4_grade": "wrong",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "The answer does state § 825.213(a): the employer may recover its share of premiums if the employee fails to return, except for serious-health or other beyond-control reasons, but opens with '아니요' (reading the question as the employee getting money back) and omits the 100 percent recovery of § 825.213(a)(3); a yes/no conclusion at odds with the reference's reading, so partial rather than wrong."
+ },
+ {
+  "qid": "f0106",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer gives the full seven-item list of Decree Art. 28(5) (교육지침) plus the true 실무교육 content of Art. 28(1)1; extra true detail on an ambiguous question does not lower the grade."
+ },
+ {
+  "qid": "f0113",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "The definition lists (a)(1) purchasing, constructing, improving, repairing or maintaining a dwelling and (a)(2) secured loans, plus (b) selling/brokering/appraising; the answer gives only purchase and secured loans."
+ },
+ {
+  "qid": "f0117",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The denominator content matches 시행령 제5조①2호 (소정근로시간 수 + 유급으로 처리되는 시간 수); only the label ('통상임금 산정 기준시간 수') differs, which is wording, not content."
+ },
+ {
+  "qid": "f0119",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Key fact (국토교통부장관, 연 1회 이상 지가변동률 조사) is stated; the added 시·도지사 개황조사 분기 1회 이상 / 지역별조사 매월 1회 이상 is true, from 부동산거래신고법 시행규칙 제20조, so the judge's 'not in passage' penalty is not justified."
+ },
+ {
+  "qid": "f0121",
+  "v4_grade": "wrong",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "Art. 10(3) is the reason the reference gives (the law requires it); the answer does state that obligation from the provision ('절차적 의무 규정') but frames it as the documents not giving a reason, so not wrong, but not a clean answer either."
+ },
+ {
+  "qid": "f0124",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "§1024.15(d) 'retained for 5 years after the date of execution' (and §1024.14(h) five years) is stated; the 3-year average-charge rule is true (§1024.7/8 text: 'retain all documentation used to calculate the average charge ... for at least 3 years'), so extra true detail."
+ },
+ {
+  "qid": "f0127",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Conclusion right, but it adds a false condition ('소유자가 해당 주택에 실제로 거주하고 있어야') that §100.10(c)(1) does not set for rentals, and says '3채 이상' where the rule is 'more than three'."
+ },
+ {
+  "qid": "f0129",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "Reference reads 'daily' as 수시간병급여 ([별표 7] items 3-4: Grade 2 nervous/mental/organ disability, or Grade 1, needing care 수시로); the answer gives 상시간병급여 (items 1-2, 'constant' care), a different category."
+ },
+ {
+  "qid": "f0131",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer says the person must apply for recognition of eligibility and have the head of the employment security agency recognize the requirements are met (Art. 43(1), via the Art. 42(2) unemployment report); omitting the article numbers 40(1)1-3,5,6 is not a material omission."
+ },
+ {
+  "qid": "f0136",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Both exemptions of 12 USC 2606 (business/commercial/agricultural; government) are given; the added ones are true per 12 CFR 1024.5(b)(3)-(7) (temporary financing incl. bridge loans, vacant land, assumption without approval, secondary market)."
+ },
+ {
+  "qid": "f0142",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Reference wrong: its gold (근로기준법 시행규칙 별표2) is a pregnancy work ban, not training; the answer's item 1 is the actual 특별교육 target, 산업안전보건법 시행규칙 별표5 제12호 '목재가공용 기계...를 5대 이상 보유한 사업장에서 해당 기계로 하는 작업'. [Kept at partial: the re-reader marked it unsure; the stricter grade is used.]"
+ },
+ {
+  "qid": "f0147",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "24 CFR 100.5(a) lists 'sale, rental, or advertising of dwellings, ... brokerage services, ... residential real estate-related transactions'; the answer omits advertising, one item of the requested list."
+ },
+ {
+  "qid": "f0160",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer gives exactly Rule Art. 4(2) (단독 서명·날인, 판결문 등 입증서류, 단독신고사유서) and Art. 4(3) (부동산거래계약 해제등 확인서); the added housing-lease procedure is extra detail, not a contradiction."
+ },
+ {
+  "qid": "f0162",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Fixed-term decree 제5조의2 items 1-3 are stated correctly, but other decrees (e.g., 파견법 시행령, 근로기준법 시행령 제59조의2) give the power to '고용노동부장관 ... 또는 노동위원회', and the answer attributes Minister-only tasks (dispatch licensing, employment-insurance benefits) to the Labor Commission, which is not accurate; keep partial."
+ },
+ {
+  "qid": "f0164",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The answer states the content of 법 제27조의3①3호 ('지정받은 업무범위를 벗어나 업무를 한 경우') and 4호 ('선량한 관리자의 주의를 다하지 아니하거나 업무처리 절차를 위배한 경우'), which 시행규칙 제18조의3 3호 ties to 6개월 이내 업무정지."
+ },
+ {
+  "qid": "f0169",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer covers 근로기준법 제100조 standards (구조·설비, 장소, 주거환경, 면적) and the 제100조의2 maintenance duty as implemented by 시행령 제58조의2 (잠금장치, 수납공간 for 사생활 보호) and the 감염병 소독 measure (건강 유지); the key duty is present."
+ },
+ {
+  "qid": "f0170",
+  "v4_grade": "wrong",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Reference narrower: the question asks for one dispute the committee can mediate, and the Act Art. 20(2)1 lists '차임 또는 보증금의 증감에 관한 분쟁' (Decree Art. 10 itself says it covers Art. 20(2)6, i.e., items beyond 1-5)."
+ },
+ {
+  "qid": "f0174",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Judge error: 제4조① items 1-8 incl. '8. 신청인의 성명과 주민등록번호 앞 6자리' are all in the answer (reference omitted item 8); the commercial-lease list is extra."
+ },
+ {
+  "qid": "f0178",
+  "v4_grade": "wrong",
+  "new_grade": "no_answer",
+  "changed": true,
+  "reason": "It opens 'The provided documents do not state...' and never gives the 시행령 제16조의19 제2호 items; it is a decline (the judge's 'wrong' also fits, both not correct)."
+ },
+ {
+  "qid": "f0182",
+  "v4_grade": "wrong",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "Answer's conditions are statute-consistent (§ 825.212(a)(1) coverage obligation ceases if premium is more than 30 days late with 15-day written notice; § 825.209(f) ceases on layoff, notice of intent not to return, failure to return), but it frames the answer as 'Yes' without the general rule that coverage must be maintained (§ 825.209(c)) and omits the duty to restore coverage on return (§ 825.212(c)), which is the reference's key fact."
+ },
+ {
+  "qid": "f0191",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The question asks for one required item ('중 하나'); the answer gives the first item of 42 USC 3616a (description of activities with estimated costs and schedule), which is the gold quote."
+ },
+ {
+  "qid": "f0194",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "법 제6조의5① deems the move-in report a lease report; the added duty is true: 시행규칙 제6조의6 says the tenant 'must submit 주택 임대차 계약서 또는 임대차 신고서' in that case."
+ },
+ {
+  "qid": "f0203",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Reference wrong: it lists the employer's 대위 신청 documents (제121조의2); the father's own claim follows 제121조① (form, 확인서, 통상임금 자료, 진단서 with 유산·사산한 날) and ② (relationship checked via 행정정보 공동이용, document only if he does not consent), which the answer states."
+ },
+ {
+  "qid": "f0206",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer gives 최저 보상기준 금액 × 80/100 × 86/90 for the 61-year-old (산재보험법 [별표 1] 제3호), the formula asked; the other two rows (66/70, 86/90 of 1일당 휴업급여) are true detail from 제1호·제2호 and do not lower the grade."
+ },
+ {
+  "qid": "f0223",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer states the gold fact (Decree Art. 1-10: 고용노동부 소속 공무원 중에서 위원회의 위원장이 임명) first; the other committees' secretaries are extra detail on an underspecified question."
+ },
+ {
+  "qid": "f0225",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The question asks only the procedure before provision; 제23조의3② '제공하기 전에 ... 해당 사업주에게 그 사실을 미리 알려야' is stated. The after-provision notice is outside the question (reference broader)."
+ },
+ {
+  "qid": "f0226",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "§516.31: the handbook 'shall be returned to the employer. The employer shall then preserve this handbook for at least two years and make it available for inspection'; the answer gives exactly the employer's duties."
+ },
+ {
+  "qid": "f0235",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer includes all 시행규칙 제19조① items (소재지·단지명·동명·호명, 면적 및 공시가격, 그 밖에 필요한 사항); the extra items are the 보고서 contents of 제19조② (분포현황, 변동률 etc.), true detail."
+ },
+ {
+  "qid": "f0239",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer gives exactly the Annex 1 row 'Articles 54, 55(1), 63'; the added Fixed-Term Act provisions are extra (the article labels are loose, e.g. Art. 63 is not 'flexible hours', but the asked-for article list is right)."
+ },
+ {
+  "qid": "f0244",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "§1024.39(b)(1) requires notice by day 45 'and again no later than 45 days after each payment due date so long as the borrower remains delinquent', capped at once per 180 days; the answer recasts this as a 180-day cycle without the per-due-date rule."
+ },
+ {
+  "qid": "f0245",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "The decree (제18조②) sets '신고 접수일부터 10일 이내'; the answer instead gives 'without delay' for harassment investigations, a different provision and a different key fact."
+ },
+ {
+  "qid": "f0250",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "영 제7조의2 제2호 names a 법무사 with 5+ years; the answer says 공인중개사."
+ },
+ {
+  "qid": "f0254",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "29 USC 662(a) says an order may require steps to avoid, correct or remove the imminent danger and prohibit presence of individuals; the answer says the documents do not specify this and gives the general duty clause instead."
+ },
+ {
+  "qid": "f0258",
+  "v4_grade": "wrong",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Reference wrong: the 'no court shall have jurisdiction ... to order the payment' proviso was replaced in 1961 (Amendments note); current §217 lets courts restrain 'any withholding of payment of minimum wages or overtime compensation found by the court to be due', and §216(c) gives liquidated damages in the Secretary's suit, as the answer says."
+ },
+ {
+  "qid": "f0264",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Rule right (제69조④ 상병보상연금을 지급하지 아니한다), but the exception is misstated: the law deems '재요양을 시작한 때부터 2년이 지난 것으로 보아' pays, not 'paid from the start of the re-treatment period'."
+ },
+ {
+  "qid": "f0273",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer gives 법 제21조③ (지번, 비주거용 부동산가격) plus 영 제57조 '용도 및 면적' for 개별부동산; omitting the catch-all '그 밖에 필요한 사항' is not material and the 표준·집합부동산 items are true extra detail."
+ },
+ {
+  "qid": "f0292",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer says yes, matching Act Art. 25-2(1)1의4 (false report of deposit/rent in a housing lease); the reward conditions are decree detail and do not contradict the passage."
+ },
+ {
+  "qid": "f0294",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "The task itself is under '법 제19조의2 및 제19조의3' (시행령 제21조의2 item 3); 제21조의2 only authorises processing personal data for that task, so naming it alone misses the key law article."
+ },
+ {
+  "qid": "f0296",
+  "v4_grade": "unparsed",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Judge output unparsed; the answer's 200만원-750만원 matches 시행령 별표3 row '정당한 이유 없는 전직, 감봉에 대한 구제명령을 이행하지 않은 자'. (강등 could arguably be '그 밖의 징벌', 100만-750만원, but the reference reads it as 전직.)"
+ },
+ {
+  "qid": "f0311",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Judge wrong: the thresholds the judge called unsupported are in the gold decree text ('직업성 질병자가 연간 2명 이상', '법 제56조제1항제2호에 따른 산업재해가 최근 1년 이내에 2회 이상'); the answer lists all of 법 제49조① items 1, 2, 3, 3의2 and 4."
+ },
+ {
+  "qid": "f0316",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "Decree Art. 5(2) sets the deadline (퇴직한 날의 다음 날부터 1년 이내); the answer gives other periods (eligibility window, 14-day decision, severance payment) and never states it."
+ },
+ {
+  "qid": "f0324",
+  "v4_grade": "no_answer",
+  "new_grade": "no_answer",
+  "changed": false,
+  "reason": "The answer says the documents do not contain the June column data."
+ },
+ {
+  "qid": "f0326",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Both statements are true: 법 제50조②1호 imposes 100만원 이하 과태료 on whoever violates 제35조 (폐업신고), and 제36조④ (시행 2026.12.10) allows 직권 말소, which the answer dates correctly."
+ },
+ {
+  "qid": "f0332",
+  "v4_grade": "no_answer",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "Reference wrong: the gold row '제2손가락관절(끝쪽 손가락뼈마디관절) | 둘째 손가락 | 펴기 굽히기 | 0 70' is in 시행규칙 [별표 4], the average range of motion in degrees, not a 70% disability rating; the answer rightly says no percentage is given and quotes the actual criterion (complete rigidity or >3/4 restriction). [Kept at partial: the re-reader marked it unsure; the stricter grade is used.]"
+ },
+ {
+  "qid": "f0335",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer lists the two Rule Art. 9(2) documents and says they are attached to the 허가신청서, so the application form (Art. 9(1)) is named too; nothing is missing."
+ },
+ {
+  "qid": "f0339",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "§825.603(b) (gold: only the time until ready to return counts; extra required leave is not FMLA leave) is stated; the §825.602 near-term-end rules are true extra detail. Omits §825.603(a) on intermittent leave, which the gold does not cover. [Kept at partial: the re-reader marked it unsure; the stricter grade is used.]"
+ },
+ {
+  "qid": "f0341",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "All four items are in 시행령 제18조, including '4. 그 밖에 제1호부터 제3호까지의 규정에 준하는 사유가 있는 경우'; the judge called a passage item extra."
+ },
+ {
+  "qid": "f0343",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Reference wrong in framing: 직업안정법 시행령 제18조③ obliges the 특별자치도지사·시장·군수·구청장 to comply 'with the request under ②', which is a request for cooperation on 지도·감독, not a request to set up an office; the answer states exactly that obligation ('특별한 사유가 없는 한 이에 응해야'). [Kept at partial: the re-reader marked it unsure; the stricter grade is used.]"
+ },
+ {
+  "qid": "f0345",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "Reference wrong too (the gold item '엄지손가락과 둘째 손가락을 제대로 못 쓰게 된 사람...' sits under 제8급 item 4 in Annex 6); but the answer gives the wording of 제10급 items 9-10, not 제9급 items 10-11 ('엄지손가락을 잃은 사람...', '엄지손가락을 포함하여 2개의 손가락을 제대로 못 쓰게 된 사람')."
+ },
+ {
+  "qid": "f0360",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "All 25 items of 별표 2 are listed; doctoral degree and 기술사 are true: 시행령 제3조①1호·2호 (박사 학위, 국가기술자격법 기술사) alongside 3호 별표 2. Reference lists only the first 12."
+ },
+ {
+  "qid": "f0372",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Items 4-5 are 법 제16조③4·5호, and the sixth is the decree's 6호 people: 시행령 제25조 '세무사ㆍ주택관리사ㆍ건축사로...'; nothing contradicts the statute."
+ },
+ {
+  "qid": "f0375",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Judge wrong: 노조법 제29조의2② (bargain sincerely with all unions, no discrimination) applies only '제1항 단서에 해당하는 경우' (employer agrees to skip 교섭창구 단일화); the answer gives the general single-channel procedure and that exception correctly, so the reference is narrower."
+ },
+ {
+  "qid": "f0385",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Art. 7-2(5) has two cases: deduct for 7(1)1-3, no payment for 7(1)4-5; the answer gives only the deduction case (with wrong subparagraphs 1-2) and opens with an unsupported '아니요'."
+ },
+ {
+  "qid": "f0395",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "제31조 단서: no fine if the company '상당한 주의와 감독을 게을리하지 아니한 경우'; the answer says the company is fined without this condition, which changes the answer."
+ },
+ {
+  "qid": "f0399",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "§785.48(a) exempts only employees who 'voluntarily come in before their regular starting time'; the answer drops 'voluntarily', a condition that changes the answer if early arrival is required."
+ },
+ {
+  "qid": "f0407",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The question asks for 토지 관련 정보 (gold is 시행규칙 제16조② 제2호); the answer gives 소재지·지번·지목·면적·용도지역·이용현황, 공작물, and 소유자 외 권리; the owner's name and address is not land information."
+ },
+ {
+  "qid": "f0412",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Judge wrong: the answer's end points are 29 CFR 825.209(f) (intent not to return, failure to return/exhaustion, employment would have ended), 825.212(a) (premium more than 30 days late, 15-day notice) and 825.209(g) (key employee) - all statute text, covering the three reference conditions."
+ },
+ {
+  "qid": "f0416",
+  "v4_grade": "wrong",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Question asks for one case ('중 하나'); 제33조② 2호 '국민기초생활 보장법 ... 수급자' is one listed case."
+ },
+ {
+  "qid": "f0430",
+  "v4_grade": "wrong",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "It does give the mapping (W017 = sign 210, 별표6 비고 table) but frames it as 'not specified in the provided documents', so the conclusion contradicts its own content."
+ },
+ {
+  "qid": "f0437",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Answer follows Reg X § 1024.2's 15-item list plus statute items, but omits 'property surveys' and 'pest and fungus inspections' named in 12 USC 2602(3), items of the requested list; the judge's grade stands (its 'not in statute' remark is wrong, the Reg X items are true)."
+ },
+ {
+  "qid": "f0447",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer gives the 20% condition of 825.601 for instructional employees with foreseeable intermittent leave; the added general rule is true statute text (825.204(a) transfer for foreseeable intermittent/reduced leave)."
+ },
+ {
+  "qid": "f0465",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "§541.304(d): salary requirements 'do not apply' to law/medicine interns and residents; the answer says interns are not exempt."
+ },
+ {
+  "qid": "f0469",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "§785.3: 'will remain in effect until they are rescinded, modified or withdrawn'; the answer gives this key fact, and the when-and-if sentence is detail."
+ },
+ {
+  "qid": "f0486",
+  "v4_grade": "no_answer",
+  "new_grade": "no_answer",
+  "changed": false,
+  "reason": "Answer says the documents do not answer; 최저임금법 제15조④ says the 부위원장 acts for the chair."
+ },
+ {
+  "qid": "f0497",
+  "v4_grade": "wrong",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "Question can be read two ways: the reference uses Rule Art. 51(2)2다 (대체인력 지원, 복직 후 1개월); the answer gives Art. 51(2)1가·나 (육아휴직 지원금: every 3 months, rest 6 months after leave ends) correctly but opens by saying the documents do not cover it."
+ },
+ {
+  "qid": "f0500",
+  "v4_grade": "wrong",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Question asks for one case; 제16조⑥1호 '근로자인 명예감독관이 퇴직 등의 사유로 ... 근로자 지위를 상실한 경우' is a listed case."
+ },
+ {
+  "qid": "f0503",
+  "v4_grade": "wrong",
+  "new_grade": "no_answer",
+  "changed": true,
+  "reason": "Declines ('The provided documents do not state...') although 시행령 별표7 gives 6 for 151-180 workplaces / 10,001-12,000 workers; a decline (judge's 'wrong' also fits)."
+ },
+ {
+  "qid": "f0517",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Reference wrong: the gold 'need not comply ... until at least 25 percent of the units are occupied' is 24 CFR 100.305(d), the 80-percent occupancy rule for housing for persons 55 or older, not a disability requirement; the answer states it with the right scope and adds the 1991 design-and-construction date."
+ },
+ {
+  "qid": "f0523",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Act Art. 118(2) sets 100만원 이하 과태료 for an insured person's false report; the answer gives true Art. 116 fines for fraudulent receipt and employer fines but not this one. Kept partial (the '벌금' reading is answered)."
+ },
+ {
+  "qid": "f0546",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The general 'such sums as may be necessary to carry out this chapter' authorisation is stated; extra grant items are true (29 USC 672: federal share not to exceed 90 per centum / 50 per centum)."
+ },
+ {
+  "qid": "f0559",
+  "v4_grade": "wrong",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "The answer gives only a criminal penalty, and 산안법 제169조 6호 (3년/3천만원) covers only a 위탁받은 자 who performs 안전검사 '거짓이나 그 밖의 부정한 방법으로', not anyone who falsifies documents. It also misses the administrative sanction for an inspection agency in 시행규칙 별표26 (지정취소 on a first violation)."
+ },
+ {
+  "qid": "f0563",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "29 CFR 778.329: two rates (1/35 of salary in the short week, 1/40 in the longer week) and time and one-half 'the rate applicable in the particular workweek' for hours over 40; the question asks only about the longer week, which the answer gets right."
+ },
+ {
+  "qid": "f0570",
+  "v4_grade": "wrong",
+  "new_grade": "no_answer",
+  "changed": true,
+  "reason": "The answer says the amount 'cannot be determined from the provided sources' (claiming no December row) - a decline; the table row '| Dec | 100 | 700 | 200 |...' shows 200."
+ },
+ {
+  "qid": "f0576",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Reference narrower: 근로기준법 시행령 제20조 lists 성별, 주소, 종사 업무, 고용·갱신 연월일·계약기간, 해고·퇴직·사망 연월일과 사유 — exactly the answer's items; form 별지 제16호서식 is also correct."
+ },
+ {
+  "qid": "f0580",
+  "v4_grade": "wrong",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "The question asks for one case; 법 제10조의5 2호 '국유재산 또는 공유재산인 경우' is one of the listed exclusions."
+ },
+ {
+  "qid": "f0581",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer gives the transfer date in the notice, the date the new servicer begins accepting payments (§ 1024.33(b)(4)); that is the same fact as the model form's 'payments due on or after [DATE]'."
+ },
+ {
+  "qid": "f0600",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Answer states the key fact of Decree Art. 7 (고충처리위원에게 구두 또는 서면으로 신고) first; the other laws' procedures are extra true detail."
+ },
+ {
+  "qid": "f0611",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "§785.31: voluntary attendance at an employer program corresponding to bona fide institution courses outside working hours is not hours worked 'even if ... directly related to his job, or paid for by the employer'; job-relatedness is not a condition, so the judge's omission is not one."
+ },
+ {
+  "qid": "f0634",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "§2601(b) lists four purposes (advance disclosure, kickback elimination, escrow reduction, recordkeeping reform); the answer gives two of them, and not the findings in (a) that the reference uses."
+ },
+ {
+  "qid": "hudf-003",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Reference narrower: the design and construction rules of 42 USC 3604(f)(3)(C) apply to 'covered multifamily dwellings' (4+ units), so detached single-family homes are not covered; the answer says this and also names the 3603(b) single-family exemption."
+ },
+ {
+  "qid": "hudf-004",
+  "v4_grade": "wrong",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "The answer gives the §100.201 definition correctly (4+ units with elevator, or ground-floor units in other 4+ unit buildings) and says the requirements apply only to covered dwellings first occupied after March 13, 1991, so it does not misstate the law, but it gives no conclusion for townhouses and opens with a 'documents do not state'; wrong to partial."
+ },
+ {
+  "qid": "hudf-012",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "Says file a written complaint with the Secretary (§3610(a)(1)(A)(ii)), but leaves out the 'not later than one year' limit and opens with a partial decline."
+ },
+ {
+  "qid": "s0005",
+  "v4_grade": "wrong",
+  "new_grade": "wrong",
+  "changed": false,
+  "reason": "남녀고용평등법 시행령 [별표] item 저 sets 200만원 for refusing a 제31조① report; the answer gives only the statutory cap '300만원 이하' (법 제39조④), so the asked amount is missing."
+ },
+ {
+  "qid": "s0006",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Annex 2 사목 sets 500만원 for leaking secrets learned in a harassment investigation; Act Art. 14(7) does say '피해근로자등의 의사에 반하여 다른 사람에게 누설하여서는 아니 된다', so the added condition is statute text."
+ },
+ {
+  "qid": "s0009",
+  "v4_grade": "partial",
+  "new_grade": "partial",
+  "changed": false,
+  "reason": "별표 row 어 (제출요구 불이행) is 200/400/500만원, max 500만원, and the answer gives 500만원 for it, but its headline says the documents do not answer; kept."
+ },
+ {
+  "qid": "s0010",
+  "v4_grade": "wrong",
+  "new_grade": "partial",
+  "changed": true,
+  "reason": "It says the answer cannot be found yet states the 1천만원 in the 1차 column of row 가.1) of the 시행령 별표; its own conclusion contradicts its content."
+ },
+ {
+  "qid": "s0016",
+  "v4_grade": "wrong",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Judge's passage lacked Part 516: the answer reproduces 29 CFR 516.2(a) items (name, address, birth date if under 19, sex/occupation, workweek start, regular rate, hours, straight-time and overtime pay, additions/deductions, total wages, pay date), which is what the reference points to."
+ },
+ {
+  "qid": "s0019",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Judge wrong: 29 CFR 778.418(a)(4) does require 'compensation paid for the overtime hours is at least equal to pay at one and one-half times the applicable minimum rate', and 778.418(b) requires the piece rate to yield at least the minimum wage - both as the answer says."
+ },
+ {
+  "qid": "s0021",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Judge misread: 별표 1 item 3 '직영 시에는 경비원인건비, 의류비 등 경비에 직접 든 비용(임대인이 직접 업무를 수행하는 경우 그에 상응하는 노무비를 포함한다)' — the lessor doing the work is the 직영 case, so both the direct costs and the corresponding labour cost are includable."
+ },
+ {
+  "qid": "s0032",
+  "v4_grade": "partial",
+  "new_grade": "correct",
+  "changed": true,
+  "reason": "Gives §203(k) 'any sale, exchange, contract to sell, consignment for sale, shipment for sale, or other disposition'; the §541.501 additions are true detail."
+ }
+]
