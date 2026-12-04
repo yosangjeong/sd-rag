@@ -12,6 +12,21 @@ const PRESETS = {
   request: "요청 ID 하나의 전체 흐름",
 };
 
+// CloudWatch Logs Insights gives @timestamp in UTC without a zone ("2026-12-04 02:18:27.059"):
+// shown in the viewer's own time zone, so a log line can be matched with the clock on the wall
+const TIME = "@timestamp";
+const header = (c) => (c === TIME ? "시각 (현지)" : c);
+function cell(c, v) {
+  if (c === TIME && typeof v === "string") {
+    const t = new Date(v.replace(" ", "T") + "Z");
+    if (!Number.isNaN(t.getTime())) {
+      const p = (n) => String(n).padStart(2, "0");
+      return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`;
+    }
+  }
+  return typeof v === "object" ? JSON.stringify(v) : String(v ?? "");
+}
+
 export default function Logs() {
   const [preset, setPreset] = useState("recent");
   const [minutes, setMinutes] = useState(60);
@@ -48,10 +63,10 @@ export default function Logs() {
       {rows && (
         <div className="tablewrap">
           <table>
-            <thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+            <thead><tr>{cols.map((c) => <th key={c}>{header(c)}</th>)}</tr></thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={i}>{cols.map((c) => <td key={c}>{typeof r[c] === "object" ? JSON.stringify(r[c]) : String(r[c] ?? "")}</td>)}</tr>
+                <tr key={i}>{cols.map((c) => <td key={c}>{cell(c, r[c])}</td>)}</tr>
               ))}
             </tbody>
           </table>
