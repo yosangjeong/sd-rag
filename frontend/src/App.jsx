@@ -17,7 +17,7 @@ const EXAMPLES = [
   "수습 기간에도 해고 예고를 해야 하나요?",
   "난임치료휴가는 며칠까지 유급인가요?",
   "전세 계약이 끝났는데 보증금을 못 받으면 어떻게 하나요?",
-  "How much notice must an employer give before a mass layoff?",
+  "How many weeks of leave can an employee take under the FMLA?",
   "미국에서 집주인이 아이가 있다는 이유로 임대를 거절해도 되나요?",
 ];
 
