@@ -653,7 +653,9 @@ limitation (design.md).
 
 ### Reranker (`retrieval/rerank.py`)
 
-- **Reranker**: GLM-4.7 listwise over the candidates, MRR 0.53 -> 0.80 on hybrid.
+- **Reranker**: GLM-4.7 listwise over the candidates, MRR 0.54 -> 0.81 on hybrid
+  (`labor_gen_dev2`, the stored summary; 0.53 -> 0.80 when first measured on 2026-11-12,
+  before the later re-pooling and re-runs); 0.50 -> 0.82 on the test sets (README).
   gpt-oss-120b was tried and returned no ranking within 400 output tokens (its
   reasoning used them), so its order fell back to the first stage's. Bedrock's
   rerank models are not offered in ap-southeast-2.
