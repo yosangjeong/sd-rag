@@ -180,6 +180,7 @@ trail of searches and source views (who, which document). Queries for evaluators
 | Evaluation | generated + pooled gold, real-question parts; the untouched test sets scored once (12/3), 25 of their answers checked by hand | larger human-labeled set, regular re-judging |
 | Reranker / answers | general LLM (GLM-4.7) | a dedicated reranker model if offered in-Region |
 | Uploads | deleted after 30 days in S3; chunks stay until removed | per-document delete, retention policy |
+| Conversations | no delete: kept in DynamoDB with no expiry; the questions are also in the service logs (kept 2 weeks) and the evaluators' log view | a delete per conversation checked against its owner, a retention period, and log lines that hold no question text past it |
 | Cost tracking | tokens in logs, list prices | Bedrock invocation logs and cost allocation tags |
 | English tables | CFR tables without row rules are read again by text alignment (68% of cells exact vs the XML, from 5%) | a layout model for borderless tables |
 | Statute versions | amended articles not yet in force are labelled at parse time and the version in force is chosen by today's date when answering | a statute API with point-in-time versions (law.go.kr OpenAPI), so the corpus follows amendments without re-downloading |
