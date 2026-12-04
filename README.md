@@ -67,7 +67,8 @@ question -> which country's law (KR / US / none): the other country's statutes a
             each list's own top 5; decree / rule articles citing the law articles found;
             the question in statute terms; definition articles
          -> LLM rerank -> answer with [n] citations
-         -> every period, ratio and amount checked against the cited sources (rewritten if not)
+         -> every period, ratio and amount with a unit checked against the cited sources
+            (rewritten if one is not there)
          (or: an agent chooses keyword / vector / filtered searches itself)
 ```
 
@@ -106,14 +107,15 @@ sections no other set answers from (`docs/decisions.md`, "A fresh test set").
 
 ## Results
 
-Every retrieval and answer number below is from the untouched test sets, scored once on
+The retrieval and answer tables below are from the untouched test sets, scored once on
 2026-12-03 with the code at `52998c6` (the service runs the same code: the commits after
 it changed results, docs, one code comment and two bits of page text, an English example
 question and the log view's time zone): `mixed_gen_test` 396 + `mixed_real_test` 79 (+ 21
 unanswerable), the supplement's 19 reported apart. The tables are printed from the stored
 summaries by `eval/report_tables.py`; the development record (the former test sets, now
 `_dev2`) by `report_tables.py --dev`, discussed in `docs/decisions.md`. The unseen,
-look-alike, one-file and deployment numbers keep their own sets.
+look-alike, one-file and deployment numbers keep their own sets, named where they are
+given.
 
 ### Retrieval
 
@@ -262,6 +264,143 @@ trusted, and every choice behind these numbers: `docs/decisions.md`.
   one chunk differently, its OCR run again rather than read from the cache. Earlier runs
   (53 files locally in 154 s; 7 of 70 failed on a busy search node before retries and a
   second worker) are in `data/eval/results/upload/upload.md`.
+
+## Development record (the former test sets)
+
+The tables before the test sets, kept with what was learned from them (`docs/decisions.md`
+holds each decision with this evidence). Their sets were read and their errors analysed
+after each measurement, so they are not held-out numbers; `eval/report_tables.py --dev`
+prints the retrieval tables from their summaries. The "test" in these rows means the
+former test sets, renamed `_dev2` on 2026-11-29.
+
+### Retrieval
+
+hit@10 / MRR of the served system against plain hybrid search (gold spans pooled from
+every reported system's top 5, TREC-style, `eval/repool.py`):
+
+| Set | Questions | Served | Hybrid (BM25 + vectors) |
+|---|---|---|---|
+| Labor, generated (test) | 338 | **0.96 / 0.90** | 0.78 / 0.54 |
+| Labor, real user questions (government FAQs) | 137 | **0.98 / 0.90** | 0.89 / 0.60 |
+| Real estate, generated (test) | 82 | **0.99 / 0.94** | 0.85 / 0.58 |
+| Real estate, real user questions | 83 | **0.95 / 0.93** (agent mode 0.99 / 0.93) | 0.76 / 0.52 |
+
+("test" in these rows: the former test sets `labor_gen_dev2`, `realestate_gen_dev2`.)
+
+On 97 real questions collected on 11-14 (`mixed_real_dev2`: easylaw topics no other set
+used then, the HUD/DOJ accommodations statement), the closest to held-out before the test
+sets: on the 33 the corpus answers, hit@10 0.91, MRR 0.81, against hybrid 0.73 / 0.53; of
+the 64 it cannot answer, 78% were declined. It is not clean: it was used twice (the second
+time to reject doc2query), 5 of its questions were re-run after the 11/27 OCR clean-up,
+retrieval changed after it (11-16 to 11-28), and 11 of its 33 answerable questions have a gold span that
+overlaps another set item's gold or also span: 1 with a tuning set (`labor_real_dev`), 10
+with the former test sets (mostly `realestate_real_dev2`); served 1.00 / 0.94 on those 11,
+0.86 / 0.75 on the other 22.
+
+### Answers
+
+Automatic judge, a lower bound; answer version v11 of 11-14, before the later
+answer-prompt changes (scope rule, dates and digits, yes/no); labor: a fixed sample of 100
+of `labor_gen_dev2` plus its 27 unanswerable questions, real estate: all 82 of
+`realestate_gen_dev2` plus its 30; the later changes v12-v18 were checked on 50 labor items
+and the 27 to save cost, so real estate was last measured at v11. 87% correct on labor,
+89% on real estate (judge v3, which also reads the cited sources; the stricter v2 gave
+78% / 77%); 96% / 98% cite the gold passage; questions the corpus cannot answer declined
+67% / 90%. On the 27 unanswerable labor questions, answers citing the other country's law
+went from 9 (v3) to 0 with the country filter (v6; the test-set run did not count this).
+By slice (judge v3, `data/eval/results/answers/v11-final/slices.md`):
+Korean questions 90% / 90% (labor / real estate), English 84% / 88%; by file type the
+lowest is labor scans, 74% (23 questions).
+
+### Ablations
+
+`labor_gen_dev2` (338 generated questions, choices made on dev; pooled gold), retrieval
+only; the same systems on `realestate_gen_dev2` are in its `summary.md` (served
+0.99 / 0.94, hybrid 0.85 / 0.58). Latency p50 and LLM cost per query (query embeddings,
+about $0.00001, not counted):
+
+| Chunking | Search | hit@1 | hit@10 | MRR | nDCG@10 | p50 | $/query |
+|---|---|---|---|---|---|---|---|
+| fixed windows | BM25 | 0.37 | 0.57 | 0.44 | 0.47 | <0.1 s | 0 |
+| fixed windows | dense | 0.41 | 0.76 | 0.53 | 0.58 | 0.3 s | 0 |
+| fixed windows | hybrid | 0.42 | 0.76 | 0.54 | 0.58 | 0.3 s | 0 |
+| per article | BM25 | 0.34 | 0.57 | 0.42 | 0.46 | <0.1 s | 0 |
+| per article | dense | 0.46 | 0.79 | 0.58 | 0.63 | 0.3 s | 0 |
+| per article | hybrid | 0.42 | 0.78 | 0.54 | 0.59 | 0.3 s | 0 |
+| per article | hybrid + reranker | 0.78 | 0.85 | 0.81 | 0.82 | 1.5 s | 0.004 |
+| per article | + translation candidates | 0.85 | 0.93 | 0.89 | 0.89 | 3.0 s | 0.006 |
+| per article | **served** (+ wider pool, jurisdiction) | **0.85** | **0.96** | **0.90** | **0.91** | 5.7 s | 0.012 |
+
+p50 is the scoring script's: it asks for the jurisdiction, the translation and the statute
+terms one after another, where the service asks for the three at once, so the rows with
+them read about two model round trips slower than the service answers (its own latency is
+measured on the deployment, `eval/latency_bench.py`). Scores are not affected. The
+"+ translation candidates" row also differs from the served one in the reranker's
+passage windows: it picks them from the question alone, the served one from every query
+it searched.
+
+Fixed windows are 400 tokens with a 60-token overlap, per-article chunks at most 500, so the
+two rows differ in size as well as in where they cut. The gold spans added by re-pooling
+(`eval/repool.py`) came from four systems (served now and before, hybrid, agent), not from
+the fixed windows, which favors the pooled systems slightly; the first pool included them.
+The final pooling of the test sets used every system of this table and the served agent
+mode, top 5 each (`repool.py --final`).
+
+Agent against the basic (served) search, real-estate sets. The agent costs two to three
+times as much a question, so it was compared on the two smaller real-estate sets first;
+on 12/3 the served agent mode was scored on every test set with the other systems ("Agent
+mode" above). The "agent on the wide pool" rows come from a run on
+2026-11-16 whose per-question files were not kept (the other rows' are in
+`data/eval/results/retrieval-70docs/`); the test-set run kept them. The basic rows are the
+stored result files (decisions.md's 11-16 table predates the 11-27 re-run after the OCR clean-up, hence 0.928 / 0.964 there):
+
+| Set | System | hit@1 | hit@10 | MRR | p50 | $/query |
+|---|---|---|---|---|---|---|
+| realestate_gen_dev2 (82) | basic | 0.91 | 0.99 | 0.94 | 5.6 s | 0.012 |
+| | agent + reranker (until 2026-11-16) | 0.87 | 0.99 | 0.92 | 5.0 s | 0.016 |
+| | **agent on the wide pool** (served agent mode) | 0.90 | 0.99 | 0.94 | 8.8 s | 0.026 |
+| realestate_real_dev2 (83 real questions) | basic | 0.92 | 0.95 | 0.93 | 5.7 s | 0.012 |
+| | agent + reranker (until 2026-11-16) | 0.86 | 0.95 | 0.88 | 9.6 s | 0.023 |
+| | **agent on the wide pool** (served agent mode) | 0.90 | **0.99** | 0.93 | 12.4 s | 0.032 |
+
+The agent mode starts from the basic mode's candidate pool and adds what its own searches
+find (`agent/search.add_agent_hits`): it finds more on real questions, ranks about the
+same, at twice the time. So it is kept as a mode, not the default (`docs/decisions.md`,
+Overnight 2026-11-16).
+
+### By language and file type (hit@10 / MRR)
+
+`labor_gen_dev2` (338):
+
+| Slice | n | hybrid | served |
+|---|---|---|---|
+| Korean question -> Korean document | 155 | 0.91 / 0.69 | 0.97 / 0.92 |
+| Korean -> English | 49 | 0.47 / 0.12 | 0.94 / 0.87 |
+| English -> English | 68 | 0.97 / 0.79 | 0.99 / 0.91 |
+| English -> Korean | 66 | 0.53 / 0.23 | 0.94 / 0.88 |
+| text PDF | 160 | 0.78 / 0.54 | 0.97 / 0.91 |
+| HWPX | 58 | 0.78 / 0.54 | 0.93 / 0.91 |
+| DOCX | 57 | 0.82 / 0.60 | 1.00 / 0.90 |
+| scanned PDF (OCR) | 54 | 0.72 / 0.44 | 0.93 / 0.83 |
+| answer in a table | 36 | 0.75 / 0.43 | 0.94 / 0.88 |
+
+`realestate_gen_dev2` (82; small cells, so read them as a check, not a measurement):
+
+| Slice | n | hybrid | served |
+|---|---|---|---|
+| Korean question -> Korean document | 41 | 0.98 / 0.72 | 1.00 / 0.93 |
+| Korean -> English | 8 | 0.75 / 0.16 | 1.00 / 1.00 |
+| English -> English | 18 | 0.89 / 0.68 | 1.00 / 1.00 |
+| English -> Korean | 15 | 0.53 / 0.32 | 0.93 / 0.89 |
+| text PDF | 32 | 0.84 / 0.60 | 1.00 / 0.98 |
+| HWPX | 17 | 0.82 / 0.59 | 0.94 / 0.91 |
+| DOCX | 13 | 0.92 / 0.56 | 1.00 / 0.84 |
+| scanned PDF (OCR) | 17 | 0.82 / 0.52 | 1.00 / 0.97 |
+| answer in a table | 10 | 0.80 / 0.50 | 0.90 / 0.81 |
+
+An item whose gold spans two file types or two answer languages is in no file-type or
+language row, so those rows do not add up to the set. Every set and slice:
+`data/eval/results/retrieval-70docs/<set>/summary.md`.
 
 ## Repository
 

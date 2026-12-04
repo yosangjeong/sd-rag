@@ -115,7 +115,8 @@ duplicates dropped; 82 to `realestate_gen_dev2`, 21 to `realestate_gen_dev`. The
 unchanged: `sample_passages --set labor` reproduces their passages byte for byte with the new
 documents present, and their files and hashes did not change.
 
-Built with the labor wording: the generation and pooling prompts then said "labor law" and
+Built with the labor wording (a trait of these development sets, so it is told here and not
+among the known limits of the reported numbers): the generation and pooling prompts then said "labor law" and
 "a worker, employer or HR person" (written before real estate was added). The generator
 skipped 31 of 185 passages as not labor, so these sets lean to passages that read like
 employment or are easy; 3 of the 82 `realestate_gen_dev2` questions use employment words, one
@@ -401,7 +402,6 @@ The CI gate keeps reading the two `_gen_dev` sets only; it never reads a test se
 - **English scan**: one labor document (a short notice), so few labor items; the
   real-estate documents add 24 CFR 100 as a scan.
 - **Scanned tables in the test set**: only in the supplement (19 items, looser exclusion).
-- **Real-estate development sets** were built with the labor wording (above).
 
 The composition of the development sets follows; it is written by `eval/describe_sets.py`,
 which replaces everything from the "Composition" heading to the end of this file, so that

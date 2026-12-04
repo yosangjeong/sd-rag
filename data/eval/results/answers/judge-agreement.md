@@ -71,3 +71,25 @@ by hand per item (`data/raw/scratch/judge-check/rejudge_wide.py`, local). On the
 of the one-file comparison it agrees with the hand-read grades 68 times, against 65 with the
 gold article only (`data/eval/single_file/README.md`). The corrected references are now in
 `data/eval/reference_fixes.json`, which `eval/answers.py` uses.
+
+# Human check on the test set (25 answers, v22-test-final, 2026-12-04)
+
+25 answerable items drawn before scoring (`eval/human_check.py`, spread over question
+language and file type), graded by the user against the statutes on a page that showed the
+question, the answer, the reference and the gold passage, without the judge's grade (kept
+in `human-key.json` until the grading was done). Compared with the reported judge (v3):
+
+| judge v3 \ human | correct | partial | wrong | no_answer |
+|---|---|---|---|---|
+| correct | 19 | 1 | 0 | 0 |
+| partial | 0 | 2 | 0 | 0 |
+| wrong | 1 | 0 | 2 | 0 |
+
+The same grade on 23 of 25; 20 graded correct by each. The two disagreements go opposite
+ways: f0381, the judge too lenient (the answer leaves out that the written statement must
+come through an authorised representative); f0503, a wrong reference answer (its 6 is the
+extra staff of an entrusted safety agency, not a company's safety managers), which the
+judge followed. Unlike the v6 and v8 samples above, where every disagreement was the judge
+being stricter, this sample shows no lean either way; with 25 items it bounds the judge's
+error roughly, it does not measure it (`v22-test-final/human-agreement.md`, the grades and
+notes in `human-sheet.csv`).

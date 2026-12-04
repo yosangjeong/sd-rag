@@ -19,7 +19,8 @@ Before 2026-11-29 the `_dev2` sets were the test sets, so entries written before
 say "test" for them (and "real" for labor_real_dev2); those numbers are now development
 record. The test sets (`mixed_gen_test` 396, `mixed_real_test` 79 + 21 unanswerable, the
 supplement 19) are scored once on 2026-12-03 ("A fresh test set"); a number pending from
-them is marked "measured on 12/3".
+them is marked "measured on 12/3"; those results are in the README and in
+"Test-set measurement (2026-12-03)" below.
 
 ## Contents
 
@@ -35,7 +36,7 @@ them is marked "measured on 12/3".
 10. Infrastructure and deployment: Constraints; The CI eval gate; Deploy procedure; Dead-letter queue alarm
 11. Evaluation: Set names follow their role; Gold answers; Generated questions; Real questions; Held-out real questions; A fresh test set; A supplement to the fresh set; Development sets and a human check; Pooling; Judges (trust, v3, human grading, Answer agreement); Run-to-run variation; One file: Claude and ChatGPT compared; Scoring and tooling
 12. Reviews and fixes: Code review (2026-11-16); Consistency audit; Full code review (2026-11-28); Siblings treated alike; Code review, third pass (2026-11-29); Reviews before the final measurement (2026-12-03)
-13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Still to run
+13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Third deployment rehearsal (2026-12-01); Test-set measurement (2026-12-03); Final deploy (2026-12-04); Still to run
 
 ## 1. Corpus and parsing
 
@@ -2178,6 +2179,56 @@ but its mail failed:
 | "CloudWatch Alarms is not authorized to perform: SNS:Publish": `enforce_ssl` gives the topic a policy of its own (one Deny), which replaces the default that let the account publish | an Allow for `cloudwatch.amazonaws.com`, this alarm and account only (`data.py`); the infra test requires it |
 | `add_subscription(EmailSubscription(address))` names the resource after the address ("Alarms" + its letters); GitHub masks only the exact secret, so the public deploy log printed that name | a fixed id (`AlarmMail`); the test checks no resource is named after the address |
 
+### Test-set measurement (2026-12-03)
+
+Run once, as "A fresh test set" set it out, on the code at `52998c6` (frozen for it after
+the reviews above): first `eval/rehearse_final.sh` on stand-in sets (about $1.5, every step
+without an error) and `--clean`, then the real run in the same order: every system of
+`repool.FINAL_SYSTEMS` on the three test parts, `repool.py --final` (dry run first), the
+summaries and the combined one, `answers.py --set fresh`, the slices, the yes/no list, the
+human-check sheet and `report_tables.py`. 11:31-16:07, exit 0, about $47 (retrieval $32).
+Nothing was changed after reading the numbers; the README's tables are printed from the
+stored summaries.
+
+- Retrieval, served, generated + real (475): hit@10 0.97, MRR 0.92 (hybrid 0.76 / 0.50);
+  real 0.99 / 0.91; supplement 1.00 / 0.96; nDCG@10 0.93. Agent mode about the same
+  (0.98 / 0.92) at twice the time and cost (11 s against 5.2 s retrieval p50).
+- Pooling added `also` spans 133 / 14 / 8 (generated / real / supplement), 4 / 0 / 1 of
+  them overlapping a span of a tuning-set item. 10 of the 475 golds never entered the
+  served pool (without them hit@10 0.996, MRR 0.94; the agent brings 6 in).
+- Answers, judge v3: correct 87%, grounded 93%, a citation overlaps the gold 94%;
+  unanswerable declined 62% (81% on dev; 63-81% between runs of one prompt, 12/1).
+- Read by hand afterwards (checklist, same day; no score was re-run): the 127 answers
+  judge v4 did not grade correct were re-read by Claude Code against the statutes, not
+  blind (`regrade-v4.md`): 83 raised, none lowered, v4's 75% becomes 88%, an upper-leaning
+  number since the 367 correct grades were not re-read; 9 reference answers found narrower
+  than or not matching the statute, left as they are (scored once). Yes/no openers: 2 of
+  157 contradict their body. The human check of 25 (12/4): 23 agree with judge v3
+  (`data/eval/results/answers/judge-agreement.md`).
+
+### Final deploy (2026-12-04)
+
+The same path as the rehearsals: CiCd with network and data by hand (data 17 min), the
+app stack by `deploy.yml` on `52998c6`, the corpus from the caches (8,049 chunks, no new
+embedding tokens), `CORPUS_BUCKET`, the eval gate green; evaluator, regular and
+measurement accounts; the dead-letter alarm's subscription confirmed. Every check of the
+checklist passed (streaming, citations, cross-lingual, agent, reopening, log view;
+isolation by script: the other user's document absent from the list, its source 404, a
+question scoped to it cites nothing, the log view 403 for a regular account; a phone scan
+OCR'd, 9 pages). Found on the deployment and fixed the same day, page text only, both
+deployed through CI:
+
+| Found | Fix |
+|---|---|
+| the English example question asked about mass-layoff notice; the WARN Act is not in the corpus, so the service rightly declined it, a poor first click | an example the corpus answers (FMLA leave, 12 weeks); all five examples asked on the deployment, each answered with citations |
+| the log view showed Logs Insights' `@timestamp`, UTC without a zone (02:xx for a question asked at 11:xx in Korea) | shown in the viewer's time zone, column "시각 (현지)" |
+
+Setting `ALARM_EMAIL` with `gh secret set` from a prompt without a terminal stored an
+empty value (no question asked); set again from a terminal, and the subscription mail came.
+Re-measured on the deployment (README, "Deployed service"): basic mode first text 6.2 s,
+done 10.2 s (medians, 10 questions), agent 15.8 s; 70 uploads in 733 s. Then
+`DEPLOY_ROLE_ARN` was deleted, so the README pushes after it did not redeploy.
+
 ### Still to run (schedule decided 2026-11-29)
 
 - 12/1: done (third deployment rehearsal above); its fixes were made and deployed the same day.
@@ -2186,5 +2237,5 @@ but its mail failed:
   ran every step without an error in about 10 minutes (caches); its answers: 10 generated
   and 4 real right, the 2 supplement items (scanned table rows) wrong. Then `--clean`
   restored `SHA256SUMS` and `repool.json` (git clean).
-- 12/3: the test sets, once ("A fresh test set"). 12/4: the final deploy and the served
-  re-measure. Results go here as they come.
+- 12/3: the test sets, once: done ("Test-set measurement" above). 12/4: the final deploy
+  and the served re-measure: done ("Final deploy" above).
