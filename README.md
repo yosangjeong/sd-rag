@@ -5,18 +5,16 @@
 > - **무엇**: PDF·DOCX·HWPX(스캔 포함) 여러 개를 올리고 한국어나 영어로 물으면, 문서와 위치(조문·쪽)를
 >   인용해 답하는 RAG 서비스입니다. 공개 코퍼스는 한국·미국 노동·부동산 법령 70건입니다. 업로드는 올린
 >   사람만 검색합니다. AWS 한 리전(ap-southeast-2), ECS Fargate, OpenSearch, Bedrock으로 구성했습니다.
-> - **접속**: 아래 "For evaluators"의 URL로 접속합니다. 계정은 제출 메일에 있습니다(평가자 2개는 로그 보기
->   가능, 일반 1개는 불가).
+> - **접속**: https://dv3yj9q38d4xf.cloudfront.net (면접 날까지). 계정은 제출 메일에 있습니다(평가자 2개는 로그
+>   보기 가능, 일반 1개는 불가).
 > - **써 보기**: 예시 질문 클릭 → 답의 `[n]`을 누르면 원문이 열립니다 → 영어로 한국 법을 묻기(교차 언어)
 >   → "문서 올리기"로 파일 여러 개 올리고 "이 문서에 질문" → "에이전트" 모드 → 다른 계정으로 로그인해 격리 확인.
-> - **핵심 숫자** (예전 테스트셋, 개발 기록 기준): 서비스 검색 hit@10 / MRR, 노동 생성 질문 0.96 / 0.90,
->   노동 실제 질문 0.98 / 0.90, 부동산 생성 질문 0.99 / 0.94, 부동산 실제 질문 0.95 / 0.93 (일반 hybrid는 노동
->   생성 질문에서 0.78 / 0.54). 11/14에 따로 모은 실제 질문 97개(`mixed_real_dev2`): 0.91 / 0.81 (두 번 쓰였고
->   일부는 다른 셋과 정답 조문이 겹침, 본문 참조). 답변 정확도 (자동 채점, 하한, 11/14 답변 버전 v11) 노동 87%, 부동산 89%.
->   파일 하나 기준 같은 20문항에서 Claude·ChatGPT와 같은 수준.
-> - **보고 숫자**: 검색·답변 표는 전부 손대지 않은 테스트셋(`mixed_gen_test` 396 + `mixed_real_test` 79 +
->   답할 수 없는 질문 21, 보충셋 19는 따로)으로 12/3에 한 번만 재고, README 표는 그 결과로 바뀝니다
->   (`eval/report_tables.py`). 처음 보는 문서·비슷한 문서·파일 하나 비교·업로드 숫자는 각자의 셋을 그대로 씁니다.
+> - **핵심 숫자** (손대지 않은 테스트셋, 12/3에 한 번만 측정: 생성 396 + 실제 79, 답할 수 없는 21, 보충 19는 따로):
+>   - 검색 hit@10 / MRR: 서비스 **0.97 / 0.92** (일반 hybrid 0.76 / 0.50), 실제 질문만 0.99 / 0.91, 보충 1.00 / 0.96
+>   - 답변: 자동 채점 정답 **87%**, 인용 원문에 근거 있음 93%. 더 엄격한 채점은 75%(하한), 그 오답만 법령과
+>     다시 대조하면 88%. 사람이 채점 모델을 보지 않고 25개를 채점: 23개 판정 일치
+>   - 약점: 답할 수 없는 질문 거절 62% (같은 프롬프트로도 실행마다 63~81% 흔들림)
+>   - 배포본: 답 첫 글자 6.2초, 완료 10.2초(중앙값). 업로드 70개(66 MB) 733초
 > - **어디를 읽나**: 설계·보안·한계 `docs/design.md` → 결정과 근거(측정 포함) `docs/decisions.md` →
 >   평가 방법·채점 모델과 프롬프트 `data/eval/README.md` → 문항별 결과 `data/eval/results/`.
 >   로그 조회 방법은 `docs/operations.md`.
@@ -30,7 +28,7 @@ The focus is retrieval accuracy (`data/eval/`).
 
 ## For evaluators
 
-- **Service**: <URL, filled in at deployment> - up from submission until the interview.
+- **Service**: https://dv3yj9q38d4xf.cloudfront.net - up from submission until the interview.
   **Accounts** are in the submission e-mail: two evaluator accounts (with the log viewer)
   and one regular account (without it), so isolation between users and the log
   permission can both be checked.
@@ -63,11 +61,13 @@ The focus is retrieval accuracy (`data/eval/`).
 
 ```
 upload -> S3 -> SQS -> worker: parse (OCR for scans) -> chunk -> embed -> OpenSearch
+         (a file that fails 3 times -> dead-letter queue -> alarm e-mail to the operator)
 question -> which country's law (KR / US / none): the other country's statutes are left out
          -> BM25 + vector search (RRF), top 20; same for its translation, +10 more;
             each list's own top 5; decree / rule articles citing the law articles found;
             the question in statute terms; definition articles
          -> LLM rerank -> answer with [n] citations
+         -> every period, ratio and amount checked against the cited sources (rewritten if not)
          (or: an agent chooses keyword / vector / filtered searches itself)
 ```
 
@@ -106,57 +106,141 @@ sections no other set answers from (`docs/decisions.md`, "A fresh test set").
 
 ## Results
 
-**Every retrieval and answer table below is development record** (the former test sets),
-kept with what was learned from them. Each is re-measured once on the untouched test
-sets (`mixed_gen_test` 396 + `mixed_real_test` 79 + 21 unanswerable; the supplement's 19
-apart) on 12/3, and the README's tables are then printed from the stored summaries by
-`eval/report_tables.py` (`--dev` prints the tables below from theirs). The unseen,
-look-alike, one-file and upload numbers keep their own sets.
+Every retrieval and answer number below is from the untouched test sets, scored once on
+2026-12-03 with the code at `52998c6` (the service runs the same code: the commits after
+it changed results, docs, one code comment and two bits of page text, an English example
+question and the log view's time zone): `mixed_gen_test` 396 + `mixed_real_test` 79 (+ 21
+unanswerable), the supplement's 19 reported apart. The tables are printed from the stored
+summaries by `eval/report_tables.py`; the development record (the former test sets, now
+`_dev2`) by `report_tables.py --dev`, discussed in `docs/decisions.md`. The unseen,
+look-alike, one-file and deployment numbers keep their own sets.
 
-### Retrieval (development record)
+### Retrieval
 
-hit@10 / MRR of the served system against plain hybrid search (gold spans pooled from
-every reported system's top 5, TREC-style, `eval/repool.py`):
+hit@10 / MRR of the served system against plain hybrid search (gold spans pooled from every
+system of the ablation table and the served agent mode, top 5 each, TREC-style,
+`eval/repool.py --final`):
 
 | Set | Questions | Served | Hybrid (BM25 + vectors) |
 |---|---|---|---|
-| Labor, generated (test) | 338 | **0.96 / 0.90** | 0.78 / 0.54 |
-| Labor, real user questions (government FAQs) | 137 | **0.98 / 0.90** | 0.89 / 0.60 |
-| Real estate, generated (test) | 82 | **0.99 / 0.94** | 0.85 / 0.58 |
-| Real estate, real user questions | 83 | **0.95 / 0.93** (agent mode 0.99 / 0.93) | 0.76 / 0.52 |
+| Generated and real together | 475 | **0.97 / 0.92** | 0.76 / 0.50 |
+| Generated | 396 | **0.97 / 0.92** | 0.76 / 0.50 |
+| Real user questions (government FAQs) | 79 | **0.99 / 0.91** | 0.75 / 0.49 |
+| Supplement (scanned tables, US act + regulation pairs; looser exclusion) | 19 | **1.00 / 0.96** | 0.63 / 0.36 |
 
-("test" in these rows: the former test sets `labor_gen_dev2`, `realestate_gen_dev2`.)
-
-On 97 real questions collected on 11-14 (`mixed_real_dev2`: easylaw topics no other set
-used then, the HUD/DOJ accommodations statement), the closest to held-out before the test
-sets: on the 33 the corpus answers, hit@10 0.91, MRR 0.81, against hybrid 0.73 / 0.53; of
-the 64 it cannot answer, 78% were declined. It is not clean: it was used twice (the second
-time to reject doc2query), 5 of its questions were re-run after the 11/27 OCR clean-up,
-retrieval changed after it (11-16 to 11-28), and 11 of its 33 answerable questions have a gold span that
-overlaps another set item's gold or also span: 1 with a tuning set (`labor_real_dev`), 10
-with the former test sets (mostly `realestate_real_dev2`); served 1.00 / 0.94 on those 11,
-0.86 / 0.75 on the other 22.
+- Pooling added `also` spans (other passages that answer too, confirmed by a second judge
+  model): 133 on the generated part, 14 on the real one, 8 on the supplement. 5 of them
+  (4 / 0 / 1) overlap a span a tuning-set item uses (`data/eval/results/repool.json`).
+- 10 of the 475 gold spans never entered the served candidate pool, a first-stage miss no
+  reranking can fix; without them hit@10 is 0.996 and MRR 0.94. The agent mode's own
+  searches bring 6 of the 10 in
+  (`data/eval/results/retrieval-70docs/mixed_gen_test+mixed_real_test/pool_misses.md`).
 
 On documents it was never built or tuned on (press releases incl. HWPX and a scan, a NIST
 framework, an IRS guide; uploaded as a user, 35 questions): hit@5 1.00, MRR 0.87, against
 hybrid 0.63 / 0.54 (`eval/unseen.py`). Among 35 look-alike press releases of one ministry
 (60 questions) it put the right release first 59 times (hybrid 48), MRR 0.88 against 0.64.
 
-### Answers (development record)
+### Ablations (the brief's comparisons)
 
-Automatic judge, a lower bound; answer version v11 of 11-14, before the later
-answer-prompt changes (scope rule, dates and digits, yes/no); labor: a fixed sample of 100
-of `labor_gen_dev2` plus its 27 unanswerable questions, real estate: all 82 of
-`realestate_gen_dev2` plus its 30; the later changes v12-v18 were checked on 50 labor items
-and the 27 to save cost, so real estate was last measured at v11. 87% correct on labor,
-89% on real estate (judge v3, which also reads the cited sources; the stricter v2 gave
-78% / 77%); 96% / 98% cite the gold passage; questions the corpus cannot answer declined
-67% / 90%. On the 27 unanswerable labor questions, answers citing the other country's law
-went from 9 (v3) to 0 with the country filter (v6). Every period, ratio and amount with a
-unit in an answer is checked against the cited sources before it is shown (bare numbers
-and dates are not). By slice (judge v3, `data/eval/results/answers/v11-final/slices.md`):
-Korean questions 90% / 90% (labor / real estate), English 84% / 88%; by file type the
-lowest is labor scans, 74% (23 questions).
+Generated and real together (475), retrieval only. Latency p50 and LLM cost per query
+(query embeddings, about $0.00001, not counted):
+
+| Chunking | Search | hit@1 | hit@10 | MRR | nDCG@10 | p50 | $/query |
+|---|---|---|---|---|---|---|---|
+| fixed windows | BM25 | 0.31 | 0.53 | 0.38 | 0.41 | <0.1 s | 0 |
+| fixed windows | dense | 0.39 | 0.76 | 0.52 | 0.57 | 0.3 s | 0 |
+| fixed windows | hybrid | 0.34 | 0.75 | 0.47 | 0.53 | 0.3 s | 0 |
+| per article | BM25 | 0.32 | 0.53 | 0.39 | 0.42 | <0.1 s | 0 |
+| per article | dense | 0.45 | 0.81 | 0.57 | 0.62 | 0.3 s | 0 |
+| per article | hybrid | 0.38 | 0.76 | 0.50 | 0.55 | 0.3 s | 0 |
+| per article | hybrid + reranker | 0.79 | 0.87 | 0.82 | 0.82 | 1.9 s | 0.004 |
+| per article | + translation candidates | 0.85 | 0.94 | 0.89 | 0.89 | 3.1 s | 0.006 |
+| per article | **served** (+ wider pool, jurisdiction) | **0.88** | **0.97** | **0.92** | **0.93** | 5.2 s | 0.014 |
+
+p50 is the scoring script's, retrieval only (no answer is written): it asks for the
+jurisdiction, the translation and the statute terms one after another, where the service
+asks for the three at once, so the rows with them read about two model round trips slower
+than the service (whose own latency, answer included, is under "Deployed service" below).
+Scores are not affected. The "+ translation candidates" row also differs from the served
+one in the reranker's passage windows: it picks them from the question alone, the served
+one from every query it searched.
+
+Fixed windows are 400 tokens with a 60-token overlap, per-article chunks at most 500, so the
+two rows differ in size as well as in where they cut. nDCG@10 is capped at 1
+(`min(1, dcg / idcg)`): an article chunk covering two gold spans could push it past 1.
+
+### Agent mode
+
+| Set | System | hit@1 | hit@10 | MRR | p50 | $/query |
+|---|---|---|---|---|---|---|
+| generated (mixed_gen_test) | basic | 0.89 | 0.97 | 0.92 | 5.2 s | 0.015 |
+|  | **agent on the wide pool** (served agent mode) | 0.89 | 0.98 | 0.92 | 11.1 s | 0.032 |
+| real (mixed_real_test) | basic | 0.87 | 0.99 | 0.91 | 5.2 s | 0.013 |
+|  | **agent on the wide pool** (served agent mode) | 0.85 | 1.00 | 0.90 | 11.5 s | 0.034 |
+
+The agent mode starts from the basic mode's candidate pool and adds what its own searches
+find (`agent/search.add_agent_hits`): it finds a little more, ranks about the same, at
+twice the time and cost. So it is kept as a mode, not the default (`docs/decisions.md`,
+Overnight 2026-11-16).
+
+### By language, file type and field (hit@10 / MRR)
+
+| Slice | n | hybrid | served |
+|---|---|---|---|
+| Korean question -> Korean document | 154 | 0.90 / 0.70 | 0.99 / 0.93 |
+| Korean -> English | 72 | 0.64 / 0.19 | 0.99 / 0.95 |
+| English -> English | 155 | 0.85 / 0.63 | 0.98 / 0.92 |
+| English -> Korean | 94 | 0.48 / 0.18 | 0.94 / 0.88 |
+| text PDF | 253 | 0.77 / 0.48 | 0.98 / 0.92 |
+| HWPX | 61 | 0.77 / 0.60 | 0.98 / 0.92 |
+| DOCX | 55 | 0.73 / 0.44 | 0.95 / 0.89 |
+| scanned PDF (OCR) | 87 | 0.71 / 0.49 | 0.98 / 0.92 |
+| answer in a table | 37 | 0.62 / 0.40 | 0.89 / 0.86 |
+| labor | 317 | 0.75 / 0.50 | 0.97 / 0.91 |
+| real estate | 158 | 0.77 / 0.49 | 0.99 / 0.94 |
+| real user questions | 79 | 0.75 / 0.49 | 0.99 / 0.91 |
+| generated, the two reference answers agree | 347 | 0.77 / 0.50 | 0.97 / 0.92 |
+| generated, the two reference answers disagree | 49 | 0.73 / 0.53 | 0.96 / 0.88 |
+
+An item whose gold spans two file types or two answer languages is in no file-type or
+language row, so those rows do not add up to the set. Every set and slice:
+`data/eval/results/retrieval-70docs/<set>/summary.md`.
+
+### Answers
+
+The served pipeline (wide pool, rerank, GLM-4.7 answers) on the same items, graded by an
+automatic judge, DeepSeek V3.2 (prompts in `eval/answers.py`;
+`data/eval/results/answers/v22-test-final/`):
+
+| Measure | generated + real | generated | real | supplement (apart) |
+|---|---|---|---|---|
+| correct, judge v3 (reported; also reads the cited sources) | **87%** | 87% | 85% | 84% |
+| correct, judge v4 (whole articles, stricter): a floor | 75% | 76% | 70% | 58% |
+| correct, judge v4 after its non-correct grades were re-read | 88% | 89% | 84% | 84% |
+| grounded in the cited sources | 93% | 93% | 92% | 84% |
+| a citation overlaps the gold | 94% | 94% | 92% | 89% |
+| unanswerable questions declined | - | - | 62% of 21 | - |
+
+- **Human check**: 25 answers drawn before scoring, graded by the author against the
+  statutes without seeing the judge: the same grade as judge v3 on 23 of 25, 20 graded
+  correct by each; the two disagreements go opposite ways (f0381 the judge too lenient, f0503 a
+  wrong reference answer) (`human-agreement.md`).
+- **The v4 re-read**: the 127 answers v4 did not grade correct were re-read by Claude Code
+  against the statute text, not blind, each change with its reason (`regrade-v4.md`):
+  83 raised, none lowered. The 367 graded correct were not re-read, so the second number
+  can only rise: read the two as a floor and an upper-leaning re-read. The re-read found
+  9 reference answers narrower than, or not matching, the statute (listed there); they were
+  left as they are, since the test set is scored once.
+- **Declining** is the weakest number: 62% here, 81% on the development set, and the same
+  prompt on the same 27 questions went from 63% to 81% between runs (2026-12-01), so 21
+  items say little either way.
+- Korean questions 86%, English 87%; by file type the lowest is DOCX, 78% (55 questions);
+  labor 85%, real estate 90% (`slices.md`). Of 157 yes/no answers, 2 open with a word
+  their body contradicts (dolf-007, efr-004, `yesno-v22-test-final.csv`); a question that
+  is not yes/no can also get a leading "네," (seen on the deployment).
+- Every period, ratio and amount with a unit in an answer is checked against the cited
+  sources before it is shown (bare numbers and dates are not).
 
 On one uploaded file, against Claude (Sonnet 5.5) and ChatGPT (GPT-6) on the same 20
 questions (2026-11-16, references checked against the statutes, every non-correct grade
@@ -165,104 +249,19 @@ re-read against the statutes by Claude Code, not blind, each change with its rul
 questions these are level (`data/eval/single_file/README.md`). How far the judge can be
 trusted, and every choice behind these numbers: `docs/decisions.md`.
 
-### Uploads
+### Deployed service (2026-12-04)
 
-`data/eval/results/upload/upload.md`: 53 files in one request were done in 154 s locally
-(20.7 files/min) and 429 s on AWS (7.4 files/min, the worker starting from zero); a run
-with 70 files finished 63, the other 7 failed on a busy search node, which led to retries
-and two workers at most; with those, the second rehearsal (2026-11-26) finished all 70 in
-830 s (5.1 files/min, 78 scanned pages OCR'd). Measured again on the final deployment
-(12/4, `eval/upload_bench.py`), with the answer latency per stage (`eval/latency_bench.py`).
-
-### Ablations (the brief's comparisons; development record)
-
-`labor_gen_dev2` (338 generated questions, choices made on dev; pooled gold), retrieval
-only; the same systems on `realestate_gen_dev2` are in its `summary.md` (served
-0.99 / 0.94, hybrid 0.85 / 0.58). Latency p50 and LLM cost per query (query embeddings,
-about $0.00001, not counted):
-
-| Chunking | Search | hit@1 | hit@10 | MRR | nDCG@10 | p50 | $/query |
-|---|---|---|---|---|---|---|---|
-| fixed windows | BM25 | 0.37 | 0.57 | 0.44 | 0.47 | <0.1 s | 0 |
-| fixed windows | dense | 0.41 | 0.76 | 0.53 | 0.58 | 0.3 s | 0 |
-| fixed windows | hybrid | 0.42 | 0.76 | 0.54 | 0.58 | 0.3 s | 0 |
-| per article | BM25 | 0.34 | 0.57 | 0.42 | 0.46 | <0.1 s | 0 |
-| per article | dense | 0.46 | 0.79 | 0.58 | 0.63 | 0.3 s | 0 |
-| per article | hybrid | 0.42 | 0.78 | 0.54 | 0.59 | 0.3 s | 0 |
-| per article | hybrid + reranker | 0.78 | 0.85 | 0.81 | 0.82 | 1.5 s | 0.004 |
-| per article | + translation candidates | 0.85 | 0.93 | 0.89 | 0.89 | 3.0 s | 0.006 |
-| per article | **served** (+ wider pool, jurisdiction) | **0.85** | **0.96** | **0.90** | **0.91** | 5.7 s | 0.012 |
-
-p50 is the scoring script's: it asks for the jurisdiction, the translation and the statute
-terms one after another, where the service asks for the three at once, so the rows with
-them read about two model round trips slower than the service answers (its own latency is
-measured on the deployment, `eval/latency_bench.py`). Scores are not affected. The
-"+ translation candidates" row also differs from the served one in the reranker's
-passage windows: it picks them from the question alone, the served one from every query
-it searched.
-
-Fixed windows are 400 tokens with a 60-token overlap, per-article chunks at most 500, so the
-two rows differ in size as well as in where they cut. The gold spans added by re-pooling
-(`eval/repool.py`) came from four systems (served now and before, hybrid, agent), not from
-the fixed windows, which favors the pooled systems slightly; the first pool included them.
-The final pooling of the test sets uses every system of this table and the served agent
-mode, top 5 each (`repool.py --final`).
-
-Agent against the basic (served) search, real-estate sets. The agent costs two to three
-times as much a question, so it was compared on the two smaller real-estate sets first;
-on 12/3 the served agent mode is scored on every test set with the other systems
-(`docs/decisions.md`, "A fresh test set"). The "agent on the wide pool" rows come from a run on
-2026-11-16 whose per-question files were not kept (the other rows' are in
-`data/eval/results/retrieval-70docs/`); the final measurement saves them. The basic rows are the
-stored result files (decisions.md's 11-16 table predates the 11-27 re-run after the OCR clean-up, hence 0.928 / 0.964 there):
-
-| Set | System | hit@1 | hit@10 | MRR | p50 | $/query |
-|---|---|---|---|---|---|---|
-| realestate_gen_dev2 (82) | basic | 0.91 | 0.99 | 0.94 | 5.6 s | 0.012 |
-| | agent + reranker (until 2026-11-16) | 0.87 | 0.99 | 0.92 | 5.0 s | 0.016 |
-| | **agent on the wide pool** (served agent mode) | 0.90 | 0.99 | 0.94 | 8.8 s | 0.026 |
-| realestate_real_dev2 (83 real questions) | basic | 0.92 | 0.95 | 0.93 | 5.7 s | 0.012 |
-| | agent + reranker (until 2026-11-16) | 0.86 | 0.95 | 0.88 | 9.6 s | 0.023 |
-| | **agent on the wide pool** (served agent mode) | 0.90 | **0.99** | 0.93 | 12.4 s | 0.032 |
-
-The agent mode starts from the basic mode's candidate pool and adds what its own searches
-find (`agent/search.add_agent_hits`): it finds more on real questions, ranks about the
-same, at twice the time. So it is kept as a mode, not the default (`docs/decisions.md`,
-Overnight 2026-11-16).
-
-### By language and file type (development record, hit@10 / MRR)
-
-`labor_gen_dev2` (338):
-
-| Slice | n | hybrid | served |
-|---|---|---|---|
-| Korean question -> Korean document | 155 | 0.91 / 0.69 | 0.97 / 0.92 |
-| Korean -> English | 49 | 0.47 / 0.12 | 0.94 / 0.87 |
-| English -> English | 68 | 0.97 / 0.79 | 0.99 / 0.91 |
-| English -> Korean | 66 | 0.53 / 0.23 | 0.94 / 0.88 |
-| text PDF | 160 | 0.78 / 0.54 | 0.97 / 0.91 |
-| HWPX | 58 | 0.78 / 0.54 | 0.93 / 0.91 |
-| DOCX | 57 | 0.82 / 0.60 | 1.00 / 0.90 |
-| scanned PDF (OCR) | 54 | 0.72 / 0.44 | 0.93 / 0.83 |
-| answer in a table | 36 | 0.75 / 0.43 | 0.94 / 0.88 |
-
-`realestate_gen_dev2` (82; small cells, so read them as a check, not a measurement):
-
-| Slice | n | hybrid | served |
-|---|---|---|---|
-| Korean question -> Korean document | 41 | 0.98 / 0.72 | 1.00 / 0.93 |
-| Korean -> English | 8 | 0.75 / 0.16 | 1.00 / 1.00 |
-| English -> English | 18 | 0.89 / 0.68 | 1.00 / 1.00 |
-| English -> Korean | 15 | 0.53 / 0.32 | 0.93 / 0.89 |
-| text PDF | 32 | 0.84 / 0.60 | 1.00 / 0.98 |
-| HWPX | 17 | 0.82 / 0.59 | 0.94 / 0.91 |
-| DOCX | 13 | 0.92 / 0.56 | 1.00 / 0.84 |
-| scanned PDF (OCR) | 17 | 0.82 / 0.52 | 1.00 / 0.97 |
-| answer in a table | 10 | 0.80 / 0.50 | 0.90 / 0.81 |
-
-An item whose gold spans two file types or two answer languages is in no file-type or
-language row, so those rows do not add up to the set. Every set and slice:
-`data/eval/results/retrieval-70docs/<set>/summary.md`.
+- **Answer latency** (`eval/latency_bench.py`, 10 fixed questions of `mixed_real_dev2`,
+  not the test set, streamed through CloudFront; medians): the stages arrive at searching
+  0.2 s, ranking 2.7 s, writing 5.6 s, first text 6.2 s, done 10.2 s (the server's own
+  9.9 s); the slowest 20.5 s. Agent mode, 3 questions: 15.8 s, the slowest 32 s (its
+  limit is 60 s). `data/eval/results/latency-aws.json`.
+- **Uploads** (`eval/upload_bench.py`): 70 files (66 MB) in one request, all done in
+  733 s (5.7 files/min, 78 scanned pages OCR'd); the 2026-11-26 rehearsal took 830 s. They
+  made 8,048 chunks against the corpus ingest's 8,049: one scanned rule (11 pages) cut
+  one chunk differently, its OCR run again rather than read from the cache. Earlier runs
+  (53 files locally in 154 s; 7 of 70 failed on a busy search node before retries and a
+  second worker) are in `data/eval/results/upload/upload.md`.
 
 ## Repository
 
@@ -308,7 +307,9 @@ about 30 min the first time). `SdRag-CiCd` (GitHub OIDC roles) is deployed by ha
 (it also deploys the network and data stacks it depends on: the eval role reads the
 corpus bucket); its outputs and the bucket name go to the repository variables
 `DEPLOY_ROLE_ARN`, `EVAL_ROLE_ARN` and `CORPUS_BUCKET`. Deleting `DEPLOY_ROLE_ARN` freezes
-the live service (every deploy run is skipped). A change to parsing, chunking or retrieval
+the live service (every deploy run is skipped). The dead-letter queue's alarm e-mails the
+address in the `aws` environment's secret `ALARM_EMAIL` (a secret, so the public Actions log
+masks it); its subscription is confirmed once from the mail it sends. A change to parsing, chunking or retrieval
 is scored on the dev sets (`.github/workflows/eval.yml`, `eval/gate.py`): on a pull
 request before it is merged, and on a push to `main` after it (the deploy does not wait
 for that run; a red run means a revert). The roles trust GitHub's immutable subject for
@@ -327,7 +328,7 @@ cd backend
 AWS_PROFILE=<profile> uv run python ../eval/run_retrieval.py --set ../data/eval/labor_gen_dev2.jsonl \
   --systems hybrid@chunks-structure wide+rerank+jur@chunks-structure agent+pool+rerank+jur@chunks-structure
 uv run python ../eval/run_retrieval.py --set ../data/eval/mixed_gen_test.jsonl ../data/eval/mixed_real_test.jsonl  # combined summary
-# README tables from the stored summaries (--dev: the development record above)
+# README tables from the stored summaries (the test sets; --dev: the development record)
 uv run python ../eval/report_tables.py --dev
 # a rehearsal of the 12/3 measurement on stand-in sets from dev sets, then undo it
 AWS_PROFILE=<profile> ../eval/rehearse_final.sh && ../eval/rehearse_final.sh --clean
