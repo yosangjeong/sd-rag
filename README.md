@@ -109,7 +109,7 @@ sections no other set answers from (`docs/decisions.md`, "A fresh test set").
 
 The retrieval and answer tables below are from the untouched test sets, scored once on
 2026-12-03 with the code at `52998c6` (the service runs the same code: the commits after
-it changed results, docs, one code comment and two bits of page text, an English example
+it changed results, docs, two code comments and two bits of page text, an English example
 question and the log view's time zone): `mixed_gen_test` 396 + `mixed_real_test` 79 (+ 21
 unanswerable), the supplement's 19 reported apart. The tables are printed from the stored
 summaries by `eval/report_tables.py`; the development record (the former test sets, now

@@ -435,9 +435,10 @@ class Searcher:
         For example, for "제39조(과태료)" of kr-equal-employment-law, it finds the chunks
         of the -dec and -rul documents that contain the phrase "법 제39". (For a decree
         article, the phrase is "영 제N조".) For each article it keeps the best
-        `per_article` chunks by BM25 on the queries. The queries are the question and its
-        translation, because an English question shares no words with a Korean decree
-        table. All the chunks found are returned ordered by that score.
+        `per_article` chunks by BM25 on the queries. The queries are the question, its
+        translation and the statute-terms query (`wide`'s BM25 queries), because an
+        English question shares no words with a Korean decree table. All the chunks found
+        are returned ordered by that score.
 
         The first version looked only at the first 8 articles and scored with the
         question alone. For a question about a fine asked in English, the 제39조(과태료)
