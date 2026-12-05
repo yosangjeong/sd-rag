@@ -66,20 +66,19 @@ class AppStack(Stack):
         image = ecs.ContainerImage.from_asset(
             str(ROOT / "backend"), platform=Platform.LINUX_AMD64, build_secrets=secrets
         )
+
         # Log groups are kept when the stack is deleted or rolled back, because the logs
         # of a failed start are what explain the failure.
-        api_logs = logs.LogGroup(
-            self,
-            "ApiLogs",
-            retention=logs.RetentionDays.TWO_WEEKS,
-            removal_policy=RemovalPolicy.RETAIN,
-        )
-        worker_logs = logs.LogGroup(
-            self,
-            "WorkerLogs",
-            retention=logs.RetentionDays.TWO_WEEKS,
-            removal_policy=RemovalPolicy.RETAIN,
-        )
+        def log_group(name: str) -> logs.LogGroup:
+            return logs.LogGroup(
+                self,
+                name,
+                retention=logs.RetentionDays.TWO_WEEKS,
+                removal_policy=RemovalPolicy.RETAIN,
+            )
+
+        api_logs = log_group("ApiLogs")
+        worker_logs = log_group("WorkerLogs")
         # A value that only CloudFront and the ALB know. It comes from this stack's UUID,
         # which is not in the repository.
         origin_secret = Fn.select(2, Fn.split("/", self.stack_id))
@@ -199,6 +198,8 @@ class AppStack(Stack):
             # a t3.small search node can take two tasks writing to it at once
             max_scaling_capacity=2,
             scaling_steps=[
+                # An empty queue removes every task: any step of at least the maximum
+                # (2) does, and the capacity stops at the minimum (0).
                 appscaling.ScalingInterval(upper=0, change=-4),
                 appscaling.ScalingInterval(lower=1, change=+1),
                 # A long queue starts both tasks at once (the maximum is 2), instead of one
@@ -367,10 +368,10 @@ class AppStack(Stack):
             client_id=client.user_pool_client_id,
             use_cognito_provided_values=True,
         )
-        for td in (api.task_definition, worker.task_definition):
-            td.default_container.add_environment(
-                "SDRAG_COGNITO_CLIENT_ID", client.user_pool_client_id
-            )
+        # Only the API checks sign-in tokens (api/auth.py); the worker does not.
+        api.task_definition.default_container.add_environment(
+            "SDRAG_COGNITO_CLIENT_ID", client.user_pool_client_id
+        )
 
         # The deployments' helper Lambda logs here (kept 14 days), instead of in a log
         # group that never expires.

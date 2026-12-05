@@ -47,7 +47,7 @@ NORI_PACKAGE = {"ap-southeast-2": "G123153125"}  # analysis-nori for OpenSearch_
 # The queue's default visibility timeout. It is used only by a receive that does not
 # set its own. The worker sets its own (worker/main.py HOLD_S: 5 minutes, renewed every
 # minute), so this value does not limit how long a job can run.
-JOB_TIMEOUT = Duration.minutes(30)
+QUEUE_VISIBILITY_TIMEOUT = Duration.minutes(30)
 
 
 class DataStack(Stack):
@@ -165,7 +165,7 @@ class DataStack(Stack):
         self.queue = sqs.Queue(
             self,
             "Uploads",
-            visibility_timeout=JOB_TIMEOUT,
+            visibility_timeout=QUEUE_VISIBILITY_TIMEOUT,
             enforce_ssl=True,
             # 3 tries, plus 1 delivery that records "failed" when every try died in the
             # middle of the job (worker/main.py MAX_TRIES). The DLQ keeps what even that

@@ -8,6 +8,10 @@
 # then queries.
 name: eval
 on:
+  # The same paths for a push and a pull request: keep the two lists identical. Besides
+  # the code that is scored, they cover the settings (model ids, OCR check) and pinned
+  # dependencies the scored system runs with, and the dev sets and baselines
+  # eval/gate.py compares against.
   push:
     branches: [main]
     paths:
@@ -21,8 +25,6 @@ on:
       - "data/eval/*_dev.jsonl"
       - "data/eval/baseline-*.json"
   pull_request:
-    # also the settings (model ids, OCR check) and pinned dependencies the scored system
-    # runs with, and the dev sets and baselines eval/gate.py compares against
     paths:
       - "backend/src/sdrag/ingest/**"
       - "backend/src/sdrag/retrieval/**"
