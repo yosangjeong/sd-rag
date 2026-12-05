@@ -36,7 +36,7 @@ them is marked "measured on 12/3"; those results are in the README and in
 10. Infrastructure and deployment: Constraints; The CI eval gate; Deploy procedure; Dead-letter queue alarm
 11. Evaluation: Set names follow their role; Gold answers; Generated questions; Real questions; Held-out real questions; A fresh test set; A supplement to the fresh set; Development sets and a human check; Pooling; Judges (trust, v3, human grading, Answer agreement); Run-to-run variation; One file: Claude and ChatGPT compared; Scoring and tooling
 12. Reviews and fixes: Code review (2026-11-16); Consistency audit; Full code review (2026-11-28); Siblings treated alike; Code review, third pass (2026-11-29); Reviews before the final measurement (2026-12-03)
-13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Third deployment rehearsal (2026-12-01); Test-set measurement (2026-12-03); Final deploy (2026-12-04); Still to run
+13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Third deployment rehearsal (2026-12-01); Test-set measurement (2026-12-03); Final deploy (2026-12-04); Cleanup after the measurement (2026-12-05); Still to run
 
 ## 1. Corpus and parsing
 
@@ -2230,6 +2230,45 @@ empty value (no question asked); set again from a terminal, and the subscription
 Re-measured on the deployment (README, "Deployed service"): basic mode first text 6.2 s,
 done 10.2 s (medians, 10 questions), agent 15.8 s; 70 uploads in 733 s. Then
 `DEPLOY_ROLE_ARN` was deleted, so the README pushes after it did not redeploy.
+
+### Cleanup after the measurement (2026-12-05)
+
+A review for readability (earlier reviews had looked only for bugs) found about 90 places
+in the code: the same block written twice, values computed twice, parameters and fields
+nobody reads, names that say something else, comments that no longer matched the code.
+The interview reviews the code, so they were cleaned up after the test-set measurement,
+without changing what the code does:
+
+- Comments first (`f824e76`, line counts kept), then the code by area (`7a9026c` ingest
+  and the figure check, `6bb4b0c` retrieval, agent and answer, `d8efbc0` API and worker,
+  `28dda91` page, `4a684ab` infra).
+- Checked against snapshots taken before: the chunks of all 70 corpus documents with both
+  strategies (15,348 index records with their embedding input, OCR from the cache) and
+  the figure check on the 3,522 stored answers are byte-identical; the CloudFormation
+  templates differ only in that the worker no longer gets the Cognito client id (only the
+  API verifies tokens); unit tests pass; the eval gate on the dev sets: the first run stopped before scoring: its scoring step
+  (which parses the corpus again to anchor the gold quotes) had no OCR cache folder, read
+  three scanned pages again with the model, and one table came out differently, so a
+  gold quote was not found; with the cache folders set for the whole job (`187a7a2`) it
+  passed: labor dev hit@10 0.988 / MRR 0.944 against 1.000 / 0.943 on the code before
+  (the run of 2026-12-04), real-estate dev 1.000 / 0.938 both times. The gate calls the
+  translator and the reranker afresh, so one labor question leaving the top 10 while one
+  more came first reads as run-to-run variation (the gate allows 0.03).
+- One visible change, a fix: the source panel's line had lost its style (its class name
+  was renamed with a variable on 2026-11-29), and it now uses the citation's page format
+  (a range reads p.3-4 there too).
+- Left as they were, since the cleanup would change behavior or risk the service: the
+  ALB security group's description (a new description replaces the group), `/api/me`'s
+  `user` (an evaluator's own hash, to find their lines in the log view), the chat
+  response's `tokens` and its unfiltered `steps`/`searched`, the page's non-streaming
+  fallback, and the old-output fallback of `after_deploy.sh`.
+
+Redeployed the same day: `deploy.yml` by hand (5.5 min), then `DEPLOY_ROLE_ARN` deleted again.
+Checked on the deployment: both API tasks on the new task definition; answers with
+citations in the basic mode and, streamed, in the agent mode; user1's upload absent
+from an evaluator's list and its source 404 to them, public sources 200 to both; the
+log view 403 for a regular account and 200 for an evaluator; in a browser, the source
+panel's line styled again and reading p.31-32 like its citation.
 
 ### Still to run (schedule decided 2026-11-29)
 

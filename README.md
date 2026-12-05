@@ -108,9 +108,14 @@ sections no other set answers from (`docs/decisions.md`, "A fresh test set").
 ## Results
 
 The retrieval and answer tables below are from the untouched test sets, scored once on
-2026-12-03 with the code at `52998c6` (the service runs the same code: the commits after
-it changed results, docs, code comments and two bits of page text, an English example
-question and the log view's time zone): `mixed_gen_test` 396 + `mixed_real_test` 79 (+ 21
+2026-12-03 with the code at `52998c6`. The commits after it changed results, docs, two
+bits of page text (an English example question, the log view's time zone), one page fix
+(the source panel's style) and, on 2026-12-05, cleanups that keep what the code does: the
+chunks of all 70 documents and the figure check on 3,522 stored answers came out
+byte-identical, and the dev-set eval gate scored within one question of the code before
+(labor hit@10 0.988 / MRR 0.944 against 1.000 / 0.943, real estate the same;
+`docs/decisions.md`, "Cleanup after the measurement"). The service was redeployed with
+them on 2026-12-05. Sets: `mixed_gen_test` 396 + `mixed_real_test` 79 (+ 21
 unanswerable), the supplement's 19 reported apart. The tables are printed from the stored
 summaries by `eval/report_tables.py`; the development record (the former test sets, now
 `_dev2`) by `report_tables.py --dev`, discussed in `docs/decisions.md`. The unseen,
