@@ -45,6 +45,11 @@ jobs:
     if: ${{ vars.EVAL_ROLE_ARN != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # For every step: indexing, and the scoring, which parses the corpus again to
+    # anchor the gold quotes. Set only on the index step, the scoring read the scanned
+    # pages again with the model, and a page read differently moved a quote
+    # (2026-12-05).
+    env: { SDRAG_OCR_CACHE_DIR: /home/runner/cache/ocr, SDRAG_EMBED_CACHE_DIR: /home/runner/cache/embed }
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -63,7 +68,6 @@ jobs:
           done
       - name: Index
         working-directory: backend
-        env: { SDRAG_OCR_CACHE_DIR: /home/runner/cache/ocr, SDRAG_EMBED_CACHE_DIR: /home/runner/cache/embed }
         run: uv sync --frozen && uv run python -m sdrag.ingest.pipeline --strategy structure --recreate
       - name: Score the dev sets (served system) and compare with the baselines
         working-directory: backend
