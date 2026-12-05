@@ -27,21 +27,22 @@ from sdrag.common.config import settings
 WORK = Path("/tmp/corpus")  # the task's working folder
 
 
-def fetch(s3, bucket: str, name: str, dest: Path) -> None:
-    """Download s3://<bucket>/corpus/<name>.tgz and unpack it into dest."""
-    dest.mkdir(parents=True, exist_ok=True)
+def fetch(s3, bucket: str, name: str) -> None:
+    """Download s3://<bucket>/corpus/<name>.tgz and unpack it into WORK."""
+    WORK.mkdir(parents=True, exist_ok=True)
     archive = WORK / f"{name}.tgz"
     s3.download_file(bucket, f"corpus/{name}.tgz", str(archive))
     with tarfile.open(archive) as tar:
-        # filter="data" refuses absolute paths and links that point outside dest
-        tar.extractall(dest, filter="data")
+        # filter="data" refuses absolute paths and links that point outside WORK
+        tar.extractall(WORK, filter="data")
 
 
-def store(s3, bucket: str, name: str, src: Path, arcname: str) -> None:
-    """Pack the folder src and upload it as s3://<bucket>/corpus/<name>.tgz."""
+def upload_cache(s3, bucket: str, name: str, src: Path) -> None:
+    """Pack the cache folder src as <name>/ and upload it as
+    s3://<bucket>/corpus/<name>.tgz (the archive fetch() unpacks)."""
     archive = WORK / f"{name}-new.tgz"
     with tarfile.open(archive, "w:gz") as tar:
-        tar.add(src, arcname=arcname)
+        tar.add(src, arcname=name)
     s3.upload_file(str(archive), bucket, f"corpus/{name}.tgz")
 
 
@@ -58,9 +59,9 @@ def main() -> None:
     args = ap.parse_args()
     s3 = boto3.client("s3", region_name=settings.aws_region)
     WORK.mkdir(parents=True, exist_ok=True)
-    fetch(s3, args.bucket, "corpus", WORK)  # gives WORK/data/manifest.csv and WORK/data/corpus/
-    fetch(s3, args.bucket, "ocr", WORK)  # gives WORK/ocr/
-    fetch(s3, args.bucket, "embed", WORK)  # gives WORK/embed/
+    fetch(s3, args.bucket, "corpus")  # gives WORK/data/manifest.csv and WORK/data/corpus/
+    fetch(s3, args.bucket, "ocr")  # gives WORK/ocr/
+    fetch(s3, args.bucket, "embed")  # gives WORK/embed/
     caches = {"ocr": WORK / "ocr", "embed": WORK / "embed"}
     # how many entries each cache has now, so we can see afterwards if any were added
     before = {}
@@ -90,7 +91,7 @@ def main() -> None:
         added = count_entries(folder) - before[name]
         print(f"{name} cache: {added} new entries", flush=True)
         if added:
-            store(s3, args.bucket, name, folder, name)
+            upload_cache(s3, args.bucket, name, folder)
     if (WORK / "stats.json").exists():
         s3.upload_file(str(WORK / "stats.json"), args.bucket, f"corpus/ingest-{args.strategy}.json")
     sys.exit(code)

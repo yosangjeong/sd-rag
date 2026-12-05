@@ -44,7 +44,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from sdrag.api import logs_api
-from sdrag.api.auth import current_evaluator, current_user
+from sdrag.api.auth import current_claims, current_evaluator, current_user, is_evaluator
 from sdrag.api.store import DynamoStore, MemoryStore, new_id
 from sdrag.common.config import settings
 from sdrag.common.llm import BedrockChat
@@ -96,7 +96,6 @@ def get_deps() -> SimpleNamespace:
     deps = SimpleNamespace(
         client=client,
         embedder=embedder,
-        chat=chat,
         store=store,
         index=settings.index,
         ocr=ocr,
@@ -179,7 +178,7 @@ class BodyLimit:
         sign_in=None,
     ):
         self.app = app
-        self.other_limit = limit
+        self.limit = limit
         self.upload_limit = upload_limit
         self.upload_path = upload_path
         self.sign_in = sign_in
@@ -187,7 +186,7 @@ class BodyLimit:
     def limit_for(self, path: str) -> int:
         if self.upload_limit is not None and path == self.upload_path:
             return self.upload_limit
-        return self.other_limit
+        return self.limit
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -319,6 +318,19 @@ def _history(deps, user: str, body: ChatIn) -> list[dict]:
     return history
 
 
+def _log_question(request_id: str, user: str, body: ChatIn, **extra) -> None:
+    """The "question" log line of both chat endpoints (the stream one adds stream=True)."""
+    log(
+        "question",
+        request_id=request_id,
+        user=user_hash(user),
+        mode=body.mode,
+        question=body.message,
+        scope=body.documents,
+        **extra,
+    )
+
+
 def _finish(deps, user: str, body: ChatIn, request_id: str, reply) -> dict:
     """The last steps of both chat endpoints: write the audit record, store the
     question and the answer, and build the response body."""
@@ -376,14 +388,7 @@ def chat(body: ChatIn, request: Request, user: str = Depends(current_user)) -> d
     deps = get_deps()
     request_id = request.state.request_id
     history = _history(deps, user, body)
-    log(
-        "question",
-        request_id=request_id,
-        user=user_hash(user),
-        mode=body.mode,
-        question=body.message,
-        scope=body.documents,
-    )
+    _log_question(request_id, user, body)
     reply = deps.service.ask(user, body.message, body.mode, request_id, history, body.documents)
     return _finish(deps, user, body, request_id, reply)
 
@@ -405,15 +410,7 @@ def chat_stream(body: ChatIn, request: Request, user: str = Depends(current_user
     deps = get_deps()
     request_id = request.state.request_id
     history = _history(deps, user, body)  # a 404 here is still a plain HTTP error
-    log(
-        "question",
-        request_id=request_id,
-        user=user_hash(user),
-        mode=body.mode,
-        question=body.message,
-        scope=body.documents,
-        stream=True,
-    )
+    _log_question(request_id, user, body, stream=True)
     # the answering thread puts events here; lines() below sends them to the browser
     events: queue.Queue = queue.Queue()
     done = object()  # a unique marker: "no more events"
@@ -529,15 +526,15 @@ def _safe_name(raw: str) -> str:
     stem, suffix = os.path.splitext(name)
     while len((stem + suffix).encode()) > MAX_NAME_BYTES and stem:
         stem = stem[:-1]  # one character shorter until it fits
-    if not stem + suffix:
-        return "file"
+    # never empty: name is not empty, and stem is cut only while it is too long
     return stem + suffix
 
 
 def _accept(deps, user: str, f: UploadFile, name: str, have: dict, request: Request) -> dict:
     """Check, store and queue one uploaded file. Returns {"id", "file"} when the file is
     accepted, or {"file", "reason"} when it is refused."""
-    if Path(name).suffix.lower() not in ALLOWED:
+    suffix = Path(name).suffix.lower()  # ".pdf", ".docx", ...
+    if suffix not in ALLOWED:
         return {"file": name, "reason": "only PDF, DOCX and HWPX"}
     doc_id = new_id()
     local = Path(settings.upload_dir) / user_hash(user) / doc_id / name
@@ -549,9 +546,9 @@ def _accept(deps, user: str, f: UploadFile, name: str, have: dict, request: Requ
         if sha in have:
             local.unlink(missing_ok=True)
             return {"file": name, "reason": f"already uploaded (as {have[sha]})"}
-        if not _looks_like(local, Path(name).suffix.lower()):
+        if not _looks_like(local, suffix):
             local.unlink(missing_ok=True)
-            if name.lower().endswith(".pdf"):
+            if suffix == ".pdf":
                 reason = "not a PDF file"
             else:
                 reason = (
@@ -704,16 +701,12 @@ def logs(
 
 
 @app.get("/api/me")
-def me(request: Request, user: str = Depends(current_user)) -> dict:
+# Depends() in a default is FastAPI's way. The lint rule B008 lets the str-typed
+# endpoints pass (a str cannot be changed), but not this dict.
+def me(claims: dict = Depends(current_claims)) -> dict:  # noqa: B008
     """Who is signed in, and whether they are an evaluator. The page shows the log
     viewer to evaluators only."""
-    h = request.headers
-    try:
-        current_evaluator(h.get("authorization"), h.get("x-dev-user"), h.get("x-dev-groups"))
-        evaluator = True
-    except HTTPException:
-        evaluator = False
-    return {"user": user_hash(user), "evaluator": evaluator}
+    return {"user": user_hash(claims["sub"]), "evaluator": is_evaluator(claims)}
 
 
 @app.get("/api/library")

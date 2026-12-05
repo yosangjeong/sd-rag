@@ -86,7 +86,12 @@ def _shown(e: Exception) -> str:
     return f"처리 중 오류 ({type(e).__name__})"
 
 
-def _remove_chunks(deps, index_doc_id: str, keep: list[str] | None = None) -> None:
+def index_id(doc_id: str) -> str:
+    """An upload's id in the search index. "u-" keeps it apart from the corpus ids."""
+    return f"u-{doc_id}"
+
+
+def remove_chunks(deps, index_doc_id: str, keep: list[str] | None = None) -> None:
     """Delete a document's chunks from the index, except the chunk ids in `keep`.
     `index_doc_id` is the document's id in the index ("u-<id>" for an upload), not the
     plain id that the store uses."""
@@ -140,11 +145,12 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
         for b in parsed.blocks:
             if b.page:
                 pages.add(b.page)
-        if parsed.ocr_pages and 2 * len(parsed.ocr_pages) >= max(1, len(pages)):
+        ocr_page_set = set(parsed.ocr_pages)  # parse lists each OCR'd page once
+        if ocr_page_set and 2 * len(ocr_page_set) >= max(1, len(pages)):
             file_type = "scan"
         else:
             file_type = sniff_format(path)  # "pdf", "docx" or "hwpx"
-        meta = DocInfo(f"u-{doc_id}", detect_lang(full), filename, file_type, ("upload",), path)
+        meta = DocInfo(index_id(doc_id), detect_lang(full), filename, file_type, ("upload",), path)
         chunks = chunk_structure(parsed, meta.id)
         if not chunks:
             raise UnreadableFile(
@@ -154,7 +160,6 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
         texts = [embed_input(c, meta.title) for c in chunks]  # what each vector is made from
         vectors = deps.embedder.embed(texts)
         t2 = time.perf_counter()
-        ocr_page_set = set(parsed.ocr_pages)
         deps.store.update_document(user, doc_id, stage="indexing")
         # One index record per chunk: its text, its vector and the document's details.
         sources = []
@@ -164,7 +169,7 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
         # An earlier try of this file may have indexed more chunks, because its OCR read
         # a page differently. Delete those extra ones, or they would stay searchable
         # next to this result.
-        _remove_chunks(deps, meta.id, keep=[c.id for c in chunks])
+        remove_chunks(deps, meta.id, keep=[c.id for c in chunks])
         t3 = time.perf_counter()
         result = {
             "status": "done",
@@ -192,11 +197,10 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
         log("error", path="ingest", doc_id=doc_id, error=f"{type(e).__name__}: {e}"[:1000])
         # Chunks already indexed must not stay searchable. (On a retry they stay: the
         # next try replaces them.)
-        if not transient:
-            _remove_chunks(deps, f"u-{doc_id}")
         if transient:
             status = "retrying"
         else:
+            remove_chunks(deps, index_id(doc_id))
             status = "failed"
         result = {
             "status": status,
@@ -204,11 +208,32 @@ def process(user: str, doc_id: str, path: Path, filename: str, deps) -> dict:
             "error": shown[:300],
             "finished": time.time(),
         }
+    record_result(deps, user, doc_id, result)
+    return result
+
+
+def record_result(deps, user: str, doc_id: str, result: dict) -> None:
+    """Store a try's result in the document's record, and write its "ingest" log line
+    (the evaluators' upload log)."""
     deps.store.update_document(user, doc_id, **result)
     logged = dict(result)
     logged.pop("finished", None)  # the log line has its own time
     log("ingest", user=user_hash(user), doc_id=doc_id, **logged)
-    return result
+
+
+def give_up(deps, user: str, doc_id: str, error: str) -> None:
+    """Give up on a file that no try could process. Its chunks are removed from the
+    index (a busy index may have taken some batches). Its status becomes "failed". An
+    "ingest" log line is written, as for every other outcome, so the evaluators' upload
+    log shows how the file ended. Used by the SQS worker (worker/main.py) and by
+    LocalQueue below."""
+    remove_chunks(deps, index_id(doc_id))
+    # "finished" is recorded as for every other outcome: eval/upload_bench.py uses it
+    # to time the run.
+    deps.store.update_document(
+        user, doc_id, status="failed", stage="", error=error, finished=time.time()
+    )
+    log("ingest", user=user_hash(user), doc_id=doc_id, status="failed", stage="", error=error)
 
 
 # Local runs: how many times a file is tried, and the wait between tries. In AWS the
@@ -225,7 +250,7 @@ class LocalQueue:
         self.pool = ThreadPoolExecutor(workers)
         self.retry_s = retry_s
 
-    def send(self, user: str, doc_id: str, path: Path, filename: str, key: str = "") -> None:
+    def send(self, user: str, doc_id: str, path: Path, filename: str) -> None:
         self.pool.submit(self._run, user, doc_id, path, filename)
 
     def _run(self, user: str, doc_id: str, path: Path, filename: str) -> None:
@@ -251,20 +276,9 @@ class LocalQueue:
                     return
                 if attempt < LOCAL_TRIES:
                     time.sleep(self.retry_s)
-            # as worker/main.py _give_up: what a busy index took is removed
-            _remove_chunks(self.deps, f"u-{doc_id}")
+            # the last try was a passing failure too: give up, as worker/main.py does
             error = (result.get("error") or "처리하지 못했습니다") + " (재시도 끝)"
-            self.deps.store.update_document(
-                user, doc_id, status="failed", stage="", error=error, finished=time.time()
-            )
-            log(
-                "ingest",
-                user=user_hash(user),
-                doc_id=doc_id,
-                status="failed",
-                stage="",
-                error=error,
-            )
+            give_up(self.deps, user, doc_id, error)
         finally:
             path.unlink(missing_ok=True)
 

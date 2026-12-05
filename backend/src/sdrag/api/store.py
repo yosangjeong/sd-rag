@@ -65,16 +65,17 @@ class MemoryStore:
     def add_message(self, user, conv_id, message):
         conv_id = conv_id or new_id()
         key = (user, f"CONV#{conv_id}")
+        now = time.time()
         if key not in self.items:  # a new conversation, titled by its first message
             self.items[key] = {
                 "id": conv_id,
                 "title": message["text"][:60],
                 "messages": [],
-                "ts": time.time(),
+                "ts": now,
             }
         item = self.items[key]
         item["messages"].append(message)
-        item["updated"] = time.time()  # as in DynamoStore: the list is sorted by this
+        item["updated"] = now  # as in DynamoStore: the list is sorted by this
         return conv_id
 
     def conversations(self, user):

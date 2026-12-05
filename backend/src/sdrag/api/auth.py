@@ -30,14 +30,17 @@ from fastapi import Header, HTTPException
 from sdrag.common.config import settings
 
 
+def _issuer() -> str:
+    """The user pool's URL: the "iss" field of its tokens, and where its keys are."""
+    return (
+        f"https://cognito-idp.{settings.aws_region}.amazonaws.com/{settings.cognito_user_pool_id}"
+    )
+
+
 @lru_cache(maxsize=1)
 def _jwks() -> jwt.PyJWKClient:
     # the user pool's public keys, which sign its tokens
-    url = (
-        f"https://cognito-idp.{settings.aws_region}.amazonaws.com/"
-        f"{settings.cognito_user_pool_id}/.well-known/jwks.json"
-    )
-    return jwt.PyJWKClient(url, cache_keys=True)
+    return jwt.PyJWKClient(f"{_issuer()}/.well-known/jwks.json", cache_keys=True)
 
 
 def claims_of(token: str) -> dict:
@@ -45,15 +48,12 @@ def claims_of(token: str) -> dict:
     jwt.PyJWTError. Note: an unknown key id, or a failed fetch of the keys, raises
     PyJWKClientError, which is a PyJWTError but not an InvalidTokenError."""
     key = _jwks().get_signing_key_from_jwt(token).key
-    issuer = (
-        f"https://cognito-idp.{settings.aws_region}.amazonaws.com/{settings.cognito_user_pool_id}"
-    )
     claims = jwt.decode(
         token,
         key,
         algorithms=["RS256"],
         audience=settings.cognito_client_id,
-        issuer=issuer,
+        issuer=_issuer(),
         options={"require": ["exp", "sub", "iss", "aud"]},
     )
     if claims.get("token_use") != "id":
@@ -80,6 +80,15 @@ def _claims(authorization: str | None, x_dev_user: str | None, x_dev_groups: str
         raise HTTPException(401, "invalid or expired token") from e
 
 
+def current_claims(
+    authorization: str | None = Header(default=None),
+    x_dev_user: str | None = Header(default=None),
+    x_dev_groups: str | None = Header(default=None),
+) -> dict:
+    """All the claims of the signed-in user (for /api/me, which needs the groups too)."""
+    return _claims(authorization, x_dev_user, x_dev_groups)
+
+
 def current_user(
     authorization: str | None = Header(default=None),
     x_dev_user: str | None = Header(default=None),
@@ -92,6 +101,10 @@ def current_user(
 EVALUATORS = "evaluators"
 
 
+def is_evaluator(claims: dict) -> bool:
+    return EVALUATORS in claims.get("cognito:groups", [])
+
+
 def current_evaluator(
     authorization: str | None = Header(default=None),
     x_dev_user: str | None = Header(default=None),
@@ -100,6 +113,6 @@ def current_evaluator(
     """The user id of a signed-in member of the evaluators group. Anyone else gets a
     403 error."""
     claims = _claims(authorization, x_dev_user, x_dev_groups)
-    if EVALUATORS not in claims.get("cognito:groups", []):
+    if not is_evaluator(claims):
         raise HTTPException(403, "evaluators only")
     return claims["sub"]

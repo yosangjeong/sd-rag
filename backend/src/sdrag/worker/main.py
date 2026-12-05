@@ -29,7 +29,6 @@ import os
 import signal
 import tempfile
 import threading
-import time
 import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,11 +37,11 @@ import boto3
 
 from sdrag.api.store import DynamoStore
 from sdrag.common.config import settings
-from sdrag.common.logs import log, user_hash
+from sdrag.common.logs import log
 from sdrag.common.search_client import make_client
 from sdrag.ingest.ocr import build_ocr
 from sdrag.retrieval.embed import TitanEmbedder
-from sdrag.worker.job import _remove_chunks, process
+from sdrag.worker.job import give_up, process, record_result
 
 # A job runs at most this many times. The queue's maxReceiveCount is one more
 # (infra/stacks/data.py). A delivery after the last try means the task died in the
@@ -186,27 +185,6 @@ class Heartbeat:
         self.thread.join()
 
 
-def _give_up(deps, job: dict, error: str) -> None:
-    """Give up on a file that no try could process. Its chunks are removed from the
-    index (a busy index may have taken some batches). Its status becomes "failed". An
-    "ingest" log line is written, as for every other outcome (worker/job.py), so the
-    evaluators' upload log shows how the file ended."""
-    _remove_chunks(deps, f"u-{job['doc_id']}")
-    # "finished" is recorded as for every other outcome: eval/upload_bench.py uses it
-    # to time the run.
-    deps.store.update_document(
-        job["user"], job["doc_id"], status="failed", stage="", error=error, finished=time.time()
-    )
-    log(
-        "ingest",
-        user=user_hash(job["user"]),
-        doc_id=job["doc_id"],
-        status="failed",
-        stage="",
-        error=error,
-    )
-
-
 def _status(deps, job: dict) -> str | None:
     """The status recorded for this job's file, or None if there is no record."""
     for d in deps.store.documents(job["user"]):
@@ -228,7 +206,7 @@ def handle(message: dict, sqs, s3, deps) -> None:
         # Or the last try finished the file but could not delete the message: then its
         # outcome stands (done: its chunks stay; failed: its own reason stays).
         if _status(deps, job) not in ("done", "failed"):
-            _give_up(deps, job, "처리 도중 작업이 멈췄습니다 (재시도 끝)")
+            give_up(deps, job["user"], job["doc_id"], "처리 도중 작업이 멈췄습니다 (재시도 끝)")
         sqs.delete_message(QueueUrl=settings.upload_queue_url, ReceiptHandle=receipt)
         return
     last_try = receives >= MAX_TRIES
@@ -251,15 +229,14 @@ def handle(message: dict, sqs, s3, deps) -> None:
                 # stage is cleared: a try that died in the middle may have left one set
                 result = {"status": "retrying", "stage": "", "error": "파일을 내려받지 못했습니다"}
                 # "retrying", not "queued": the user sees the file was tried
-                deps.store.update_document(job["user"], job["doc_id"], **result)
-                log("ingest", user=user_hash(job["user"]), doc_id=job["doc_id"], **result)
+                record_result(deps, job["user"], job["doc_id"], result)
             else:
                 result = process(job["user"], job["doc_id"], path, job["filename"], deps)
         if result["status"] == "retrying" and last_try:
             # This was the last try. Say "failed" instead of "retrying" forever, and
             # delete the message.
             reason = result.get("error") or "처리하지 못했습니다"
-            _give_up(deps, job, reason + " (재시도 끝)")
+            give_up(deps, job["user"], job["doc_id"], reason + " (재시도 끝)")
             sqs.delete_message(QueueUrl=settings.upload_queue_url, ReceiptHandle=receipt)
         elif result["status"] == "retrying":  # try again in a minute
             _retry_in(sqs, receipt, 60)

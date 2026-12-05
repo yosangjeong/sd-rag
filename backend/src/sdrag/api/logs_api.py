@@ -143,7 +143,8 @@ def _local(preset: str, minutes: int, request_id: str) -> list[dict]:
                 out.append(r)
         if preset == "request":
             return out  # one request's steps, oldest first
-        return out[::-1][:100]  # the newest 100, newest first
+        # the newest 100, newest first (in AWS the "errors" query stops at 50)
+        return out[::-1][:100]
 
     if preset == "tool_calls":
         tools = Counter()  # how many times each tool was called
@@ -166,12 +167,12 @@ def _local(preset: str, minutes: int, request_id: str) -> list[dict]:
         # The 95th percentile, computed as Insights' pct(latency_ms, 95) does: sort the
         # values and take the one at position ceil(0.95 * n) ("nearest rank").
         rank = -(-95 * len(rs) // 100)  # ceil(0.95 * n), in whole numbers
-        p95 = latencies[max(0, rank - 1)]
+        p95 = latencies[rank - 1]  # every mode has at least one answer, so rank >= 1
         rows.append(
             {
                 "mode": m,
                 "n": len(rs),
-                "avg_ms": round(statistics.mean(r["latency_ms"] for r in rs)),
+                "avg_ms": round(statistics.mean(latencies)),
                 "p95_ms": p95,
                 "input_tokens": round(statistics.mean(r["llm_input_tokens"] for r in rs)),
                 "output_tokens": round(statistics.mean(r["llm_output_tokens"] for r in rs)),

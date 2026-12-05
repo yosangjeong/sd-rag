@@ -70,11 +70,13 @@ def test_a_late_delivery_of_a_file_already_done_keeps_it():
 
 
 def test_a_final_failure_writes_the_ingest_line_like_every_outcome():
+    from sdrag.worker import job  # give_up, which writes the line, is in job.py
+
     for receives, result in (
         (w.MAX_TRIES, {"status": "retrying", "error": "바쁨"}),
         (w.MAX_TRIES + 1, None),
     ):
-        with mock.patch.object(w, "log") as log:
+        with mock.patch.object(job, "log") as log:
             _run(receives, result)
         ingest = [c.kwargs for c in log.call_args_list if c.args == ("ingest",)]
         assert len(ingest) == 1 and ingest[0]["status"] == "failed" and ingest[0]["doc_id"] == "d1"
