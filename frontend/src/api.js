@@ -1,9 +1,18 @@
 import { idToken } from "./auth";
 
-async function call(path, options = {}) {
+// the sign-in token, when there is one, on top of the given headers
+async function authHeaders(headers = {}) {
   const token = await idToken();
-  const headers = { ...(options.headers || {}) };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  return token ? { ...headers, Authorization: `Bearer ${token}` } : { ...headers };
+}
+
+// the body of /api/chat and /api/chat/stream
+function chatBody(message, conversationId, mode, documents) {
+  return JSON.stringify({ message, conversation_id: conversationId, mode, documents });
+}
+
+async function call(path, options = {}) {
+  const headers = await authHeaders(options.headers);
   const r = await fetch(path, { ...options, headers });
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
   return r.json();
@@ -12,13 +21,10 @@ async function call(path, options = {}) {
 // /api/chat/stream: one JSON object per line; onEvent gets each (stage, delta, rewrite),
 // and the final "done" object is returned (an "error" line is thrown).
 async function chatStream(message, conversationId, mode, documents, onEvent) {
-  const token = await idToken();
-  const headers = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
   const r = await fetch("/api/chat/stream", {
     method: "POST",
-    headers,
-    body: JSON.stringify({ message, conversation_id: conversationId, mode, documents }),
+    headers: await authHeaders({ "Content-Type": "application/json" }),
+    body: chatBody(message, conversationId, mode, documents),
   });
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
   const reader = r.body.getReader();
@@ -48,7 +54,7 @@ export const api = {
     call("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, conversation_id: conversationId, mode, documents }),
+      body: chatBody(message, conversationId, mode, documents),
     }),
   library: () => call("/api/library"),
   me: () => call("/api/me"),

@@ -7,9 +7,14 @@ import Answer, { Sources } from "./Answer";
 import Logs from "./Logs";
 import { VersionBadge, splitVersionLabel } from "./versions";
 
+// "p.3" or "p.3-4"; "" when the passage has no page (DOCX, HWPX)
+function pageLabel(c) {
+  return c.page_start ? `p.${c.page_start}${c.page_end && c.page_end !== c.page_start ? `-${c.page_end}` : ""}` : "";
+}
+
 function citationLabel(c) {
-  const page = c.page_start ? ` p.${c.page_start}${c.page_end && c.page_end !== c.page_start ? `-${c.page_end}` : ""}` : "";
-  return `${c.title} › ${splitVersionLabel(c.heading).base}${page}`;
+  const page = pageLabel(c);
+  return `${c.title} › ${splitVersionLabel(c.heading).base}${page ? ` ${page}` : ""}`;
 }
 
 // starting points on the empty page: both languages, both fields, one cross-lingual
@@ -33,6 +38,8 @@ const UPLOAD_STATUS_KO = { queued: "대기", processing: "처리 중", retrying:
 const ACTIVE_STATUSES = ["queued", "processing", "retrying"];
 
 const MAX_FILES = 100;
+const MAX_FILE_MB = 50; // the API's limit per file
+const BATCH = 10; // files per upload request
 // the API's reasons for refusing a file (backend/src/sdrag/api/main.py upload()), in
 // Korean; an unknown reason is shown as sent
 function uploadRejectionKo(reason) {
@@ -71,21 +78,21 @@ function Uploads({ onAsk }) {
       input.current.value = "";
       return;
     }
-    // the API refuses files over 50 MB; say so before sending them
-    const big = files.filter((f) => f.size > 50 * 2 ** 20);
-    files = files.filter((f) => f.size <= 50 * 2 ** 20);
-    if (big.length) alert(big.map((f) => `${f.name}: 50 MB 초과`).join("\n"));
+    // the API refuses files over MAX_FILE_MB; say so before sending them
+    const big = files.filter((f) => f.size > MAX_FILE_MB * 2 ** 20);
+    files = files.filter((f) => f.size <= MAX_FILE_MB * 2 ** 20);
+    if (big.length) alert(big.map((f) => `${f.name}: ${MAX_FILE_MB} MB 초과`).join("\n"));
     if (!files.length) { input.current.value = ""; return; }
     setUploading(true);
     try {
-      // in requests of 10: one request of 100 large files could outlast CloudFront's 60 s
+      // in requests of BATCH: one request of 100 large files could outlast CloudFront's 60 s
       // one failed request (a 502, an expired sign-in) must not drop the rest: each is
       // sent, and the summary says which files did not go up
       const rejected = [];
       const unsent = [];
       let lastError = "";
-      for (let i = 0; i < files.length; i += 10) {
-        const batch = files.slice(i, i + 10);
+      for (let i = 0; i < files.length; i += BATCH) {
+        const batch = files.slice(i, i + BATCH);
         try {
           const r = await api.upload(batch);
           rejected.push(...r.rejected);
@@ -93,7 +100,7 @@ function Uploads({ onAsk }) {
           unsent.push(...batch.map((f) => f.name));
           lastError = err.message;
         }
-        refresh();
+        refresh(); // after every request, the last one included
       }
       const notes = rejected.map((x) => `${x.file}: ${uploadRejectionKo(x.reason)}`);
       if (unsent.length) {
@@ -107,7 +114,6 @@ function Uploads({ onAsk }) {
     } finally {
       setUploading(false);
       input.current.value = "";
-      refresh();
     }
   };
   const done = docs.filter((d) => d.status === "done").length;
@@ -134,7 +140,7 @@ function Uploads({ onAsk }) {
                   {d.status === "failed" && d.error ? ` · ${d.error}` : ""}
                 </small>
                 {d.status === "done" && d.doc && (
-                  <button className="link ask-doc" onClick={() => onAsk(d.doc, d.file)}>이 문서에 질문</button>
+                  <button className="link ask-doc" onClick={() => onAsk(d.doc)}>이 문서에 질문</button>
                 )}
               </li>
             ))}
@@ -173,6 +179,15 @@ export default function App({ user }) {
   // that arrives after the user moved on is not added to the conversation now on screen
   const conversationEpoch = useRef(0);
   const leaveConversation = () => { conversationEpoch.current += 1; setStreamingAnswer(null); };
+  // an empty conversation, over every document ("") or one document
+  const startConversation = (scopeId) => {
+    leaveConversation();
+    latest.current = null;
+    setScopeDocId(scopeId);
+    setConvId(null);
+    setMessages([]);
+    setSource(null);
+  };
   const openConversation = async (id) => {
     leaveConversation();
     setScopeDocId(""); // "이 문서에 질문" belongs to the conversation it started
@@ -249,10 +264,10 @@ export default function App({ user }) {
             {view === "logs" ? "← 채팅으로" : "로그 보기 (평가자)"}
           </button>
         )}
-        <Uploads onAsk={(id) => { leaveConversation(); latest.current = null; setScopeDocId(id); setConvId(null); setMessages([]); setSource(null);
+        <Uploads onAsk={(id) => { startConversation(id);
                                   api.library().then(setLibrary).catch(() => {});
                                   setTimeout(() => document.querySelector(".ask input")?.focus(), 0); }} />
-        <button className="button ghost" onClick={() => { leaveConversation(); latest.current = null; setScopeDocId(""); setConvId(null); setMessages([]); setSource(null); }}>
+        <button className="button ghost" onClick={() => startConversation("")}>
           + 새 대화
         </button>
         {convs.length > 0 && <div className="section-label">대화</div>}
@@ -304,10 +319,10 @@ export default function App({ user }) {
           ))}
           {asking && streamingAnswer && (
             <div className="msg assistant">
-              {streamingAnswer?.text ? <p className="draft">{streamingAnswer.text}</p> : null}
+              {streamingAnswer.text ? <p className="draft">{streamingAnswer.text}</p> : null}
               <p className="thinking">
                 <span className="dots"><i /><i /><i /></span>
-                {STAGE[streamingAnswer?.stage]?.(mode) || "근거를 찾고 답을 쓰는 중"}
+                {STAGE[streamingAnswer.stage]?.(mode) || "근거를 찾고 답을 쓰는 중"}
               </p>
             </div>
           )}
@@ -339,7 +354,7 @@ export default function App({ user }) {
           <header>
             <div>
               <div className="source-title">{source.title}</div>
-              <div className="source-citationLabel">{splitVersionLabel(source.heading).base}{source.page_start ? ` · p.${source.page_start}` : ""}</div>
+              <div className="source-where">{splitVersionLabel(source.heading).base}{pageLabel(source) ? ` · ${pageLabel(source)}` : ""}</div>
               <VersionBadge heading={source.heading} />
             </div>
             <button className="link" onClick={() => setSource(null)} aria-label="닫기">닫기</button>
