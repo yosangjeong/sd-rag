@@ -9,6 +9,53 @@ OCR, chunking, embeddings, index, retrieval, answers, agent, service, infrastruc
 evaluation, then the code reviews and the rehearsals. A decision that was later replaced
 stays, as an "Earlier:" line under the one that replaced it. Dates are 2026.
 
+## In short
+
+The decisions that shaped the system, each with the number behind it. The section named
+in quotes holds the details. Test-set numbers are from the untouched test sets scored
+once on 2026-12-03 (README, "Results").
+
+- **One Region, no cross-Region calls** (ap-southeast-2). Bedrock's rerank models are not
+  offered here, and Claude and Cohere Embed v4 only through cross-Region inference, so
+  every model is one callable in this Region ("Constraints that shaped the above").
+- **OCR: Qwen3-VL on Bedrock, Textract as a check.** Korean CER 2.3% (body) and 0.4%
+  (tables) on the benchmark, 1.1% on a real phone scan. Textract read Korean tables worse
+  (11-12%), so it only checks the reader ("Engine: Qwen3-VL on Bedrock", "Textract
+  compared, and the check in the service").
+- **One chunk per article** (at most 500 tokens) rather than fixed windows: level or a
+  little ahead on the test sets (dense MRR 0.57 against 0.52), and a citation names one
+  article ("Structure chunks against fixed windows").
+- **Embeddings: Titan Text v2.** Among the in-Region models it found English chunks from
+  Korean questions far better (R@10 38.8% against Cohere v3's 5.0%) ("4. Embeddings").
+- **A wide candidate pool for the reranker** (about 70 chunks): the question, its
+  translation and the question in statute terms, each list on its own, the decree
+  articles that the found articles cite, and definitions. On the test sets MRR 0.82
+  (reranked hybrid) -> 0.89 (+ translation) -> 0.92 (served, with the jurisdiction
+  filter) ("Query translation: union, not fusion", "Wider candidate pool").
+- **Reranker: the answer model, listwise.** With no rerank model in the Region, GLM-4.7
+  reads all candidates at once and names the best 20: MRR 0.50 -> 0.82 on the test sets
+  ("Reranker").
+- **Jurisdiction filter.** A legal question searches only its country's statutes (uploads
+  always): no question of 557 labelled with the wrong country; before it, 8 of 27 answers
+  cited the other country's law ("Jurisdiction filter").
+- **Answers: GLM-4.7.** In-Region and fast. GLM-5 declined more unanswerable questions
+  (81% against 70%) but was slower and about 1.5x the price, and the other differences
+  were a few items; a switch needed a clear gain, so GLM-4.7 stays ("Answer model:
+  GLM-4.7").
+- **Figures checked against the cited sources** before an answer is shown: one rewrite,
+  then a warning beside the answer ("Figures checked against the sources").
+- **Agent mode kept as an option, not the default:** about the same accuracy at twice the
+  time and cost (MRR 0.92 both on the generated test set, 0.91 against 0.90 on the
+  real one) ("Agent on the wide pool").
+- **A CI eval gate** scores the dev sets on every change to parsing, chunking or
+  retrieval, and fails on a drop ("The CI eval gate").
+- **Evaluation:** gold answers are character ranges, pooled with the other passages that
+  answer too; every choice tuned on dev sets; the test sets scored once. Answers graded
+  by DeepSeek V3.2, which matched a blind human check on 23 of 25 ("A fresh test set",
+  "Pooling", "Judges").
+
+## Names used below
+
 Evaluation sets were renamed twice on 2026-11-29, finally to `<field>_<gen|real>_<dev|dev2|test>`
 ("Set names follow their role"); entries below use the current names: dev → labor_gen_dev, test → labor_gen_dev2, real → labor_real_dev2,
 real_unanswerable → labor_real_dev2_unanswerable, real_dev → labor_real_dev, dev_re →
@@ -36,7 +83,7 @@ them is marked "measured on 12/3"; those results are in the README and in
 10. Infrastructure and deployment: Constraints; The CI eval gate; Deploy procedure; Dead-letter queue alarm
 11. Evaluation: Set names follow their role; Gold answers; Generated questions; Real questions; Held-out real questions; A fresh test set; A supplement to the fresh set; Development sets and a human check; Pooling; Judges (trust, v3, human grading, Answer agreement); Run-to-run variation; One file: Claude and ChatGPT compared; Scoring and tooling
 12. Reviews and fixes: Code review (2026-11-16); Consistency audit; Full code review (2026-11-28); Siblings treated alike; Code review, third pass (2026-11-29); Reviews before the final measurement (2026-12-03)
-13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Third deployment rehearsal (2026-12-01); Test-set measurement (2026-12-03); Final deploy (2026-12-04); Cleanup after the measurement (2026-12-05); Still to run
+13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Third deployment rehearsal (2026-12-01); Test-set measurement (2026-12-03); Final deploy (2026-12-04); Cleanup after the measurement (2026-12-05); Schedule decided 2026-11-29: all done
 
 ## 1. Corpus and parsing
 
@@ -2270,7 +2317,7 @@ from an evaluator's list and its source 404 to them, public sources 200 to both;
 log view 403 for a regular account and 200 for an evaluator; in a browser, the source
 panel's line styled again and reading p.31-32 like its citation.
 
-### Still to run (schedule decided 2026-11-29)
+### Schedule decided 2026-11-29: all done
 
 - 12/1: done (third deployment rehearsal above); its fixes were made and deployed the same day.
 - 12/2, run on 12/1 after the rehearsal's fixes: the measurement rehearsal
