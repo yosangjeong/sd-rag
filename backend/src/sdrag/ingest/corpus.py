@@ -48,9 +48,9 @@ def corpus_path(data: Path, doc_id: str, fmt: str, tags=(), packed: bool | None 
     By default it is used when data/raw/corpus/ does not exist, that is, in a fresh
     clone of the repository."""
     if packed is None:
-        packed = not (data / "raw" / "corpus").exists()
+        packed = not layout.raw_corpus(data).exists()
     if packed:
-        return data / "corpus" / f"{doc_id}{EXT[fmt]}"
+        return layout.packed_corpus(data) / f"{doc_id}{EXT[fmt]}"
     if fmt == "scan":
         return layout.scan_path(data, doc_id, tags)
     if doc_id.startswith("kr-"):
@@ -71,6 +71,6 @@ def load_corpus(data: Path) -> list[DocInfo]:
         tags = row["tags"].split(";")
         if "eval-truth" in tags:  # ground truth for evaluation, not part of the corpus
             continue
-        path = corpus_path(data, row["id"], row["format"], row["tags"])
+        path = corpus_path(data, row["id"], row["format"], tags)
         docs.append(DocInfo(row["id"], row["lang"], row["title"], row["format"], tuple(tags), path))
     return docs

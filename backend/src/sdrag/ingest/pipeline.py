@@ -20,8 +20,6 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from opensearchpy import OpenSearch
-
 from sdrag.common.config import settings
 from sdrag.common.search_client import make_client
 from sdrag.ingest.chunk import STRATEGIES, embed_input
@@ -79,22 +77,6 @@ def prepare(
         index_s=0.0,  # set after indexing
     )
     return sources, stats
-
-
-def ingest(
-    meta: DocInfo,
-    client: OpenSearch,
-    index: str,
-    strategy: str,
-    embedder: Embedder,
-    ocr: OcrEngine | None,
-) -> DocStats:
-    """Prepare one document and add it to the index."""
-    sources, stats = prepare(meta, strategy, embedder, ocr)
-    t = time.perf_counter()
-    bulk_index(client, index, sources)
-    stats.index_s = round(time.perf_counter() - t, 2)
-    return stats
 
 
 def main() -> None:

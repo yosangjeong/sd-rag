@@ -160,7 +160,7 @@ class _ChunkBuilder:
         row = self.text.count("\n", self.starts[i], offset)
         return block.row_pages[min(row, len(block.row_pages) - 1)]
 
-    def emit(self, start: int, end: int, prefix: str = "", heading: str | None = None) -> None:
+    def emit(self, start: int, end: int, prefix: str = "") -> None:
         # Trim whitespace (such as block separators) at both edges, so that a span
         # holds only content.
         while start < end and self.text[start].isspace():
@@ -169,9 +169,8 @@ class _ChunkBuilder:
             end -= 1
         if start == end:
             return
+        # The chunk takes its first block's kind and heading.
         first = self.doc.blocks[self.block_at(start)]
-        if not heading:  # by default the chunk takes its first block's heading
-            heading = first.heading
         self.chunks.append(
             Chunk(
                 self.doc_id,
@@ -180,7 +179,7 @@ class _ChunkBuilder:
                 start,
                 end,
                 first.kind,
-                heading,
+                first.heading,
                 self.page_at(start),
                 self.page_at(end - 1),
             )

@@ -172,15 +172,16 @@ class HeadingTracker:
             return True
         return False
 
-    def update(self, text: str) -> None:
-        """Look at the start of a block's text and update the current heading."""
+    def update(self, text: str) -> bool:
+        """Look at the start of a block's text and update the current heading.
+        Return True if the text starts an annex (see update_annex)."""
         if self.update_annex(text):
-            return
+            return True
         if RE_ADDENDA.match(text):
             self.annex = None
             self.in_addenda = True
             self.heading = "부칙"
-            return
+            return False
         m = RE_ARTICLE.match(text)
         if m:
             # An article after an annex starts a new part (for example a second statute
@@ -189,9 +190,9 @@ class HeadingTracker:
             article = re.sub(r"\s+", "", m.group(1)) + m.group(2)
             self.annex = None
             self.heading = f"부칙 {article}" if self.in_addenda else article
-            return
+            return False
         if self.annex is not None:  # inside an annex, numbered items are not headings
-            return
+            return False
         lines = text.split("\n")
         m = RE_SECTION.match(lines[0])
         if m:
@@ -202,16 +203,16 @@ class HeadingTracker:
                 if title.endswith("-"):  # a word split with a hyphen: join with no space
                     title = title.rstrip("-") + nxt.strip()
                 else:
-                    title = title.rstrip("-") + " " + nxt.strip()
+                    title = title + " " + nxt.strip()
             self.heading = f"§ {m.group(1)} {title.rstrip('-').strip()}"
-            return
+            return False
         m = RE_FR_LABEL.match(lines[0])
         if m:
             # A new notice starts. One Federal Register page can hold several notices.
             if m.group(1) == "AGENCY":
                 self.fr_part = None
             self.heading = m.group(1)
-            return
+            return False
         m = _fr_part(lines[0])
         if m:
             label = f"{m.group(1)}. {m.group(2)}"
@@ -220,6 +221,7 @@ class HeadingTracker:
                 self.heading = label
             else:
                 self.heading = f"{self.fr_part} / {label}" if self.fr_part else label
+        return False
 
     def outline(self, text: str, level: int) -> None:
         """A heading marked by the document's own styles (DOCX "Heading 2", "Title").
@@ -266,8 +268,7 @@ def _hwpx_t(t_el) -> str:
             # Fixed-width and non-breaking spaces are spaces. Writing "" here
             # used to glue the words on each side together.
             parts.append(" ")
-        else:
-            parts.append("")
+        # any other element adds no text of its own, only its tail
         parts.append(child.tail or "")
     return "".join(parts)
 
@@ -458,16 +459,21 @@ def _docx_cell_text(cell) -> str:
                     row_texts.append(" · ".join(cell_texts))
                 parts.append("; ".join(row_texts))
             elif el.tag in (f"{W}sdt", f"{W}customXml"):  # a content control in the cell
-                if el.tag == f"{W}sdt":
-                    content = el.find(f"{W}sdtContent")
-                else:
-                    content = el
+                content = _docx_control_content(el)
                 if content is not None:
                     visit(content)
 
     visit(cell._tc)
     non_empty = [part for part in parts if part.strip()]
     return "\n".join(non_empty).strip()
+
+
+def _docx_control_content(el):
+    """The element that holds a content control's paragraphs and tables: the
+    w:sdtContent of a w:sdt (None if it has none), or the w:customXml itself."""
+    if el.tag == f"{W}sdt":
+        return el.find(f"{W}sdtContent")
+    return el
 
 
 def _docx_para_text(p) -> str:
@@ -549,21 +555,18 @@ def parse_docx(path: Path) -> ParsedDocument:
         for el in container_el.iterchildren():
             # content controls (used in forms and cover pages): read what is inside
             if el.tag in (f"{W}sdt", f"{W}customXml"):
-                if el.tag == f"{W}sdt":
-                    content = el.find(f"{W}sdtContent")
-                else:
-                    content = el
+                content = _docx_control_content(el)
                 if content is not None:
                     walk(content, parent)
             elif el.tag == f"{W}p":
                 para = Paragraph(el, parent)
                 text = _docx_para_text(el).strip()
                 if text:
-                    tracker.update(text)
+                    is_annex = tracker.update(text)
                     # A paragraph with a heading style ends an open annex, unless it is
                     # the annex's own title.
                     level = _docx_heading_level(para)
-                    if level is not None and not tracker.update_annex(text):
+                    if level is not None and not is_annex:
                         tracker.outline(text, level)
                     doc.blocks.append(Block("text", text, len(doc.blocks), heading=tracker.current))
             elif el.tag == f"{W}tbl":
@@ -724,10 +727,13 @@ def dehyphenate(text: str) -> str:
     return re.sub(r"(\w) ?-\n(?=[a-z])", r"\1", text)
 
 
+# The numbers and letters that start a list item: ①, "1.", "가.", "1)", "가)", "(1)".
+# RE_CELL_ITEM and RE_LINE_OPENER both start with these.
+LIST_MARKERS = r"[①-⑳]|\d+\.|[가-하]\.|\d+\)|[가-하]\)|\(\d+\)"
 # A line inside a table cell that starts a list item: "1. 가설공사", "가. 굴착",
 # "※ 비고", "① 간담도계". Before ① was added, such a line was glued to the line
 # before it ("진찰① 간담도계").
-RE_CELL_ITEM = re.compile(r"^([①-⑳]|\d+\.|[가-하]\.|\d+\)|[가-하]\)|\(\d+\)|[※ㆍ·-])")
+RE_CELL_ITEM = re.compile(r"^(" + LIST_MARKERS + r"|[※ㆍ·-])")
 
 
 def _pdf_cell(cell: str | None) -> str:
@@ -862,7 +868,8 @@ def _widen_unruled(page, t):
         if a <= cx < b:
             col = (a, b)
             break
-    band = page.crop((col[0], t.bbox[1], min(col[1], x1), t.bbox[3]))
+    box = (col[0], t.bbox[1], min(col[1], x1), t.bbox[3])  # the table's height in its column
+    band = page.crop(box)
     text_rows = band.extract_table({"vertical_strategy": "text", "horizontal_strategy": "text"})
     width = max((len(r) for r in rows), default=0)
     # keep the new reading only if it has more columns and more rows than before
@@ -874,7 +881,7 @@ def _widen_unruled(page, t):
     for r in text_rows:
         if any((c or "").strip() for c in r):  # a blank row is left out
             cleaned_rows.append([_unruled_cell(c) for c in r])
-    return _Table((col[0], t.bbox[1], min(col[1], x1), t.bbox[3]), cleaned_rows)
+    return _Table(box, cleaned_rows)
 
 
 def _unruled_cell(cell: str | None) -> str:
@@ -1002,12 +1009,12 @@ def _pdf_page_parts(page, tables, running: set[str]) -> list[tuple[str, object]]
         base = base.filter(outside_running_lines)
     parts: list[tuple[str, object]] = []
     for cx0, cx1 in _pdf_columns(base, x0, x1):
-        # the tables whose middle lies in this column, top to bottom
+        # the tables whose middle lies in this column, top to bottom (`tables` comes
+        # from _pdf_tables sorted by top, and picking some of them keeps that order)
         col_tables = []
         for t in tables:
             if cx0 <= (t.bbox[0] + t.bbox[2]) / 2 < cx1:
                 col_tables.append(t)
-        col_tables.sort(key=lambda t: t.bbox[1])
         # the column is cut into regions at the top of each table
         bounds = [top]
         for t in col_tables:
@@ -1036,9 +1043,7 @@ def _pdf_page_parts(page, tables, running: set[str]) -> list[tuple[str, object]]
 
 # A line that starts something (a list item, an article, a note). The line break
 # before it is a real break, not a wrapped line.
-RE_LINE_OPENER = re.compile(
-    r"^\s*([①-⑳]|\d+\.|[가-하]\.|\d+\)|[가-하]\)|\(\d+\)|제\s*\d+\s*조|부\s*칙|[<\[※■○ㆍ·-])"
-)
+RE_LINE_OPENER = re.compile(r"^\s*(" + LIST_MARKERS + r"|제\s*\d+\s*조|부\s*칙|[<\[※■○ㆍ·-])")
 # punctuation removed from both ends of a word before it is counted
 WORD_EDGE_PUNCT = "「」『』“”‘’\"'(),.:;·ㆍ<>[]"
 
@@ -1168,6 +1173,11 @@ class UnreadableFile(ValueError):
     """A file that cannot be read at all. The message is shown to the user as it is."""
 
 
+def _damaged_pdf(e: Exception) -> UnreadableFile:
+    """The error for a PDF that pypdf or pdfplumber could not read."""
+    return UnreadableFile(f"손상되었거나 끝까지 받지 못한 PDF입니다 ({type(e).__name__})")
+
+
 def _open_pdf(path: Path) -> PdfReader:
     """Open a PDF with pypdf. A locked or damaged file raises UnreadableFile."""
     try:
@@ -1182,7 +1192,7 @@ def _open_pdf(path: Path) -> PdfReader:
     except UnreadableFile:
         raise
     except Exception as e:  # pypdf raises several error types for a damaged file
-        raise UnreadableFile(f"손상되었거나 끝까지 받지 못한 PDF입니다 ({type(e).__name__})") from e
+        raise _damaged_pdf(e) from e
 
 
 def _plumber(path: Path):
@@ -1191,7 +1201,7 @@ def _plumber(path: Path):
     try:
         return pdfplumber.open(path, password="")
     except Exception as e:
-        raise UnreadableFile(f"손상되었거나 끝까지 받지 못한 PDF입니다 ({type(e).__name__})") from e
+        raise _damaged_pdf(e) from e
 
 
 def _pdf_page(
@@ -1242,7 +1252,7 @@ def parse_pdf(path: Path, ocr: OcrEngine | None = None, progress=None) -> Parsed
     try:  # damaged page content fails only here, after _open_pdf's checks
         page_texts = [page.extract_text() or "" for page in reader.pages]
     except Exception as e:
-        raise UnreadableFile(f"손상되었거나 끝까지 받지 못한 PDF입니다 ({type(e).__name__})") from e
+        raise _damaged_pdf(e) from e
     rotated = set()  # the pages that the file turns (the first page is 1)
     for i, page in enumerate(reader.pages, start=1):
         if page.rotation % 360:
@@ -1361,7 +1371,8 @@ def parse_pdf(path: Path, ocr: OcrEngine | None = None, progress=None) -> Parsed
 
 
 # The first bytes of an OLE file: an old binary HWP or DOC, or an encrypted DOCX.
-OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+# The full signature has 8 bytes (D0 CF 11 E0 A1 B1 1A E1); we check the first 4.
+OLE = b"\xd0\xcf\x11\xe0"
 # A zip upload (up to 50 MB) that would unpack to more than this is refused. This
 # stops a "zip bomb". lxml and python-docx keep the whole XML in memory, at several
 # times its size, and the worker has 4 GB.
@@ -1379,7 +1390,7 @@ def sniff_format(path: Path) -> str:
     # "%PDF" may come after some other bytes (the PDF standard allows it in the first 1 KB)
     if b"%PDF" in head:
         return "pdf"
-    if head.startswith(OLE[:4]):
+    if head.startswith(OLE):
         raise UnreadableFile(
             "한글 구버전(HWP)·DOC 파일이거나 암호가 걸린 문서입니다. "
             "HWPX, DOCX 또는 PDF로 저장해 올려 주세요"
@@ -1433,9 +1444,9 @@ RE_EFFECTIVE = re.compile(r"\[시행일\s*:\s*(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2}
 RE_ARTICLE_ID = re.compile(r"제\s*(\d+)\s*조(?:\s*의\s*(\d+))?")
 
 
-def _article_id(heading: str | None) -> str | None:
-    """The article number at the start of a heading ("제12조의3"), or None."""
-    m = RE_ARTICLE_ID.match(heading or "")
+def _article_id(text: str) -> str | None:
+    """The article number at the start of the text ("제12조의3"), or None."""
+    m = RE_ARTICLE_ID.match(text)
     if not m:
         return None
     return _article_name(m)
@@ -1466,7 +1477,8 @@ def mark_versions(doc: ParsedDocument) -> ParsedDocument:
     def starts(i: int, article_id: str) -> bool:
         """Does block i start the article article_id?"""
         m = RE_ARTICLE.match(blocks[i].text)
-        return bool(m) and _article_id(re.sub(r"\s+", "", m.group(1))) == article_id
+        # RE_ARTICLE_ID allows the spaces that "제 12 조" may have
+        return bool(m) and _article_id(m.group(1)) == article_id
 
     # for each article: the (block number, date) of each of its markers
     marks: dict[str, list[tuple[int, str]]] = {}

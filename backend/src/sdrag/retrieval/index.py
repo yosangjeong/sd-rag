@@ -166,6 +166,8 @@ def to_source(
         "start": chunk.start,
         "end": chunk.end,
         "text": chunk.text,
+        # The same text the caller embedded (pipeline.py, worker/job.py): it is built
+        # again here, so that to_source needs only the chunk.
         "search_text": embed_input(chunk, meta.title),
         "embedding": vector,
     }

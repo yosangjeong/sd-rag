@@ -196,7 +196,7 @@ def _children(block: dict) -> list[str]:
     return ids
 
 
-def textract_tables(blocks: dict[str, dict], resp: dict) -> tuple[dict[str, int], list[str]]:
+def textract_tables(blocks: dict[str, dict]) -> tuple[dict[str, int], list[str]]:
     """Return Textract's TABLE blocks as "| a | b |" rows, and which table each word is in.
 
     The first result maps a word id to the number of its table. The second result is
@@ -204,7 +204,8 @@ def textract_tables(blocks: dict[str, dict], resp: dict) -> tuple[dict[str, int]
     """
     word_table: dict[str, int] = {}
     tables: list[str] = []
-    for t in resp["Blocks"]:
+    # `blocks` maps each block id to its block, in the answer's order (the ids are unique)
+    for t in blocks.values():
         if t["BlockType"] != "TABLE":
             continue
         # rows[row number][column number] = the cell's words
@@ -244,7 +245,7 @@ def layout_text(resp: dict) -> str:
     layout block covers go last. Each line is written only once.
     """
     blocks = {b["Id"]: b for b in resp["Blocks"]}
-    word_table, tables = textract_tables(blocks, resp)
+    word_table, tables = textract_tables(blocks)
 
     def lines_of(b) -> list[str]:
         out = []
@@ -334,6 +335,15 @@ class TextractOcr:
 BR = re.compile(r"<br\s*/?>", re.IGNORECASE)
 
 
+# A "| a | b |" table row, and a "| --- | --- |" rule line in a table. TABLE_RULE
+# checks one line (split_markdown); TABLE_RULE_LINES finds such lines in a whole text
+# (norm).
+TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
+_TABLE_RULE = r"^\s*\|?[\s|:-]*-{3,}[\s|:-]*$"
+TABLE_RULE = re.compile(_TABLE_RULE)
+TABLE_RULE_LINES = re.compile(_TABLE_RULE, re.MULTILINE)
+
+
 def tidy(text: str) -> str:
     """Replace the HTML "<br>" tags that Qwen3-VL writes.
 
@@ -353,7 +363,6 @@ def tidy(text: str) -> str:
 
 
 LEADER = re.compile(r"[.…·]{3,}")  # leader dots; the prompt asks for them as '...'
-TABLE_RULE_LINES = re.compile(r"^\s*\|?[\s|:-]*-{3,}[\s|:-]*$", re.MULTILINE)
 
 
 def norm(text: str) -> str:
@@ -416,11 +425,13 @@ class CheckedOcr:
         except Exception as e:  # noqa: BLE001 - the check is extra; the page is still read
             log.warning("OCR check failed, keeping the reader's text: %s: %s", type(e).__name__, e)
             return res
-        share = missing_share(tidy(res.text), tidy(check_result.text))
+        reader_text = tidy(res.text)
+        check_text = tidy(check_result.text)
+        share = missing_share(reader_text, check_text)
         if share <= self.threshold:
             return replace(res, missing=round(share, 4))
-        check_chars = len(norm(tidy(check_result.text)))
-        reader_chars = len(norm(tidy(res.text)))
+        check_chars = len(norm(check_text))
+        reader_chars = len(norm(reader_text))
         if check_chars < 0.5 * reader_chars:
             # The check read under half of what the reader read (for example a faint
             # photo, or an empty answer). So the check missed the page, and the reader
@@ -496,12 +507,12 @@ def build_ocr(
 _PDFIUM = threading.Lock()
 
 
-def render_page(pdf: Path, page: int, dpi: int = RENDER_DPI) -> Image.Image:
+def render_page(pdf: Path, page: int) -> Image.Image:
     with _PDFIUM:
         doc = pdfium.PdfDocument(pdf)
         try:
             p = doc[page - 1]
-            scale = min(dpi / 72, MAX_SIDE / max(p.get_size()))
+            scale = min(RENDER_DPI / 72, MAX_SIDE / max(p.get_size()))
             return p.render(scale=scale).to_pil().convert("L")
         finally:
             doc.close()
@@ -559,10 +570,6 @@ def transcribe_pages(
         if result is not None:  # a page that failed is left out
             transcribed[page] = result
     return transcribed
-
-
-TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
-TABLE_RULE = re.compile(r"^\s*\|?[\s|:-]*-{3,}[\s|:-]*$")  # | --- | --- |
 
 
 def split_markdown(text: str) -> list[tuple[str, object]]:

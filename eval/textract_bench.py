@@ -87,7 +87,7 @@ def texts(resp: dict) -> dict[str, str]:
     blocks = {b["Id"]: b for b in resp["Blocks"]}
     lines = [b for b in resp["Blocks"] if b["BlockType"] == "LINE"]
     plain = "\n".join(b["Text"] for b in lines)
-    word_table, tables = textract_tables(blocks, resp)  # words inside each table, the table as rows
+    word_table, tables = textract_tables(blocks)  # words inside each table, the table as rows
 
     out, placed = [], set()
     for b in lines:

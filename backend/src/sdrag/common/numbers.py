@@ -66,7 +66,6 @@ _WORD_SCALES = {"hundred": 100, "thousand": 1000, "million": 10**6, "billion": 1
 _FRACTION_WORDS = {
     "one-half": 0.5,
     "onehalf": 0.5,
-    "half": 0.5,
     "one-third": 1 / 3,
     "two-thirds": 2 / 3,
     "one-quarter": 0.25,
@@ -80,6 +79,7 @@ RE_WORDS = re.compile(
     rf"\b(?:{_WORD})(?:(?:[\s-]+|\s+and\s+)(?:one-half|onehalf|{_WORD}))*\b",
     re.IGNORECASE,
 )
+# The keys of _FRACTION_WORDS, written out in this order (a lone "half" is not read).
 RE_FRACTION_WORD = re.compile(
     r"\b(?:one-half|onehalf|one-third|two-thirds|one-quarter|one-fourth|three-fourths)\b",
     re.IGNORECASE,
@@ -99,13 +99,11 @@ RE_FRACTION_WORD = re.compile(
 # - A match never starts inside a run of digits, and "1,234" counts as one run. This is
 #   what (?<!\d)(?<!\d,) does. Without it, the regex retried the run from every digit
 #   (quadratic time). In "3일,5일" a match still starts at the 5.
-_KO_NUM = (
-    r"(?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?(?:\s*(?:\d[\d,]*+\s*)?[천백만억]){0,6}(?:\s*\d[\d,]*+)?"
-)
+# _LEAD_NUM is this start of a number, which the patterns below share.
+_LEAD_NUM = r"(?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?"
+_KO_NUM = _LEAD_NUM + r"(?:\s*(?:\d[\d,]*+\s*)?[천백만억]){0,6}(?:\s*\d[\d,]*+)?"
 RE_FRACTION = re.compile(rf"({_KO_NUM})\s*분의\s*({_KO_NUM})")
-RE_RATIO = re.compile(
-    r"((?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?)\s*(%|퍼센트|percent|배|times)", re.IGNORECASE
-)
+RE_RATIO = re.compile(rf"({_LEAD_NUM})\s*(%|퍼센트|percent|배|times)", re.IGNORECASE)
 RE_DIGITS = re.compile(r"(?<![\d.])\d[\d,]*(?:\.\d+)?")
 # A dollar amount written with the "$" sign only, such as "$7.25" or "$1.5 million".
 RE_DOLLAR = re.compile(
@@ -115,7 +113,7 @@ RE_DOLLAR = re.compile(
 # "보증금 2억에". It is read only on the sources' side. There, being lenient can never
 # flag a figure by mistake.
 RE_KO_BARE = re.compile(
-    r"(?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?\s*[억만](?:\s*(?:\d[\d,]*+\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*+)?"
+    _LEAD_NUM + r"\s*[억만](?:\s*(?:\d[\d,]*+\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*+)?"
 )
 
 # The units a figure in an answer must have to be checked, and how to convert them.
@@ -131,11 +129,14 @@ _UNITS_EN = (
     r"times|employees?|workers?|persons?|people|individuals?|members?|"
     r"square\s(?:feet|foot|meters?|metres?)|sq\.?\s?ft|acres?"
 )
+# The units of a Korean amount of money or a count (RE_KO_AMOUNT and figures)
+_AMOUNT_UNITS_KO = "원|명|인|개|건|회|세대|가구"
 # A Korean amount of money or a count: "5천500만원" is 55,000,000, "6억9천만원",
 # "5백명" is 500.
 RE_KO_AMOUNT = re.compile(
-    r"(?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?\s*[억천백만](?:\s*(?:\d[\d,]*+\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*+)?"
-    r"(?=\s*(?:원|명|인|개|건|회|세대|가구))"
+    _LEAD_NUM
+    + r"\s*[억천백만](?:\s*(?:\d[\d,]*+\s*)?[억천백만]){0,6}(?:\s*\d[\d,]*+)?"
+    + rf"(?=\s*(?:{_AMOUNT_UNITS_KO}))"
 )
 _AMOUNT_MULTIPLIERS = {
     "thousand": 1e3,
@@ -148,16 +149,16 @@ _AMOUNT_MULTIPLIERS = {
     "억": 1e8,
 }
 RE_SCALED = re.compile(
-    r"((?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?)\s*(thousand|million|billion|천만|백만|만|억|천)(?=\s*(?:원|won|달러|dollars?))",
+    rf"({_LEAD_NUM})\s*(thousand|million|billion|천만|백만|만|억|천)(?=\s*(?:원|won|달러|dollars?))",
     re.IGNORECASE,
 )
 RE_FIGURE = re.compile(
-    rf"(?P<cur>\$)?(?P<num>(?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?)\s*(?P<scale>(?:thousand|million|billion)\s+|천만|백만|만|억|천)?\s*"
+    rf"(?P<cur>\$)?(?P<num>{_LEAD_NUM})\s*(?P<scale>(?:thousand|million|billion)\s+|천만|백만|만|억|천)?\s*"
     rf"(?P<unit>(?:{_UNITS_EN})\b|(?:{_UNITS_KO}))",
     re.IGNORECASE,
 )
 RE_RANGE = re.compile(
-    rf"((?<!\d)(?<!\d,)\d[\d,]*+(?:\.\d+)?)\s*[~∼～]\s*(\d[\d,]*(?:\.\d+)?)\s*({_UNITS_KO}|(?:{_UNITS_EN})\b)",
+    rf"({_LEAD_NUM})\s*[~∼～]\s*(\d[\d,]*(?:\.\d+)?)\s*({_UNITS_KO}|(?:{_UNITS_EN})\b)",
     re.IGNORECASE,
 )
 RE_WORD_FIGURE = re.compile(
@@ -276,19 +277,24 @@ def _dollar_value(m: re.Match) -> float:
     return amount
 
 
+def _drop_non_quantities(text: str) -> str:
+    """The text without article references and list markers, which are not quantities."""
+    text = RE_REFERENCE.sub(" ", text)
+    return RE_LIST.sub(" ", text)
+
+
 def source_values(text: str) -> tuple[set[float], set[float]]:
-    """Return two sets of numbers found in a source text.
+    """Return two sets of numbers found in a source text, after _drop_non_quantities.
 
     The first set has every number in the source: numbers in digits, numbers in words,
     and each fraction both as a ratio and as a percent.
     The second set has only the ratios: fractions, percents divided by 100, and
     multipliers ("3배", "1.5 times").
+    The caller drops the references first (unsupported does it once, for this and for
+    its own search of bare numbers).
     """
     vals: set[float] = set()
     ratios: set[float] = set()
-    # article references and list markers are not quantities
-    text = RE_REFERENCE.sub(" ", text)
-    text = RE_LIST.sub(" ", text)
     for m in RE_FRACTION.finditer(text):
         den = korean_amount(m.group(1))
         num = korean_amount(m.group(2))
@@ -344,7 +350,7 @@ def figures(text: str) -> list[tuple[str, list[float], bool]]:
             out.append((m.group(), [round(num / den, 6)], True))
     rest = RE_FRACTION.sub(" ", text)
     for m in RE_KO_AMOUNT.finditer(rest):
-        unit = re.match(r"\s*(원|명|인|개|건|회|세대|가구)", rest[m.end() :])
+        unit = re.match(rf"\s*({_AMOUNT_UNITS_KO})", rest[m.end() :])
         raw = m.group().strip()
         if unit:  # the unit after the amount, as written
             raw = raw + unit.group(1)
@@ -506,11 +512,10 @@ def unsupported(answer: str, sources: list[str], question: str = "") -> list[str
     bare: set[float] = set()
     texts = list(sources) + [question]
     for s in texts:
-        v, r = source_values(s)
+        text = _drop_non_quantities(s)
+        v, r = source_values(text)
         vals |= v
         ratios |= r
-        text = RE_REFERENCE.sub(" ", s)
-        text = RE_LIST.sub(" ", text)
         for m in RE_BARE_NUMBER.finditer(text):
             digits = m.group(1).replace(",", "")
             if len(digits) >= 3:  # a lone "5" or "12" would let too much pass
