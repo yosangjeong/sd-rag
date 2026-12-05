@@ -65,9 +65,8 @@ fresh_test → mixed_gen_test; answer samples test_sample → labor_gen_dev2_sam
 Before 2026-11-29 the `_dev2` sets were the test sets, so entries written before that date
 say "test" for them (and "real" for labor_real_dev2); those numbers are now development
 record. The test sets (`mixed_gen_test` 396, `mixed_real_test` 79 + 21 unanswerable, the
-supplement 19) are scored once on 2026-12-03 ("A fresh test set"); a number pending from
-them is marked "measured on 12/3"; those results are in the README and in
-"Test-set measurement (2026-12-03)" below.
+supplement 19) were scored once on 2026-12-03 ("A fresh test set"); the results are in
+the README and in "Test-set measurement (2026-12-03)" below.
 
 ## Contents
 
@@ -83,7 +82,7 @@ them is marked "measured on 12/3"; those results are in the README and in
 10. Infrastructure and deployment: Constraints; The CI eval gate; Deploy procedure; Dead-letter queue alarm
 11. Evaluation: Set names follow their role; Gold answers; Generated questions; Real questions; Held-out real questions; A fresh test set; A supplement to the fresh set; Development sets and a human check; Pooling; Judges (trust, v3, human grading, Answer agreement); Run-to-run variation; One file: Claude and ChatGPT compared; Scoring and tooling
 12. Reviews and fixes: Code review (2026-11-16); Consistency audit; Full code review (2026-11-28); Siblings treated alike; Code review, third pass (2026-11-29); Reviews before the final measurement (2026-12-03)
-13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Third deployment rehearsal (2026-12-01); Test-set measurement (2026-12-03); Final deploy (2026-12-04); Cleanup after the measurement (2026-12-05); Schedule decided 2026-11-29: all done
+13. Rehearsals: Deployment rehearsal (2026-11-12); Live-test rehearsal; Second deployment rehearsal (2026-11-26); Third deployment rehearsal (2026-12-01); Measurement rehearsal (2026-12-01); Test-set measurement (2026-12-03); Final deploy (2026-12-04); Cleanup after the measurement (2026-12-05)
 
 ## 1. Corpus and parsing
 
@@ -328,7 +327,7 @@ median.
   citations a single article to name.
 - Real-estate real questions are the exception on hybrid hit@10 (see "Real estate measured
   like labor"). The served index is `chunks-structure`; `chunks-fixed` is kept for the
-  ablation and is scored on the test sets on 12/3.
+  ablation and was scored on the test sets on 12/3 (README, "Ablations").
 
 ### Pages of a table continued over pages (2026-11-29)
 
@@ -637,7 +636,7 @@ fused top 10. Giving it its own lists as well:
 
 Adopted anyway, so the three queries follow one rule (simpler to explain; the asymmetry was
 an accident of the order things were added, not a decision). The idea came from test-set
-misses; the choice was made on dev, and the test sets are scored once after.
+misses; the choice was made on dev, and the test sets were scored once after.
 
 To win back the reranker's extra time, `wide`'s searches are sent at once instead of one
 after another: the BM25 and dense searches of the three queries, their embeddings, the
@@ -1585,11 +1584,12 @@ they are (a real-estate real-question dev set was not made; tuning used the gene
 sets of both fields and the labor real questions).
 
 **Schedule (decided 2026-11-29).** Earlier: "scored once, at the final deploy" (then 12/3).
-Now the test sets are scored once on 2026-12-03, locally, on the final code: retrieval for
-every system in `FINAL_SYSTEMS`, `repool.py --final`, the summaries and the combined
+Then the test sets were scored once on 2026-12-03, locally, on the final code: retrieval
+for every system in `FINAL_SYSTEMS`, `repool.py --final`, the summaries and the combined
 summary, `answers.py --set fresh`, the slices and the yes/no list. The final deploy on 12/4
-re-measures the served system (upload throughput, latency per stage) and the user's human
-check of 25 answers; README tables then come from `eval/report_tables.py`.
+re-measured the served system (upload throughput, latency per stage), the author graded
+the 25 answers by hand, and the README tables come from `eval/report_tables.py` (done:
+"Test-set measurement", "Final deploy").
 
 ### A supplement to the fresh set (2026-11-29)
 
@@ -1636,14 +1636,14 @@ of model calls.
   development set of real-estate real questions (`labor_gen_dev2`, `realestate_gen_dev2`,
   `labor_real_dev2`, `realestate_real_dev2`; renamed from `_test` ("Set names follow their role"), with
   every result file and reference). The CI gate keeps the `_dev` sets (a run over all 777
-  would cost about five times as much, and no retrieval change is planned before the
+  would cost about five times as much, and no retrieval change was planned before the
   final deploy). Only the fresh set and its supplement are test sets.
-- **A person checks the answer judge on the fresh set, after scoring.** 25 answerable
+- **A person checked the answer judge on the fresh set, after scoring.** 25 answerable
   fresh-set answers, drawn with `answers.sample` (spread over language and file type,
   fixed seed), graded against the statutes blind to the judge's grade
-  (`eval/human_check.py export`, then `compare`). Fixed now, before the fresh set is
-  scored, so the sample cannot be chosen after seeing the grades. The comparison is
-  reported next to the judge's numbers.
+  (`eval/human_check.py export`, then `compare`). The sample was fixed before the fresh
+  set was scored, so it could not be chosen after seeing the grades. Result: the same
+  grade as the judge on 23 of 25 (README, "Answers").
 
 ### Pooling (gold `also` spans)
 
@@ -2177,8 +2177,8 @@ conversations as designed; the streamed answer arrives in pieces through CloudFr
 (4-20 deltas); agent mode 10-19 s. Answers took 10-11 s against 7.5 s measured on 11-16
 (the timing entry, "Where an answer's time goes", is dated 11-16):
 single GLM-4.7 calls from the laptop took 1.1-3.5 s that afternoon (0.95 s for the three
-in parallel on 11-14), so most of it was Bedrock latency; to be measured again on the
-final deployment. Torn down the same day.
+in parallel on 11-14), so most of it was Bedrock latency; measured again on the final
+deployment (12/4: basic mode done in 10.2 s at the median, "Final deploy"). Torn down the same day.
 
 ### Third deployment rehearsal (2026-12-01, through CI/CD)
 
@@ -2227,6 +2227,15 @@ but its mail failed:
 |---|---|
 | "CloudWatch Alarms is not authorized to perform: SNS:Publish": `enforce_ssl` gives the topic a policy of its own (one Deny), which replaces the default that let the account publish | an Allow for `cloudwatch.amazonaws.com`, this alarm and account only (`data.py`); the infra test requires it |
 | `add_subscription(EmailSubscription(address))` names the resource after the address ("Alarms" + its letters); GitHub masks only the exact secret, so the public deploy log printed that name | a fixed id (`AlarmMail`); the test checks no resource is named after the address |
+
+### Measurement rehearsal (2026-12-01)
+
+The schedule set on 2026-11-29 put a rehearsal of the measurement on 12/2; it ran on 12/1,
+after the third deployment rehearsal's fixes. `eval/rehearse_final.sh` on stand-in sets
+made from dev sets (`eval/rehearsal_sets.py`) ran every step without an error in about
+10 minutes (caches). Its answers: 10 generated and 4 real right, the 2 supplement items
+(scanned table rows) wrong. Then `--clean` restored `SHA256SUMS` and `repool.json` (git
+clean).
 
 ### Test-set measurement (2026-12-03)
 
@@ -2316,14 +2325,3 @@ citations in the basic mode and, streamed, in the agent mode; user1's upload abs
 from an evaluator's list and its source 404 to them, public sources 200 to both; the
 log view 403 for a regular account and 200 for an evaluator; in a browser, the source
 panel's line styled again and reading p.31-32 like its citation.
-
-### Schedule decided 2026-11-29: all done
-
-- 12/1: done (third deployment rehearsal above); its fixes were made and deployed the same day.
-- 12/2, run on 12/1 after the rehearsal's fixes: the measurement rehearsal
-  `eval/rehearse_final.sh` on stand-in sets made from dev sets (`eval/rehearsal_sets.py`)
-  ran every step without an error in about 10 minutes (caches); its answers: 10 generated
-  and 4 real right, the 2 supplement items (scanned table rows) wrong. Then `--clean`
-  restored `SHA256SUMS` and `repool.json` (git clean).
-- 12/3: the test sets, once: done ("Test-set measurement" above). 12/4: the final deploy
-  and the served re-measure: done ("Final deploy" above).

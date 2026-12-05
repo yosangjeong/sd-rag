@@ -77,8 +77,9 @@ re-run of a cached step costs nothing.
 
 ## The final measurement
 
-The test sets are scored once, on the final code, locally (12/3); the deployed service is
-re-measured after the final deploy (12/4). Order, the same as `rehearse_final.sh`:
+The test sets were scored once, on the final code, locally (12/3), and the deployed service
+was re-measured after the final deploy (12/4). The steps, in the order `rehearse_final.sh`
+also follows:
 
 1. `run_retrieval.py` with every system in `repool.FINAL_SYSTEMS` on each of
    `mixed_gen_test`, `mixed_real_test`, `mixed_gen_test_supplement`.
