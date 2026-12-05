@@ -263,5 +263,5 @@ in `docs/decisions.md`.
 | Area | Here | Production |
 |---|---|---|
 | Tuning sets | Tuned on the generated dev sets of both fields and on labor real questions; there is no real-estate real-question dev set, and the dev sets were near 100% at the end, so some choices (pool depth) could not be decided on them. | A harder dev set per field, from real questions, kept growing with user traffic. |
-| Evaluation | Gold spans are generated and pooled, with parts from real questions; the untouched test sets were scored once (12/3) and 25 of their answers checked by hand. | A larger human-labelled set, judged again regularly. |
+| Evaluation | Gold spans are generated and pooled, with parts from real questions; the test sets, never used in development, were scored once (12/3) and 25 of their answers checked by hand. | A larger human-labelled set, judged again regularly. |
 | Agent ablation | In the development record the agent was compared on the real-estate sets only; the served agent mode was scored on every test set (README, "Agent mode": about the same accuracy at twice the time). | The same comparison on every set. |

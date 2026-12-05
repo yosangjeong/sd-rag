@@ -39,7 +39,7 @@ names follow their role").
 | `mixed_gen_test.jsonl` | 396 | **test** | generated 2026-11-28, rebuilt 11-29, from all 70 documents, no article shared with any other set, each field in its own wording |
 | `mixed_real_test.jsonl` | 79 | **test** | real questions from FAQ pages no other set used (2026-11-29), both fields; candidates in `mixed_real_test_candidates.csv` |
 | `mixed_real_test_unanswerable.jsonl` | 21 | **test** | its questions the corpus does not answer |
-| `mixed_gen_test_supplement.jsonl` | 19 | **test**, reported apart | scanned table rows and US statute + regulation pairs, which `mixed_gen_test` lacks; looser exclusion (by passage) |
+| `mixed_gen_test_supplement.jsonl` | 19 | **test**, reported apart | scanned table rows and US statute + regulation pairs, which `mixed_gen_test` lacks; only passages are excluded, so tuning items saw other parts of the same tables and US Code sections |
 | `unseen.jsonl`, `similar.jsonl` | 35, 60 | other | uploaded documents outside the corpus (below) |
 | `single_file/` | 20 | other | one uploaded file asked about, against Claude and ChatGPT (`single_file/README.md`) |
 | `labor_real_candidates.csv`, `realestate_real_candidates.csv` | | input | the real questions as collected |
@@ -412,7 +412,7 @@ The CI gate keeps reading the two `_gen_dev` sets only; it never reads a test se
   tables have no ruling lines and are parsed as text.
 - **English scan**: one labor document (a short notice), so few labor items; the
   real-estate documents add 24 CFR 100 as a scan.
-- **Scanned tables in the test set**: only in the supplement (19 items, looser exclusion).
+- **Scanned tables in the test set**: only in the supplement (19 items; tuning items saw other parts of the same tables and US Code sections).
 
 The composition of the generated dev sets and the former test sets follows; it is written by `eval/describe_sets.py`,
 which replaces everything from the "Composition" heading to the end of this file, so that

@@ -12,8 +12,8 @@ stays, as an "Earlier:" line under the one that replaced it. Dates are 2026.
 ## In short
 
 The decisions that shaped the system, each with the number behind it. The section named
-in quotes holds the details. Test-set numbers are from the untouched test sets scored
-once on 2026-12-03 (README, "Results").
+in quotes holds the details. Test-set numbers are from the test sets, never used in development
+and scored once on 2026-12-03 (README, "Results").
 
 - **One Region, no cross-Region calls** (ap-southeast-2). Bedrock's rerank models are not
   offered here, and Claude and Cohere Embed v4 only through cross-Region inference, so

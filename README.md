@@ -9,10 +9,12 @@
 >   보기 가능, 일반 1개는 불가).
 > - **써 보기**: 예시 질문 클릭 → 답의 `[n]`을 누르면 원문이 열립니다 → 영어로 한국 법을 묻기(교차 언어)
 >   → "문서 올리기"로 파일 여러 개 올리고 "이 문서에 질문" → "에이전트" 모드 → 다른 계정으로 로그인해 격리 확인.
-> - **핵심 숫자** (손대지 않은 테스트셋, 12/3에 한 번만 측정: 생성 396 + 실제 79, 답할 수 없는 21, 보충 19는 따로):
->   - 검색 hit@10 / MRR: 서비스 **0.97 / 0.92** (일반 hybrid 0.76 / 0.50), 실제 질문만 0.99 / 0.91, 보충 1.00 / 0.96
->   - 답변: 자동 채점 정답 **87%**, 인용 원문에 근거 있음 93%. 더 엄격한 채점은 75%(하한), 그 오답만 법령과
->     다시 대조하면 88%. 사람이 채점 모델을 보지 않고 25개를 채점: 23개 판정 일치
+> - **핵심 숫자** (테스트셋: 개발에 쓰지 않고 최종 코드로 12/3에 한 번만 채점. 생성 396 + 실제 79, 답할 수 없는 21과 보충 19는 따로):
+>   - 검색 hit@10 / MRR: 일반 hybrid 검색 0.76 / 0.50 → 리랭커·번역 후보 등을 더한 서비스 **0.97 / 0.92**,
+>     (서비스 기준 실제 질문만 0.99 / 0.91, 보충 1.00 / 0.96)
+>   - 답변: 자동 채점 정답 **87%**, 인용 원문에 근거 있음 93%. 채점 기준을 더 엄격하게 하면 75%(하한)이고, 이때
+>     오답으로 나온 답을 법령 원문과 하나씩 대조하면 88%. 사람이 채점 모델을 보지 않고 25개를 직접 채점해 보니
+>     23개가 자동 채점과 같은 판정
 >   - 약점: 답할 수 없는 질문 거절 62% (같은 프롬프트로도 실행마다 63~81% 흔들림)
 >   - 배포본: 답 첫 글자 6.2초, 완료 10.2초(중앙값). 업로드 70개(66 MB) 733초
 > - **어디를 읽나**: 설계·보안·한계 `docs/design.md` → 결정과 근거(측정 포함) `docs/decisions.md` →
@@ -97,7 +99,7 @@ pooling (`data/eval/README.md`). Set names follow their role
 |---|---|
 | tuning (dev) | `labor_gen_dev` 85, `realestate_gen_dev` 21, `labor_real_dev` 31 (the CI gate scores the two generated ones) |
 | development record (former test sets, renamed `_dev2` on 2026-11-29) | `labor_gen_dev2` 338, `labor_real_dev2` 137 (+27 unanswerable), `realestate_gen_dev2` 82, `realestate_real_dev2` 83 (+30), `mixed_real_dev2` 33 (+64 unanswerable, the real questions collected 11-14) |
-| test (untouched, scored once on 12/3) | `mixed_gen_test` 396 (labor 275 / real estate 121), `mixed_real_test` 79 (labor 42 / real estate 37; Korean 14, English 65) + 21 unanswerable; supplement `mixed_gen_test_supplement` 19 (14 Korean scanned-table rows, 5 US act + regulation pairs; looser exclusion), reported apart, never in the combined number |
+| test (never used in development, scored once on 12/3) | `mixed_gen_test` 396 (labor 275 / real estate 121), `mixed_real_test` 79 (labor 42 / real estate 37; Korean 14, English 65) + 21 unanswerable; supplement `mixed_gen_test_supplement` 19 (14 Korean scanned-table rows, 5 US act + regulation pairs; tuning items saw other parts of the same tables and US Code sections, so a little easier), reported apart, never in the combined number |
 | other | `unseen` 35 (uploaded documents never built or tuned on), `similar` 60 (look-alike press releases), one-file comparison 20 (`data/eval/single_file/`) |
 
 The `_dev2` sets were kept out of the choices, but they are not untouched: their results
@@ -108,8 +110,8 @@ sections no other set answers from (`docs/decisions.md`, "A fresh test set").
 
 ## Results
 
-The retrieval and answer tables below come from the untouched test sets, scored once on
-2026-12-03 with the code at `52998c6`: `mixed_gen_test` 396 + `mixed_real_test` 79 (+ 21
+The retrieval and answer tables below come from the test sets, never used in development
+and scored once on 2026-12-03 with the code at `52998c6`: `mixed_gen_test` 396 + `mixed_real_test` 79 (+ 21
 unanswerable), the supplement's 19 reported apart. Later commits changed results, docs
 and two bits of page text (an English example question, the log view's time zone). On
 2026-12-05 the code was also cleaned up without changing what it does, and one page fix
@@ -135,7 +137,7 @@ system of the ablation table and the served agent mode, top 5 each, TREC-style,
 | Generated and real together | 475 | **0.97 / 0.92** | 0.76 / 0.50 |
 | Generated | 396 | **0.97 / 0.92** | 0.76 / 0.50 |
 | Real user questions (government FAQs) | 79 | **0.99 / 0.91** | 0.75 / 0.49 |
-| Supplement (scanned tables, US act + regulation pairs; looser exclusion) | 19 | **1.00 / 0.96** | 0.63 / 0.36 |
+| Supplement (scanned tables, US act + regulation pairs; tuning items saw other parts of the same tables and US Code sections) | 19 | **1.00 / 0.96** | 0.63 / 0.36 |
 
 - Pooling added `also` spans (other passages that answer too, confirmed by a second judge
   model): 133 on the generated part, 14 on the real one, 8 on the supplement. 5 of them
@@ -225,7 +227,7 @@ automatic judge, DeepSeek V3.2 (prompts in `eval/answers.py`;
 | Measure | generated + real | generated | real | supplement (apart) |
 |---|---|---|---|---|
 | correct, judge v3 (reported; also reads the cited sources) | **87%** | 87% | 85% | 84% |
-| correct, judge v4 (whole articles, stricter): a floor | 75% | 76% | 70% | 58% |
+| correct, judge v4 (whole articles, stricter): a floor, the lowest estimate | 75% | 76% | 70% | 58% |
 | correct, judge v4 after its non-correct grades were re-read | 88% | 89% | 84% | 84% |
 | grounded in the cited sources | 93% | 93% | 92% | 84% |
 | a citation overlaps the gold | 94% | 94% | 92% | 89% |
