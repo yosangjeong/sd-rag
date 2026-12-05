@@ -61,7 +61,8 @@ The focus is retrieval accuracy (`data/eval/`).
 
 ```
 upload -> S3 -> SQS -> worker: parse (OCR for scans) -> chunk -> embed -> OpenSearch
-         (a file that fails 3 times -> dead-letter queue -> alarm e-mail to the operator)
+         (3 tries, then failed; a file whose failure could not even be recorded goes to the
+          dead-letter queue, which mails the operator)
 question -> which country's law (KR / US / none): the other country's statutes are left out
          -> BM25 + vector search (RRF), top 20; same for its translation, +10 more;
             each list's own top 5; decree / rule articles citing the law articles found;
@@ -76,12 +77,12 @@ question -> which country's law (KR / US / none): the other country's statutes a
 |---|---|---|
 | Parsing | pypdf + pdfplumber (tables, columns), HWPX/DOCX XML | measured against HWPX ground truth |
 | OCR | Qwen3-VL 235B on Bedrock, checked by Amazon Textract | CER 0.4-2.3% Korean on synthetic office-quality scans (2.8% body text on the poor profile); 1.1% on a real iPhone scan (2.8% before the `<br>` it writes in table cells was cleaned) |
-| Chunks | one per article / section, split at paragraph > item > line | ahead of fixed windows with vectors (dense hit@10 0.79 vs 0.76 labor, 0.88 vs 0.85 real estate) and with reranking (0.93 vs 0.92, 0.99 vs 0.96); level with BM25 alone; citations name one article |
+| Chunks | one per article / section, split at paragraph > item > line | ahead of fixed windows with vectors (dense hit@10 0.79 vs 0.76 labor, 0.88 vs 0.85 real estate) and with reranking (0.93 vs 0.92, 0.99 vs 0.96), former test sets; level with BM25 alone; citations name one article |
 | Embeddings | Titan Text Embeddings v2 | far ahead across languages |
 | Search | OpenSearch (nori + English analyzers, HNSW) | hybrid BM25 + dense |
 | Cross-lingual | query translation, candidates added | ko->en hit@10 0.47 (hybrid) -> 0.94 (served), former labor test set |
 | Reranker | GLM-4.7 listwise | MRR 0.54 -> 0.81 on hybrid, former labor test set |
-| Answers / agent | GLM-4.7 (in-Region, tool use) | fast; 6 other in-Region models no clearly better (decisions.md) |
+| Answers / agent | GLM-4.7 (in-Region, tool use) | fast; none of 6 other in-Region models was clearly better (decisions.md) |
 
 ## Dataset and evaluation sets
 
@@ -107,20 +108,21 @@ sections no other set answers from (`docs/decisions.md`, "A fresh test set").
 
 ## Results
 
-The retrieval and answer tables below are from the untouched test sets, scored once on
-2026-12-03 with the code at `52998c6`. The commits after it changed results, docs, two
-bits of page text (an English example question, the log view's time zone), one page fix
-(the source panel's style) and, on 2026-12-05, cleanups that keep what the code does: the
-chunks of all 70 documents and the figure check on 3,522 stored answers came out
-byte-identical, and the dev-set eval gate scored within one question of the code before
-(labor hit@10 0.988 / MRR 0.944 against 1.000 / 0.943, real estate the same;
-`docs/decisions.md`, "Cleanup after the measurement"). The service was redeployed with
-them on 2026-12-05. Sets: `mixed_gen_test` 396 + `mixed_real_test` 79 (+ 21
-unanswerable), the supplement's 19 reported apart. The tables are printed from the stored
-summaries by `eval/report_tables.py`; the development record (the former test sets, now
-`_dev2`) by `report_tables.py --dev`, discussed in `docs/decisions.md`. The unseen,
-look-alike, one-file and deployment numbers keep their own sets, named where they are
-given.
+The retrieval and answer tables below come from the untouched test sets, scored once on
+2026-12-03 with the code at `52998c6`: `mixed_gen_test` 396 + `mixed_real_test` 79 (+ 21
+unanswerable), the supplement's 19 reported apart. Later commits changed results, docs
+and two bits of page text (an English example question, the log view's time zone). On
+2026-12-05 the code was also cleaned up without changing what it does, and one page fix
+was made on the way (the source panel's style). The check: the chunks of all 70 documents
+and the figure check on 3,522 stored answers came out byte-identical, and the dev-set
+eval gate scored within one question of the code before (labor hit@10 0.988 / MRR 0.944
+against 1.000 / 0.943, real estate the same; `docs/decisions.md`, "Cleanup after the
+measurement"). The service was redeployed the same day.
+
+The tables are printed from the stored summaries by `eval/report_tables.py`; the
+development record (the former test sets, now `_dev2`) by `report_tables.py --dev`,
+discussed in `docs/decisions.md`. The unseen, look-alike, one-file and deployment numbers
+keep their own sets, named where they are given.
 
 ### Retrieval
 
@@ -151,7 +153,7 @@ hybrid 0.63 / 0.54 (`eval/unseen.py`). Among 35 look-alike press releases of one
 ### Ablations (the brief's comparisons)
 
 Generated and real together (475), retrieval only. Latency p50 and LLM cost per query
-(query embeddings, about $0.00001, not counted):
+(query embeddings, under $0.00001, not counted):
 
 | Chunking | Search | hit@1 | hit@10 | MRR | nDCG@10 | p50 | $/query |
 |---|---|---|---|---|---|---|---|
@@ -244,7 +246,7 @@ automatic judge, DeepSeek V3.2 (prompts in `eval/answers.py`;
   items say little either way.
 - Korean questions 86%, English 87%; by file type the lowest is DOCX, 78% (55 questions);
   labor 85%, real estate 90% (`slices.md`). Of 157 yes/no answers, 2 open with a word
-  their body contradicts (dolf-007, efr-004, `yesno-v22-test-final.csv`); a question that
+  their body contradicts (dolf-007, efr-004, `data/eval/results/answers/yesno-v22-test-final.csv`); a question that
   is not yes/no can also get a leading "네," (seen on the deployment).
 - Every period, ratio and amount with a unit in an answer is checked against the cited
   sources before it is shown (bare numbers and dates are not).
@@ -258,11 +260,14 @@ trusted, and every choice behind these numbers: `docs/decisions.md`.
 
 ### Deployed service (2026-12-04)
 
+Measured on the 2026-12-04 deployment; the 2026-12-05 redeploy changed no behavior.
+
 - **Answer latency** (`eval/latency_bench.py`, 10 fixed questions of `mixed_real_dev2`,
   not the test set, streamed through CloudFront; medians): the stages arrive at searching
   0.2 s, ranking 2.7 s, writing 5.6 s, first text 6.2 s, done 10.2 s (the server's own
-  9.9 s); the slowest 20.5 s. Agent mode, 3 questions: 15.8 s, the slowest 32 s (its
-  limit is 60 s). `data/eval/results/latency-aws.json`.
+  9.9 s); the slowest 20.5 s. Agent mode, 3 questions: 15.8 s, the slowest 32 s (the
+  agent searches for at most 30 s; CloudFront allows a request 60 s).
+  `data/eval/results/latency-aws.json`, `latency-aws-agent.json`.
 - **Uploads** (`eval/upload_bench.py`): 70 files (66 MB) in one request, all done in
   733 s (5.7 files/min, 78 scanned pages OCR'd); the 2026-11-26 rehearsal took 830 s. They
   made 8,048 chunks against the corpus ingest's 8,049: one scanned rule (11 pages) cut
@@ -295,20 +300,21 @@ every reported system's top 5, TREC-style, `eval/repool.py`):
 On 97 real questions collected on 11-14 (`mixed_real_dev2`: easylaw topics no other set
 used then, the HUD/DOJ accommodations statement), the closest to held-out before the test
 sets: on the 33 the corpus answers, hit@10 0.91, MRR 0.81, against hybrid 0.73 / 0.53; of
-the 64 it cannot answer, 78% were declined. It is not clean: it was used twice (the second
-time to reject doc2query), 5 of its questions were re-run after the 11/27 OCR clean-up,
-retrieval changed after it (11-16 to 11-28), and 11 of its 33 answerable questions have a gold span that
-overlaps another set item's gold or also span: 1 with a tuning set (`labor_real_dev`), 10
-with the former test sets (mostly `realestate_real_dev2`); served 1.00 / 0.94 on those 11,
-0.86 / 0.75 on the other 22.
+the 64 it cannot answer, 78% were declined. It is not fully held out, for four reasons. It
+was used twice (the second time to reject doc2query). Five of its questions were re-run
+after the 11/27 OCR clean-up. Retrieval changed after it (11-16 to 11-28). And 11 of its 33
+answerable questions have a gold span that overlaps another set's: 1 with a tuning set
+(`labor_real_dev`), 10 with the former test sets (mostly `realestate_real_dev2`). On those
+11 the service scores 1.00 / 0.94, on the other 22 0.86 / 0.75.
 
 ### Answers
 
-Automatic judge, a lower bound; answer version v11 of 11-14, before the later
-answer-prompt changes (scope rule, dates and digits, yes/no); labor: a fixed sample of 100
-of `labor_gen_dev2` plus its 27 unanswerable questions, real estate: all 82 of
-`realestate_gen_dev2` plus its 30; the later changes v12-v18 were checked on 50 labor items
-and the 27 to save cost, so real estate was last measured at v11. 87% correct on labor,
+These numbers are from answer version v11 (11-14), graded by the automatic judge, before
+the later answer-prompt changes (scope rule, dates and digits, yes/no). Labor used a fixed
+sample of 100 `labor_gen_dev2` items plus its 27 unanswerable questions; real estate used
+all 82 `realestate_gen_dev2` items plus its 30. To save cost, the later changes (v12-v18)
+were checked only on 50 labor items and the 27, so real estate was last measured at v11.
+87% correct on labor,
 89% on real estate (judge v3, which also reads the cited sources; the stricter v2 gave
 78% / 77%); 96% / 98% cite the gold passage; questions the corpus cannot answer declined
 67% / 90%. On the 27 unanswerable labor questions, answers citing the other country's law
@@ -322,7 +328,7 @@ lowest is labor scans, 74% (23 questions).
 `labor_gen_dev2` (338 generated questions, choices made on dev; pooled gold), retrieval
 only; the same systems on `realestate_gen_dev2` are in its `summary.md` (served
 0.99 / 0.94, hybrid 0.85 / 0.58). Latency p50 and LLM cost per query (query embeddings,
-about $0.00001, not counted):
+under $0.00001, not counted):
 
 | Chunking | Search | hit@1 | hit@10 | MRR | nDCG@10 | p50 | $/query |
 |---|---|---|---|---|---|---|---|
@@ -357,7 +363,8 @@ on 12/3 the served agent mode was scored on every test set with the other system
 mode" above). The "agent on the wide pool" rows come from a run on
 2026-11-16 whose per-question files were not kept (the other rows' are in
 `data/eval/results/retrieval-70docs/`); the test-set run kept them. The basic rows are the
-stored result files (decisions.md's 11-16 table predates the 11-27 re-run after the OCR clean-up, hence 0.928 / 0.964 there):
+stored result files (decisions.md shows slightly different basic numbers, 0.928 / 0.964,
+because its table was made before the 11-27 re-run after the OCR clean-up):
 
 | Set | System | hit@1 | hit@10 | MRR | p50 | $/query |
 |---|---|---|---|---|---|---|
@@ -481,7 +488,7 @@ uv run python ../eval/upload_bench.py --api https://<site> --token "$T"
 uv run python ../eval/latency_bench.py --api https://<site> --token "$T" --out ../data/eval/results/latency-aws.json
 ```
 
-The 12/3 measurement runs, in the order of `rehearse_final.sh`: every system in
+The 12/3 measurement ran in the order of `rehearse_final.sh`: every system in
 `repool.FINAL_SYSTEMS` on the three test parts (`run_retrieval.py`), `repool.py --final`,
 the summaries and the combined summary, `answers.py --set fresh`, `answer_slices.py`,
 `yesno.py --count`. Results per question and summaries: `data/eval/results/` (layout in

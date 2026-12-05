@@ -149,6 +149,9 @@ def test_questions() -> list[str]:
 
 def write_sources() -> None:
     _, rows = load()
+    # rows tagged eval-truth are ground truth for evaluation, not corpus documents
+    n_truth = sum(1 for r in rows if "eval-truth" in r["tags"].split(";"))
+    n_corpus = len(rows) - n_truth
     lines = [
         "# Document sources and licenses",
         "",
@@ -161,6 +164,9 @@ def write_sources() -> None:
     lines += [
         "",
         "## Documents",
+        "",
+        f"The {n_corpus} corpus documents (`data/corpus/`), and {n_truth} rows tagged `eval-truth`: "
+        "structured editions that evaluation scripts use only as ground truth; they are not indexed.",
         "",
         "| ID | Lang | Title | Source | Format | Tags | License |",
         "|---|---|---|---|---|---|---|",
@@ -188,7 +194,7 @@ def write_sources() -> None:
         "- HUD and DOJ: Joint Statement, Reasonable Modifications under the Fair Housing Act (2008) "
         "(justice.gov) - US-PD-105",
         "",
-        "Held-out real questions (`data/eval/mixed_real_dev2.jsonl`, `mixed_real_dev2_unanswerable.json`), "
+        "Development-record real questions (`data/eval/mixed_real_dev2.jsonl`, `mixed_real_dev2_unanswerable.json`), "
         "questions only:",
         "",
         "- 출처: 법제처 찾기쉬운 생활법령정보, 백문백답 - 부동산 경매, 이사, 전세사기 피해자 지원, "

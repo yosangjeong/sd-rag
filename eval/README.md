@@ -31,7 +31,7 @@ re-run of a cached step costs nothing.
 | `run_retrieval.py` (no systems) | rebuilds a set's summary from its stored rows; with several sets, one combined summary weighted by question, latency percentiles over all rows, only systems run on every set (`retrieval-70docs/<a>+<b>/`) | `run_retrieval.py --set <a>.jsonl [<b>.jsonl]` |
 | `run_retrieval.py --rerank-llm <model> --cache-aux` | rerankers compared on the same pools (translation, jurisdiction and statute-term replies cached) | |
 | `repool.py` | TREC-style pooling: judges the top 5 (`--depth`) of each system and adds confirmed passages to `also`, then re-scores the stored rows (not `summary.*`: rebuild them with `run_retrieval.py --set`). Default: the 6 development sets with the 4 systems in `REPORTED`. `--final`: the 3 test sets with every system in `FINAL_SYSTEMS`; refuses until each has a result file; candidates keyed by (index, chunk id) | `repool.py [--dry-run] [--sets ...]`, `repool.py --final [--dry-run]` |
-| `report_tables.py` | README's retrieval tables printed from the stored summaries (a missing system stops it); `--dev` prints the development-record tables (reproduces 34 of the current README's 35 rows; the 35th, an agent number, was added by hand) | `report_tables.py [--dev]` |
+| `report_tables.py` | README's retrieval tables printed from the stored summaries (a missing system stops it); `--dev` prints the development-record tables (every row README shows but one, the real-estate real-question row's agent figure, added by hand; it also prints field and answer-agreement slice rows README leaves out) | `report_tables.py [--dev]` |
 | `gate.py` | CI: fails when retrieval on a tuning set falls below its committed baseline | `python eval/gate.py <summary.json> data/eval/baseline-labor_gen_dev.json` (and `baseline-realestate_gen_dev.json`) |
 | `unseen.py` | retrieval on public documents unrelated to the corpus, uploaded as a user (35 questions); `--suite similar`: 35 look-alike press releases of one ministry (60 questions) | `unseen.py prepare\|ingest\|generate\|measure [--suite similar]` |
 | `ann_recall.py` | the HNSW index's top 10 against exact k-NN search | `ann_recall.py` |
@@ -92,7 +92,7 @@ also follows:
 5. `report_tables.py` for the README tables.
 6. Deployed (12/4): `upload_bench.py`, `latency_bench.py`.
 
-`rehearse_final.sh` runs steps 1-4 (no human check) on the `rehearsal_sets.py` stand-ins
+`rehearse_final.sh` runs steps 1-5 (no human check, no deployed step) on the `rehearsal_sets.py` stand-ins
 (no test item read, about $1-2): `cd backend && AWS_PROFILE=<profile> ../eval/rehearse_final.sh`,
 then `../eval/rehearse_final.sh --clean` removes the stand-ins and their results and puts back
 its own copy of `SHA256SUMS` and `results/repool.json` (which pooling rewrites).

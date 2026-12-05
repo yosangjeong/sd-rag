@@ -8,8 +8,9 @@ DOCX, scan x Korean / English questions): 30 labor (qid g..., 28 files) and 20 r
 (qid r..., 16 files). `file` is the committed copy in `data/corpus/` (scans there are
 image-only PDFs).
 
-These numbers keep their own 20 rows and dates: they are **not re-measured** on the final
-code or deployment (12/3-4 re-measure the test sets, upload throughput and latency only).
+These results were measured on 2026-11-13 (all 50 rows) and 2026-11-16 (the 20 compared
+rows) and were not run again: the final measurement of 12/3-4 covered the test sets,
+upload throughput and latency only.
 The served answer step changed after 2026-11-16 (`docs/decisions.md`, Answers, v18), so
 `ours_now` is the served code of that date.
 
@@ -21,19 +22,21 @@ The served answer step changed after 2026-11-16 (`docs/decisions.md`, Answers, v
 
 ## Filling in Claude and ChatGPT
 
-Fill the 20 rows listed in `subset20.json` (chosen on 2026-11-16 before any Claude or
-ChatGPT answer was seen: one per field x file type x question language, plus one labor row
-per file type; flagged items left out). The other 30 can stay empty.
+The 20 rows listed in `subset20.json` were filled on 2026-11-16 (chosen before any Claude
+or ChatGPT answer was seen: one per field x file type x question language, plus one labor
+row per file type; flagged items left out); the other 30 were left empty.
 
-For each row: open a new chat (claude.ai and chatgpt.com, default model), attach the
-file in `file` (paths are relative to the repository root), paste `question`
-exactly, and copy the reply into the `claude` / `chatgpt` column. One chat per row,
-so no answer sees another file. Re-running `select-re` keeps every filled answer. Note the
-model names and date at the bottom.
+For each row a new chat was opened (claude.ai and chatgpt.com, default model), the file in
+`file` attached (paths are relative to the repository root), `question` pasted exactly,
+and the reply copied into the `claude` / `chatgpt` column. One chat per row, so no answer
+sees another file. Re-running `select-re` keeps every filled answer. The model names and
+date are at the bottom.
 
-Then: `cd backend && uv run python ../eval/single_file.py grade` grades all three
-columns with the same judge (`eval/judges.py`, DeepSeek V3.2, a family used neither for
-our answers nor for writing the questions) -> `grades.json`.
+Grading: `single_file.py grade` graded the `ours` column of all 50 rows (judges v1/v2,
+`grades.json`, 2026-11-13); the 20 compared rows were graded with `grade-full` (below,
+`grades20.json`). The judge's prompts are in `eval/judges.py` and its model, DeepSeek V3.2,
+is set in `single_file.py`: neither the answer model's family nor the question writer's
+(it did write the reference answers it grades against).
 
 ## Results
 
@@ -56,11 +59,12 @@ their answers was seen (`subset20.json`).
 Steps, all reproducible from the files here:
 
 1. References checked against the whole articles before grading (`fixes20.json`): 5 of 20
-   corrected (g0597 answered a question its sentence does not govern; r0176 was written
-   from the association-inspection article for a broker-inspection question: already noted
-   in the judge check of 2026-11-13 (`judge-agreement.md`, v6 item 1) but never applied to
-   the set; missed in that day's audit, applied after the answers came in, so shown both
-   ways; g0276 벌금 -> 과태료; r0037 and g0274 completed).
+   corrected.
+   - g0597: its sentence does not govern the question.
+   - r0176: written from the association-inspection article for a broker-inspection
+     question. Its fault was noted on 2026-11-13 (`judge-agreement.md`, v6 item 1) but
+     applied only after the answers came in, so the table shows it both ways.
+   - g0276: 벌금 -> 과태료; r0037 and g0274: completed.
 2. `ours-now`: the served code path (`service.RagService.ask`, scoped to the file), code
    as committed before the Claude / ChatGPT answers were seen (`ours20_now.json`). The
    `ours` column is the 2026-11-13 run through the older retrieval path, kept as it was.

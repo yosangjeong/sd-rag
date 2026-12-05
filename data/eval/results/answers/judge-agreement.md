@@ -31,7 +31,7 @@ Agreement: judge v1 10/20, judge v2 11/20. Every disagreement is the judge being
 - Judge said partial / wrong (10): the reference says correct for 8, partial for 2 (the judge's wrong for g0279 is a partial).
 - Cause: the judge sees the question, the reference and the gold passage only, so a correct rule the answer takes from another article (the decree's exemption, a later item of the same list) reads as invented. The groundedness judge, which sees the cited sources, rated all 8 of them supported.
 - So the correctness figures are a lower bound. Scaling by this sample (judge-correct kept, 8 of 10 judge-non-correct correct), v6's 141 of 182 judge-correct becomes about 174 of 182 (95%); with 10 items behind the 8/10 the interval is wide (roughly 85-98%).
-- Comparisons between versions and systems stand: all are graded by the same judge, and the strictness is the same for all. For the Claude / ChatGPT comparison the non-correct grades of all three systems are read again the same way.
+- Comparisons between versions and systems stand: all are graded by the same judge, and the strictness is the same for all. For the Claude / ChatGPT comparison the non-correct grades of all four answer columns were re-read the same way on 2026-11-16 (`single_file/README.md`: 15 of 80 grades changed).
 
 # Human grading (20 answers, v8, 2026-11-16)
 

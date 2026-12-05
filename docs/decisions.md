@@ -322,7 +322,7 @@ median.
 
 - **Chunking**: structure chunks beat fixed windows in every configuration measured here
   (53 documents, labor_gen_dev2: hybrid MRR equal, hit@10 0.78 vs 0.75; final system 0.94 vs 0.92). On the 70-document
-  corpus (README ablation table) BM25 alone is level or slightly behind (MRR 0.42 vs 0.44),
+  corpus (README development-record ablation table) BM25 alone is level or slightly behind (MRR 0.42 vs 0.44),
   dense ahead (0.58 vs 0.53); the margin is small, and one article per chunk also gives
   citations a single article to name.
 - Real-estate real questions are the exception on hybrid hit@10 (see "Real estate measured
@@ -516,7 +516,7 @@ How the served configuration was reached:
   0.882, and realestate_gen_dev 0.952 / 0.867 for both; the conclusion is the same.)
 
 Latency is end to end from the local machine to Bedrock in Sydney; cost counts the
-tokens sent at US list prices (`eval/run_retrieval.py` `PRICES`).
+tokens sent at ap-southeast-2 on-demand list prices (`eval/run_retrieval.py` `PRICES`).
 
 ### Domain-neutral prompts and the 70-document corpus (2026-11-13)
 

@@ -16,8 +16,11 @@ Insights queries (`backend/src/sdrag/api/logs_api.py`) over the API and worker l
 recent requests, questions, answers and errors; latency and tokens per mode; agent tool
 calls; errors; the audit trail; upload processing; and every step of one request, over
 the last hour, 24 hours or 7 days. Nothing free-form is accepted: the preset is chosen
-from the list, and the request id, the only parameter, must be 6-32 hex characters.
-Opening the viewer is itself audited (an `audit` record with action `logs` and the preset).
+from the list, and the only parameters are the time window (`minutes`, kept between 1
+minute and 7 days) and, for one request, its id (6-32 hex characters). Every query run in
+the viewer is itself audited (an `audit` record with action `logs` and the preset). The
+viewer shows Logs Insights' `@timestamp` in the browser's time zone (column "시각
+(현지)"); in the console queries below, `ts` is Unix seconds.
 Locally (no log groups configured) the same presets run over the API's log file
 (`settings.local_log_file`). With console access, the same queries can be pasted into
 CloudWatch > Logs Insights.
@@ -34,7 +37,7 @@ error message. Worker records (`ingest`) carry `doc_id` instead.
 | event | fields |
 |---|---|
 | `request` | method, path, status, latency_ms (every request except `/health`) |
-| `question` | user (hash), mode, question (masked) |
+| `question` | user (hash), mode, question (masked), scope (the chosen documents, if any); stream=True from the streaming endpoint |
 | `rewrite` | question, standalone: a follow-up rewritten from the conversation |
 | `tool_call` | tool, input (agent mode: each search the agent ran, with its query and method) |
 | `retrieval` | mode, country (KR / US / none), results (top 10 chunk and document ids) |
@@ -46,6 +49,7 @@ error message. Worker records (`ingest`) carry `doc_id` instead.
 | `upload` | user, accepted / rejected counts |
 | `ingest` | user, doc_id, status (done / retrying / failed); when done: chunks, lang, file_type, ocr_pages, ocr_replaced, unread_pages, parse_s, embed_s, index_s; otherwise error |
 | `worker_start` | queue |
+| `worker_stopping` | a worker told to stop (scale-in, a deploy) takes no new file |
 | `audit` | user and action: search (documents: the ones an answer cited), view (document, chunk: a source opened), logs (preset: an evaluator ran a log query) |
 
 **Masking.** Every string field is passed through `mask()` before it is written:
@@ -53,12 +57,15 @@ e-mail addresses, Korean resident registration numbers, mobile and landline phon
 numbers (also +82 and written next to Hangul, "010-1234-5678입니다"), card numbers,
 AWS access keys, API keys, bearer tokens, JWTs and key=value secrets (`password=...`)
 become tags (`<email>`, ...). Users appear only as a 12-character hash of their
-Cognito id. Tokens and document text are not logged (an agent's search query can quote an uploaded document); the answer text is (masked),
-since the brief asks for responses.
+Cognito id. Other spellings are not caught (docs/design.md, limitations, "Log masking").
+Sign-in tokens are not logged. Document text is not logged as such, but some records can
+repeat parts of it: the answer text (masked, the first 2,000 characters, logged because
+the brief asks for responses), an agent's search queries and a rewritten follow-up.
 
 ## Logs Insights queries
 
-Latency and cost per mode (LLM tokens; embedding tokens are ~20 per question):
+Latency and cost per mode (LLM tokens; embedding tokens, about 80 per question in basic
+mode and 100 in agent mode, are not counted):
 
 ```
 filter event = "answer"
@@ -103,9 +110,9 @@ filter event = "audit" | sort ts desc | display ts, user, action, document, docu
 
 ## Alarm: the dead-letter queue
 
-A message reaches the upload queue's dead-letter queue only when even the worker's last
-delivery could not record the failure (docs/design.md, limitations); that file stays
-"processing" on the page. The CloudWatch alarm `UploadsDlqNotEmpty`
+The worker tries a file 3 times; on the next delivery it marks the file failed. Only if
+even that write fails does the message go to the dead-letter queue, and the file then
+stays "processing" on the page (docs/design.md, limitations, "Worker give-up"). The CloudWatch alarm `UploadsDlqNotEmpty`
 (`infra/stacks/data.py`) fires when the queue holds one message (1-minute maximum of
 `ApproximateNumberOfMessagesVisible`) and mails through the SNS topic `Alarms`.
 
@@ -113,15 +120,16 @@ delivery could not record the failure (docs/design.md, limitations); that file s
   secret `ALARM_EMAIL` (a secret is masked in the public job log; a variable is not).
   Without it the alarm is created with no subscription and shows only in the console.
 - SNS mails a confirmation link after the deploy; nothing arrives until it is opened.
-- To test it: send a message to the queue (`aws sqs send-message`), wait for the mail,
-  then `aws sqs purge-queue`.
+- To test it: send a message to the dead-letter queue (`SdRag-Data-UploadsDlq...`, not
+  the upload queue) with `aws sqs send-message`, wait for the mail, then `aws sqs
+  purge-queue`.
 - When it fires: read the message (`user`, `doc_id`, `filename`: `worker/sqs.py`), find the file's
   `ingest` lines in the worker log, and upload the file again; then purge the message.
 
 ## Cost per query
 
-LLM prices are US list prices on demand (Sydney may be somewhat higher): the service's
-estimate in each `answer` record uses `backend/src/sdrag/common/prices.py`, the
-evaluation `eval/run_retrieval.py` `PRICES`. Embedding tokens are not in the estimate
-(about $0.00001 a question). The evaluation reports the measured cost per query
+LLM prices are on-demand list prices for ap-southeast-2 (AWS Price List API,
+2026-11-14): the service's estimate in each `answer` record uses
+`backend/src/sdrag/common/prices.py`, the evaluation `eval/run_retrieval.py` `PRICES`.
+Embedding tokens are not in the estimate (about 80 tokens, under $0.000002 a question). The evaluation reports the measured cost per query
 for every system (`data/eval/results/retrieval-*/*/summary.md`).

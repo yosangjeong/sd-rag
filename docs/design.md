@@ -36,20 +36,22 @@ that bulk-indexes the corpus from S3 inside the VPC.
 
 **Request path (chat).** `api/main.py` -> `service.py`:
 
-0. which country's law the question is about (GLM-4.7, `retrieval/jurisdiction.py`):
-   for KR or US the other country's public statutes are left out of every search
-   below; uploads are always searched
-1. basic mode: translate the question (GLM-4.7, at the same time as step 0) ->
-   hybrid search (BM25 + Titan vectors, RRF): the question's top 20, plus up to 10
-   new ones from the translation, the top 5 of each list on its own (BM25 and vectors,
-   question and translation), up to 5 decree / rule articles that cite the law
-   articles found ("법 제39조"), the question rewritten in the statute's terms (LLM, in
-   parallel with the translation) and the best definition articles: about 55
-   candidates (`Searcher.wide`). BM25 also gets the statute's terms for everyday words
-   (`retrieval/terms.py`)
-   agent mode: the same wide pool, plus what a tool-use loop (`agent/search.py`)
-   finds with keyword / semantic / hybrid searches, language and document filters it
-   chooses itself (up to 20 more chunks, `with_pool`; 30 s of searching at most)
+0. a follow-up is first rewritten to stand alone from the conversation so far
+   (GLM-4.7, `retrieval/rerank.condense`). Then three GLM-4.7 calls run at once: which
+   country's law the question is about (`retrieval/jurisdiction.py`; for KR or US the
+   other country's public statutes are left out of every search below, and uploads are
+   always searched; skipped for a question scoped to chosen documents), the question
+   translated into the other corpus language, and the question in the statute's terms
+1. basic mode: hybrid search (BM25 + Titan vectors, merged by RRF) for each of the three
+   queries: the question's top 20, plus up to 10 new ones from each of the other two, the
+   top 5 of each BM25 and vector list on its own, up to 5 decree / rule articles that cite
+   the law articles found ("법 제39조") and the best definition articles: about 70
+   candidates, 78 at most (`Searcher.wide`). BM25 also gets the statute's terms for
+   everyday words (`retrieval/terms.py`)
+   agent mode: the same wide pool, plus what a tool-use loop (`agent/search.py`) finds
+   with keyword / semantic / hybrid searches and language and document filters it
+   chooses itself (up to 20 more chunks, `agent/search.add_agent_hits`; at most 6 tool
+   calls and 30 s of searching)
 2. rerank the candidates with GLM-4.7 (listwise); a reply with no usable ranking (not a
    list, no valid numbers) keeps the first-stage order (`rerank_fallback` in the logs), and a
    failed call does the same (`degraded`)
@@ -85,7 +87,7 @@ the page shows it next to the chunk count ("읽지 못한 쪽 n").
 | Store | Key | What |
 |---|---|---|
 | OpenSearch index `chunks-structure` | chunk id | text, embedding, document, heading, page range, character range, language, file type, `owner` |
-| DynamoDB | pk `USER#<sub>`, sk `CONV#<id>` / `DOC#<id>` | conversation messages with citations; upload status and timings |
+| DynamoDB | pk `USER#<sub>`, sk `CONV#<id>` / `MSG#<conv id>#<time>#<random>` / `DOC#<id>` | a conversation's title and times; one item per message, with citations; upload status and timings |
 | S3 | `uploads/<doc id>/<file>` (30-day expiry), `corpus/` | uploaded files; corpus files and caches for the bulk index |
 
 ## Security
@@ -117,6 +119,8 @@ refused by configuration outside local runs.
    instructions. A document cannot close its own tag: `<source` / `</source` (and
    `passage`) in document text are broken up, and titles (users' file names) are
    cleaned for the attribute (`common/text.py`; `eval/injection.py` "tag-breakout").
+   The follow-up rewrite reads earlier answers, which can repeat a document's text,
+   without this rule (limitations, "Prompt injection").
 2. Least capability: the answer step has no tools; the agent's tools are read-only
    searches limited to the user's documents and the public corpus. An injected
    instruction can at worst change the wording of one answer to that same user;
@@ -162,7 +166,7 @@ Recorded: requests (status, latency), questions, retrieval results, tool calls, 
 answer text (first 2,000 characters) with token counts and an estimated cost, optional
 steps that failed (`degraded`), a reranker reply that gave no ranking (`rerank_fallback`),
 errors, uploads and ingest stage times, and an audit
-trail of searches and source views (who, which document). Queries for evaluators:
+trail of searches, source views and log queries (who, which document). Queries for evaluators:
 `docs/operations.md`.
 
 ## Limitations and what production would do
@@ -244,7 +248,7 @@ in `docs/decisions.md`.
 | Prompt injection | Where document text reaches a model (answer, reranker, agent), it is passed as quoted data with a rule never to follow it, and the steps have least capability (Security above). The follow-up rewrite has no such rule, although it reads earlier answers, which can repeat a document's text; the worst case is that user's own next search going wrong. | Quote earlier answers in the rewrite as well; add Guardrails or an injection classifier at ingest and query time. |
 | Conversations | Conversations cannot be deleted: they are kept in DynamoDB with no expiry, and the questions are also in the service logs (kept 2 weeks) and the evaluators' log view. | A delete per conversation checked against its owner, a retention period, and logs that keep no question text past it. |
 | Evaluators' log view | It shows every user's questions (personal details masked, users hashed) and the agent's search queries, which can quote an uploaded document. | Per-tenant log access, or redaction of uploaded text. |
-| Log masking | E-mail, resident registration and phone numbers are masked in their common forms only; other spellings (`02 123 4567`, `+82-10-...`, full-width digits) or a password inside a sentence stay in the log. | A PII detector (Comprehend) on log lines. |
+| Log masking | E-mail, resident registration and phone numbers are masked in their common forms only; other spellings (`02 123 4567`, `(010)1234-5678`, en dashes, full-width digits) or a password inside a sentence stay in the log. | A PII detector (Comprehend) on log lines. |
 | Sign-out | The API checks the ID token locally, so a token stays valid until it expires (1 hour) after sign-out. | Short-lived tokens with refresh, or a revocation list checked per request. |
 
 ### Page

@@ -15,7 +15,7 @@ questions, `real` = questions people asked (government FAQs).
 |---|---|---|
 | tuning (`_dev`) | `labor_gen_dev`, `realestate_gen_dev`, `labor_real_dev` | every prompt, weight and threshold was chosen on these; the CI gate runs the two `gen` ones |
 | development record (`_dev2`) | `labor_gen_dev2`, `labor_real_dev2`, `realestate_gen_dev2`, `realestate_real_dev2`, `mixed_real_dev2` | the test sets until 2026-11-29: kept out of the choices, but their results were read and analysed after each measurement, so they are no longer untouched. Their numbers stay in the README as the development record; they are not measured again |
-| test (`_test`) | `mixed_gen_test`, `mixed_real_test` (+ `_unanswerable`), `mixed_gen_test_supplement` | built after the last retrieval change and untouched: scored **once**, on the final code, on 12/3; every README retrieval and answer table moves to them |
+| test (`_test`) | `mixed_gen_test`, `mixed_real_test` (+ `_unanswerable`), `mixed_gen_test_supplement` | built after the last retrieval change and untouched until their single scoring, on the final code, on 12/3; the README's headline retrieval and answer tables are from them (the unseen, look-alike, one-file and deployment numbers keep their own sets) |
 | other | `unseen`, `similar` | uploaded documents outside the corpus; reported with their own numbers |
 
 Old names (git history, older notes): dev, test, real, real_unanswerable, real_dev, dev_re,
@@ -41,6 +41,7 @@ names follow their role").
 | `mixed_real_test_unanswerable.jsonl` | 21 | **test** | its questions the corpus does not answer |
 | `mixed_gen_test_supplement.jsonl` | 19 | **test**, reported apart | scanned table rows and US statute + regulation pairs, which `mixed_gen_test` lacks; looser exclusion (by passage) |
 | `unseen.jsonl`, `similar.jsonl` | 35, 60 | other | uploaded documents outside the corpus (below) |
+| `single_file/` | 20 | other | one uploaded file asked about, against Claude and ChatGPT (`single_file/README.md`) |
 | `labor_real_candidates.csv`, `realestate_real_candidates.csv` | | input | the real questions as collected |
 | `labor_real_manual_gold.json`, `realestate_real_manual_gold.json` | | input | gold added outside the judge ("The real questions") |
 | `real_references.json` | 363 | grading | a reference answer per answerable real question (below) |
@@ -81,8 +82,8 @@ names follow their role").
    text (not from the index, which would favor one chunking), per (answer language,
    file type) cell, round-robin over the cell's documents; front matter, 부칙 and
    repealed sections are skipped. 15% table rows, 12% act + decree pairs (Korean),
-   and a third (Korean answers) to 45% (English answers) are asked in the other
-   language.
+   and some questions are asked in the other language: a third of those with a
+   Korean answer, 45% of those with an English one.
 2. **Question** (`eval/generate_qa.py`, `qwen.qwen3-next-80b-a3b`): one question per
    passage in a given language and style (full question 50%, 2-6 word query 20%, a
    described situation 30%), in its own words, without article numbers; the country
@@ -109,19 +110,19 @@ The first sets, from the 53 labor documents (`--set labor`, question ids `g...`)
 
 Added after the labor sets were frozen, with the 17 real-estate documents (manifest tag
 `realestate`). Built by the same scripts with `--set realestate`, sampling only from those
-documents (targets `sample_passages.TARGET_RE`, question ids `r0001`...): 185 passages, 107
+documents (targets `sample_passages.TARGET_REALESTATE`, question ids `r0001`...): 185 passages, 107
 pass the check, pooling over the 70-document indexes adds 54 confirmed `also` spans, 4
 duplicates dropped; 82 to `realestate_gen_dev2`, 21 to `realestate_gen_dev`. The labor sets are
 unchanged: `sample_passages --set labor` reproduces their passages byte for byte with the new
 documents present, and their files and hashes did not change.
 
-Built with the labor wording (a trait of these development sets, so it is told here and not
-among the known limits of the reported numbers): the generation and pooling prompts then said "labor law" and
-"a worker, employer or HR person" (written before real estate was added). The generator
-skipped 31 of 185 passages as not labor, so these sets lean to passages that read like
-employment or are easy; 3 of the 82 `realestate_gen_dev2` questions use employment words, one
-of them rightly (RESPA referral fees paid to employees). Kept as built (already used for
-tuning and reporting); the test set uses each field's own wording.
+These two sets were made with prompts still written for labor law ("labor law", "a
+worker, employer or HR person"), because real estate was added later. The generator
+skipped 31 of 185 passages as not labor, so the sets lean to passages that read like
+employment or are easy, and 3 of the 82 `realestate_gen_dev2` questions use employment
+words (one rightly: RESPA referral fees paid to employees). They were kept as built,
+since they were already used for tuning and reporting. The test set uses each field's
+own wording.
 
 ### mixed_gen_test (the test set, 2026-11-28, rebuilt 2026-11-29)
 
@@ -136,7 +137,9 @@ stages (`sample_passages.py --set fresh`, `generate_qa.py --set fresh`,
   "real-estate law", a tenant, landlord, buyer or broker asking; labor: the original text,
   unchanged), and act-to-rule pairs follow any ministry's rule (국토교통부령 too);
 - an item whose pooled also-span lands on a tuning item's answer (labor_gen_dev,
-  realestate_gen_dev, labor_real_dev) is dropped (none this time); all the rest is test.
+  realestate_gen_dev, labor_real_dev) is dropped (none when the set was built); all the
+  rest is test. The final pooling of 12/3 then added 133 spans on 73 items, 4 of them on a
+  tuning item's answer (README, "Retrieval").
 
 640 passages -> 406 passed generation and the check -> 396 after cleaning.
 
@@ -168,9 +171,10 @@ supplement, by the same three stages (`--set supplement`, seed 20261129), all te
   passage (asked as "a US statute and the regulation that interprets or implements it");
   at most 3 per (CFR part, Code section); the item's cell is the regulation's.
 
-The exclusion is by passage, not by article as for `mixed_gen_test`: tuning items saw other
-rows of the same scanned tables and other passages of the same Code sections (by article,
-nothing was left). So it is reported apart and never in the combined number.
+Excluding whole articles, as for `mixed_gen_test`, left nothing, so only passages that
+overlap another set's answer are left out. Tuning items did see other rows of the same
+scanned tables and other parts of the same Code sections, so the supplement is reported
+apart and never in the combined number.
 
 34 passages (15 table windows, 19 pairs) -> 19 passed generation and the check -> 19 kept.
 
@@ -251,11 +255,11 @@ collected 2026-11-14 after that day's retrieval changes: easylaw topics no other
 and labor and lease questions of business and welfare topics; qids `elh-`) and the HUD/DOJ
 Joint Statement on reasonable accommodations, 2004 (`enh-`, public domain). Gold chosen by
 Claude Code reading the statutes, quotes checked verbatim; pooled once
-(`repool.py --sets mixed_real_dev2`, 9 spans). It was the closest to held-out before the
-test sets, but is not clean: used twice (the second time for doc2query), and 11 of the 33
-share a gold passage with another set's item, 1 of them a tuning item (`labor_real_dev`), 10
-former test-set items (docs/decisions.md; corrected 2026-11-29 from "9 of 33, all tuning
-items"). `eval/latency_bench.py` takes its fixed latency questions from it.
+(`repool.py --sets mixed_real_dev2`, 9 spans). Before the test sets it was the
+closest to held-out, but it is not clean. It was used twice (the second time for
+doc2query), and 11 of its 33 items share a gold passage with another set: 1 with the
+tuning set `labor_real_dev`, 10 with former test sets (docs/decisions.md; corrected
+2026-11-29 from "9 of 33, all tuning items"). `eval/latency_bench.py` takes its fixed latency questions from it.
 
 ### mixed_real_test (the test set's real questions, 2026-11-29)
 
@@ -295,10 +299,11 @@ offsets in the uploaded documents' parsed text (doc ids `u-<id>`).
 
 ### similar.jsonl (many look-alike uploads)
 
-60 questions over the 35 latest press releases of 고용노동부 on korea.kr (KOGL type 1,
+60 questions over 33 of the 35 latest press releases of 고용노동부 on korea.kr (KOGL type 1,
 attribution to 대한민국 정책브리핑 www.korea.kr), uploaded as the user `similar-eval`
 (`eval/unseen.py --suite similar`); `similar_docs.json` lists each release's URL. Same
-generator, check and gold format as unseen.jsonl, 2 questions per document.
+generator, check and gold format as unseen.jsonl, up to 2 questions per document (27 with
+2, 6 with 1).
 
 ## Gold spans by pooling (two rounds)
 
@@ -323,7 +328,8 @@ third family (gpt-oss-120b). The same prompts and models are used in both rounds
      fixed chunks, hybrid+rerank, bilingual_union+rerank x both chunkings, the served
      `wide+rerank+jur`, the served agent mode `agent+pool+rerank+jur`), top 5 each; it
      refuses until every system has a result file, and keys candidates by (index, chunk
-     id), since chunk ids are numbered per index.
+     id), since chunk ids are numbered per index. It added 133 / 14 / 8 spans (on 73 / 12 / 3
+     items), 4 / 0 / 1 of them on a tuning item's answer (`results/repool.json`).
 
 Each span added by `repool.py` is listed in the item's `meta.also_repooled`; the sets before
 pooling are in git history. An answer no pooled system retrieved stays unknown, so absolute
@@ -334,8 +340,11 @@ recall is an upper bound; a new system that finds unpooled answers is underrated
 "Manual" checks in this folder (extra gold spans, item flags, the reference grading of
 the judge) were done by Claude Code (the AI coding assistant this project was built with;
 Claude is used nowhere in the pipeline), reading the statutes directly; they are a second,
-better-informed model's reading, not a human one. The human check of the test-set answers
-(25 items, `eval/human_check.py`) is done by a person after scoring, blind to the judge.
+better-informed model's reading, not a human one. So was the re-read of judge v4's 127
+non-correct test-set grades against the statutes (not blind; 83 raised, none lowered,
+`results/answers/v22-test-final/regrade-v4.md`). The human check of the test-set answers
+(25 items, `eval/human_check.py`) was done by the author on 12/4, after scoring and blind to
+the judge: the same grade on 23 of 25 (`results/answers/v22-test-final/human-agreement.md`).
 
 Answer grading compares an answer with the item's reference answer. Generated items: the
 checking model's (DeepSeek, `meta.check_answer`, written from the question and the gold
@@ -346,8 +355,10 @@ real question (363), written by the same checking model the same way
 `evalset.reference`: a correction in `reference_fixes.json` (71), else the checker's answer,
 else the question model's, else the real question's.
 
-Every item used for answer grading (198) was checked (`eval/check_items.py`, gpt-oss; its
-flags then checked against the statutes by Claude Code): the 8 found faulty (6 references, 2
+Every dev item used for answer grading by 11-13 (198) was checked (`eval/check_items.py`, gpt-oss; its
+flags then checked against the statutes by Claude Code; the real questions' 363 references,
+the test set's included, were checked too, `--set real`, `results/item-check-real.jsonl`): the
+8 found faulty (6 references, 2
 questions), with reasons, are in `item_flags.json`, together with 7 items whose answer depends
 on the date (`eval/version_flags.py`). A random sample graded the same way found 2 of them, so
 about 5-10% of references may be faulty; retrieval scores are unaffected (the gold spans are
@@ -403,7 +414,7 @@ The CI gate keeps reading the two `_gen_dev` sets only; it never reads a test se
   real-estate documents add 24 CFR 100 as a scan.
 - **Scanned tables in the test set**: only in the supplement (19 items, looser exclusion).
 
-The composition of the development sets follows; it is written by `eval/describe_sets.py`,
+The composition of the generated dev sets and the former test sets follows; it is written by `eval/describe_sets.py`,
 which replaces everything from the "Composition" heading to the end of this file, so that
 section stays last (the test sets' composition is in their own sections above).
 

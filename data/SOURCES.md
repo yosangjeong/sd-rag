@@ -11,6 +11,8 @@ Generated from `data/manifest.csv` by `data/scripts/fetch.py --sources`. Do not 
 
 ## Documents
 
+The 70 corpus documents (`data/corpus/`), and 4 rows tagged `eval-truth`: structured editions that evaluation scripts use only as ground truth; they are not indexed.
+
 | ID | Lang | Title | Source | Format | Tags | License |
 |---|---|---|---|---|---|---|
 | us-usc29-ch8 | en | [29 U.S.C. Chapter 8 - Fair Labor Standards Act](https://www.govinfo.gov/content/pkg/USCODE-2023-title29/pdf/USCODE-2023-title29-chap8.pdf) | govinfo (US Code 2023) | pdf | legal | US-PD-105 |
@@ -101,7 +103,7 @@ Real-estate real questions in `data/eval/realestate_real_candidates.csv` (titles
 - Consumer Financial Protection Bureau: RESPA FAQs and Mortgage Servicing FAQs (2021) (consumerfinance.gov) - US-PD-105
 - HUD and DOJ: Joint Statement, Reasonable Modifications under the Fair Housing Act (2008) (justice.gov) - US-PD-105
 
-Held-out real questions (`data/eval/mixed_real_dev2.jsonl`, `mixed_real_dev2_unanswerable.json`), questions only:
+Development-record real questions (`data/eval/mixed_real_dev2.jsonl`, `mixed_real_dev2_unanswerable.json`), questions only:
 
 - 출처: 법제처 찾기쉬운 생활법령정보, 백문백답 - 부동산 경매, 이사, 전세사기 피해자 지원, 배달앱종사자, 가사근로자, 고령자 고용, 요양보호사 and labor / lease questions of business and welfare topics (easylaw.go.kr) - MOLEG-EASYLAW
 - HUD and DOJ: Joint Statement, Reasonable Accommodations under the Fair Housing Act (2004) (justice.gov) - US-PD-105
