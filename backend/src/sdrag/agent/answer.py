@@ -135,10 +135,8 @@ def with_digits(text: str) -> str:
     return RE_KO_WON_FULL.sub(one, text)
 
 
-def source_block(hits: list[Hit], today: dt.date | None = None, english: bool = False) -> str:
+def source_block(hits: list[Hit], today: dt.date, english: bool = False) -> str:
     """The numbered <source> blocks of the answer prompt."""
-    if not today:
-        today = dt.datetime.now(KST).date()
     out = []
     for n, h in enumerate(hits, 1):
         s = h.source
@@ -264,7 +262,15 @@ def answer(
     text = yes_not_to_no(text)
     text = no_but_right_to_yes(text)
     sources = [_citation(n, h) for n, h in enumerate(hits, 1)]
-    return Answer(text, citations, sources, tokens[0], tokens[1], unsupported, first_unsupported)
+    return Answer(
+        text,
+        citations,
+        sources,
+        tokens[0],
+        tokens[1],
+        unchecked_figures=unsupported,
+        rewritten_for=first_unsupported,
+    )
 
 
 # For "Do employers owe ...?", the answer model sometimes writes "Yes, employers do not
@@ -367,9 +373,8 @@ def _cited(text: str, hits: list[Hit]) -> tuple[str, list[Citation]]:
     cited_numbers = [int(m) for m in RE_CITE.findall(text)]
     cited = sorted(set(cited_numbers))  # each number once, smallest first
     citations = []
-    for n in cited:
-        if 1 <= n <= len(hits):
-            citations.append(_citation(n, hits[n - 1]))
+    for n in cited:  # all in range: the loop above removed the others
+        citations.append(_citation(n, hits[n - 1]))
     return text, citations
 
 

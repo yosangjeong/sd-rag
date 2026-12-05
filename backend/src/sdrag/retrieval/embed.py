@@ -32,9 +32,8 @@ class Embedder(Protocol):
 
 class TitanEmbedder:
     def __init__(self, model_id: str, region: str, dims: int = 1024, client=None) -> None:
-        if (
-            not client
-        ):  # no client was given (tests pass a fake one), so make the real Bedrock client
+        # no client was given (tests pass a fake one), so make the real Bedrock client
+        if not client:
             client = boto3.client(
                 "bedrock-runtime",
                 region_name=region,

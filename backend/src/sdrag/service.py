@@ -42,9 +42,12 @@ from sdrag.retrieval.search import COUNTRIES, Hit, Searcher
 # unanswerable questions correctly declined fell from 74% to 59%.
 ANSWER_SOURCES = 6
 # How many of the question's own hybrid results go into the pool (Searcher.wide's
-# size). The reranker reads the whole pool.
+# size). The reranker reads the whole pool. Both equal wide()'s defaults; they are
+# passed explicitly so that the served values are written here.
 QUESTION_TOP = 20
 EXTRA_PER_QUERY = 10
+# How many of the agent's results (picked first) may be added to the wide pool.
+AGENT_HITS = 20
 
 
 def _overlap(a: str, b: str) -> int:
@@ -255,25 +258,32 @@ class RagService:
             # A failed one becomes "" (not None), because Searcher.wide would ask the
             # model again when it gets None.
             translated = _result_or_none(translation_f, "translation", request_id)
-            translation = translated[0] if translated else ""
+            translation = translated or ""
             terms = _result_or_none(terms_f, "statute_terms", request_id)
             statute_terms = terms or ""
-        if scope:
-            search_scope = scope
-        else:
-            search_scope = None  # an empty list means no scope: everything
+        owners = [user_id, PUBLIC]  # the user's own documents and the public corpus
+        # (an empty scope, like None, means no scope: everything)
         searcher = Searcher(
             self.client,
             self.index,
             self.embedder,
             translator,
-            owners=[user_id, PUBLIC],
-            scope=search_scope,
+            owners=owners,
+            scope=scope,
             country=country,
+        )
+        # The wide pool (search.Searcher.wide): the served retrieval since 2026-11-13.
+        # The agent mode starts from it too.
+        hits = searcher.wide(
+            question,
+            size=QUESTION_TOP,
+            extra=EXTRA_PER_QUERY,
+            translation=translation,
+            statute_terms=statute_terms,
         )
         steps: list[dict] = []
         if mode == "agent":
-            docs = list_documents(self.client, self.index, [user_id, PUBLIC])
+            docs = list_documents(self.client, self.index, owners)
             if scope:  # only the chosen documents
                 in_scope = []
                 for d in docs:
@@ -286,13 +296,6 @@ class RagService:
                     if not is_other_country(d, country):
                         same_country.append(d)
                 docs = same_country
-            wide_pool = searcher.wide(
-                question,
-                size=QUESTION_TOP,
-                extra=EXTRA_PER_QUERY,
-                translation=translation,
-                statute_terms=statute_terms,
-            )
             # The agent's own searches are added to searcher.last_queries, for the
             # reranker.
             try:
@@ -311,28 +314,15 @@ class RagService:
                 # the agent calls Converse directly, so add its tokens here
                 chat.input_tokens += agent_result.input_tokens
                 chat.output_tokens += agent_result.output_tokens
-                hits = add_agent_hits(wide_pool, agent_result.hits[:QUESTION_TOP])
+                hits = add_agent_hits(hits, agent_result.hits[:AGENT_HITS])
                 steps = agent_result.steps
-            else:
-                hits = wide_pool
+            # (if the agent failed, `hits` is still the wide pool)
             for st in steps:
                 log("tool_call", request_id=request_id, tool=st["tool"], input=st["input"])
-        else:
-            # The wide pool (search.Searcher.wide): the served retrieval since 2026-11-13.
-            hits = searcher.wide(
-                question,
-                size=QUESTION_TOP,
-                extra=EXTRA_PER_QUERY,
-                translation=translation,
-                statute_terms=statute_terms,
-            )
         try:
             emit({"type": "stage", "stage": "ranking"})
-            if searcher.last_queries:
-                queries = searcher.last_queries  # every query searched, for long passages
-            else:
-                queries = None
-            hits = LlmReranker(chat).rerank(question, hits, queries)
+            # every query searched, for long passages (empty: the reranker uses the question)
+            hits = LlmReranker(chat).rerank(question, hits, searcher.last_queries)
         # If the reranker fails, the order from the first search stays.
         except Exception as e:  # noqa: BLE001
             log(
@@ -345,18 +335,13 @@ class RagService:
         for h in hits[:10]:
             top10.append({"chunk_id": h.chunk_id, "doc_id": h.source.get("doc_id")})
         log("retrieval", request_id=request_id, mode=mode, country=country, results=top10)
+        answer_hits = with_versions(self.client, self.index, owners, hits[:ANSWER_SOURCES], hits)
         if self.answer_chat is None:
             emit({"type": "stage", "stage": "writing"})
-            answer_hits = with_versions(
-                self.client, self.index, [user_id, PUBLIC], hits[:ANSWER_SOURCES], hits
-            )
             if len(answer_hits) > ANSWER_SOURCES:
                 log("versions_added", request_id=request_id, n=len(answer_hits) - ANSWER_SOURCES)
             ans = answer(chat, question, answer_hits, on_event=on_event)
         else:
-            answer_hits = with_versions(
-                self.client, self.index, [user_id, PUBLIC], hits[:ANSWER_SOURCES], hits
-            )
             ans = answer(self.answer_chat, question, answer_hits)
         latency_ms = 1000 * (time.perf_counter() - t0)
         # The log gets the answer itself (masked and cut), the tokens and an estimated cost.
@@ -392,5 +377,5 @@ class RagService:
             chat.output_tokens,
             steps,
             [h.chunk_id for h in hits],
-            standalone,
+            question,  # the standalone question
         )

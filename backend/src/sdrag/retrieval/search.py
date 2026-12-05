@@ -74,31 +74,6 @@ class Hit:
 COUNTRIES = ("kr", "us")
 
 
-def _filters(langs, doc_ids, owners=None, scope=None, country=None) -> list[dict]:
-    """The filter clauses every search adds: owners, country, documents and languages."""
-    f = []
-    if owners:
-        f.append({"terms": {"owner": owners}})
-    if country:  # leave out the other country's public statutes (uploads always stay)
-        # match a public document whose id starts with the other country's code
-        others = []
-        for c in COUNTRIES:
-            if c != country:
-                others.append({"prefix": {"doc_id": f"{c}-"}})
-        public = {"term": {"owner": "public"}}
-        other_country_public = {
-            "bool": {"filter": [public], "should": others, "minimum_should_match": 1}
-        }
-        f.append({"bool": {"must_not": [other_country_public]}})
-    if scope:
-        f.append({"terms": {"doc_id": scope}})
-    if langs:
-        f.append({"terms": {"lang": langs}})
-    if doc_ids:
-        f.append({"terms": {"doc_id": doc_ids}})
-    return f
-
-
 def _hits(resp: dict) -> list[Hit]:
     return [Hit(h["_id"], h["_score"], h["_source"]) for h in resp["hits"]["hits"]]
 
@@ -149,20 +124,38 @@ class Searcher:
         self.country = country
         self.last_queries: list[str] = []  # wide()'s queries, then the agent's (agent/search.py)
 
+    def _filters(self, langs, doc_ids) -> list[dict]:
+        """The filter clauses every search adds: owners, country, documents and languages."""
+        f = []
+        if self.owners:
+            f.append({"terms": {"owner": self.owners}})
+        if self.country:  # leave out the other country's public statutes (uploads always stay)
+            # match a public document whose id starts with the other country's code
+            others = []
+            for c in COUNTRIES:
+                if c != self.country:
+                    others.append({"prefix": {"doc_id": f"{c}-"}})
+            public = {"term": {"owner": "public"}}
+            other_country_public = {
+                "bool": {"filter": [public], "should": others, "minimum_should_match": 1}
+            }
+            f.append({"bool": {"must_not": [other_country_public]}})
+        if self.scope:
+            f.append({"terms": {"doc_id": self.scope}})
+        if langs:
+            f.append({"terms": {"lang": langs}})
+        if doc_ids:
+            f.append({"terms": {"doc_id": doc_ids}})
+        return f
+
     def bm25(self, query: str, size: int = 10, langs=None, doc_ids=None) -> list[Hit]:
         body = {
             "size": size,
             "_source": SOURCE,
             "query": {
                 "bool": {
-                    "must": {
-                        "multi_match": {
-                            "query": query,
-                            "fields": ["search_text", "search_text.en"],
-                            "type": "most_fields",
-                        }
-                    },
-                    "filter": _filters(langs, doc_ids, self.owners, self.scope, self.country),
+                    "must": _multi_match(query),
+                    "filter": self._filters(langs, doc_ids),
                 }
             },
         }
@@ -181,7 +174,7 @@ class Searcher:
             "k": size,
             "method_parameters": {"ef_search": max(EF_SEARCH, size)},
         }
-        filters = _filters(langs, doc_ids, self.owners, self.scope, self.country)
+        filters = self._filters(langs, doc_ids)
         if filters:
             # Lucene applies the filters during the search, not after it
             knn["filter"] = {"bool": {"filter": filters}}
@@ -191,9 +184,8 @@ class Searcher:
     def hybrid(
         self, query: str, size: int = 10, depth: int = 50, langs=None, doc_ids=None, vector=None
     ) -> list[Hit]:
-        if not vector:  # no vector given: embed the query now
-            vector = self.embedder.embed([query])[0]
         bm25_hits = self.bm25(query, depth, langs, doc_ids)
+        # (with no vector given, dense() embeds the query itself)
         dense_hits = self.dense(query, depth, langs, doc_ids, vector)
         return rrf(bm25_hits, dense_hits, size=size)
 
@@ -215,7 +207,7 @@ class Searcher:
         translation_weight: float = 1.0,
     ) -> list[Hit]:
         if translation is None:
-            translation, _ = self.translator.to_other_language(query)
+            translation = self.translator.to_other_language(query)
         if not translation.strip():  # the model returned no translation: use the question alone
             return self.hybrid(query, size, depth, None, doc_ids)
         question_hits = self.hybrid(query, depth, depth, None, doc_ids)
@@ -240,7 +232,7 @@ class Searcher:
         `base` is the first-stage search used for both: "hybrid" (the one the service
         uses) or "dense" (for the ablation)."""
         if translation is None:
-            translation, _ = self.translator.to_other_language(query)
+            translation = self.translator.to_other_language(query)
 
         def first_stage(q: str) -> list[Hit]:
             if base == "dense":
@@ -317,7 +309,7 @@ class Searcher:
         search embeds each query as it is.
         """
         if translation is None:
-            translation, _ = self.translator.to_other_language(query)
+            translation = self.translator.to_other_language(query)
         if statute_terms is None and hasattr(self.translator, "to_statute_terms"):
             statute_terms = self.translator.to_statute_terms(query)
         # the question, and its translation if there is one
@@ -330,30 +322,29 @@ class Searcher:
         # the same text as the question or the translation: do not search it twice
         if terms_query in queries:
             terms_query = ""
-        # the texts the vector search embeds: the queries, then the statute-terms query
-        texts = list(queries)
-        if terms_query:
-            texts.append(terms_query)
-        # All but the cross-references (they need this pool) are independent: sent at once.
-        # Sent one after another (the BM25 and vector searches of each query, their
-        # embeddings, the definitions search, then the cross-reference searches), wide
-        # took 0.78 s at the median on 40 dev questions; sent at once, 0.27 s with the
-        # same pool (2026-11-28, docs/decisions.md).
         # What every BM25 search here sends (the main one, definitions and references):
         # the question and its translation, each with the statute terms of its everyday
         # words added (집주인 gets 임대인), and the statute-terms query as it is (it is
         # already in those terms).
         bm25_queries = [expand(q) for q in queries]
+        # The statute-terms query goes last in both lists. `queries` is then what the
+        # vector search embeds (each query as it is) and what last_queries keeps.
         if terms_query:
+            queries.append(terms_query)
             bm25_queries.append(terms_query)
-        vectors = self.embedder.embed(texts)
+        # All but the cross-references (they need this pool) are independent: sent at once.
+        # Sent one after another (the BM25 and vector searches of each query, their
+        # embeddings, the definitions search, then the cross-reference searches), wide
+        # took 0.78 s at the median on 40 dev questions; sent at once, 0.27 s with the
+        # same pool (2026-11-28, docs/decisions.md).
+        vectors = self.embedder.embed(queries)
         with ThreadPoolExecutor(8) as pool:
             # Submit every search first, so they run in parallel. Then collect the results.
             bm25_jobs = []
             for q in bm25_queries:
                 bm25_jobs.append(pool.submit(self.bm25, q, 50, None, doc_ids))
             dense_jobs = []
-            for text, vector in zip(texts, vectors, strict=True):
+            for text, vector in zip(queries, vectors, strict=True):
                 dense_jobs.append(pool.submit(self.dense, text, 50, None, doc_ids, vector))
             definitions_job = pool.submit(self.definitions, bm25_queries, doc_ids)
             bm25_lists = [job.result() for job in bm25_jobs]
@@ -383,18 +374,10 @@ class Searcher:
         for _, bm25_hits, dense_hits in lists:  # part 2: then each single list
             add(bm25_hits, each)
             add(dense_hits, each)
-        # every single (BM25 or dense) list, used when `fused` is set
-        result_lists = []
-        for _, bm25_hits, dense_hits in lists:
-            result_lists.append(bm25_hits)
-            result_lists.append(dense_hits)
-        if terms_query:
-            queries.append(terms_query)
         reference_hits = self.references(bm25_queries, list(out.values()), doc_ids)
         definition_hits = definitions_job.result()
         add(reference_hits, refs)
         add(definition_hits, defs)
-        result_lists += [reference_hits, definition_hits]
         # Saved for the reranker's passage windows: the queries as asked. (The statute
         # words that BM25 adds are only synonyms, and the statute-terms query already
         # contains such words.)
@@ -403,6 +386,12 @@ class Searcher:
         # Order the pool by one RRF over all its lists, instead of the order the chunks
         # were added in.
         if fused:
+            # every single (BM25 or dense) list, then the references and the definitions
+            result_lists = []
+            for _, bm25_hits, dense_hits in lists:
+                result_lists.append(bm25_hits)
+                result_lists.append(dense_hits)
+            result_lists += [reference_hits, definition_hits]
             fused_rank = {}  # chunk id -> its place in one RRF over every list
             for i, h in enumerate(rrf(*result_lists, size=10_000)):
                 fused_rank[h.chunk_id] = i
@@ -453,13 +442,13 @@ class Searcher:
             family, _, kind = doc_id.rpartition("-")
             if not article_match or not doc_id.startswith("kr-") or kind not in CITED_BY:
                 continue
-            key = (family, kind, article_match.group(1))
+            article_no = article_match.group(1)
+            key = (family, kind, article_no)
             if key in seen:
                 continue
             seen.add(key)
             if len(seen) > articles:
                 break
-            article_no = article_match.group(1)
             # the documents that cite this kind of document: the family's decree, rule, or both
             targets = [f"{family}-{k}" for k in CITED_BY[kind]]
             if doc_ids:  # only the documents the search is limited to
@@ -470,7 +459,7 @@ class Searcher:
                 targets = allowed
             if not targets:
                 continue
-            filters = _filters(None, targets, self.owners, self.scope, self.country)
+            filters = self._filters(None, targets)
             # nori keeps the word 법. ("「근로기준법」 제39조" also matches, because nori
             # splits it into 근로 / 기준 / 법 39.)
             if kind == "law":
@@ -519,20 +508,25 @@ class Searcher:
             {"wildcard": {"heading": {"value": "*definition*", "case_insensitive": True}}},
         ]
         heading = {"bool": {"should": heading_patterns, "minimum_should_match": 1}}
-        filters = _filters(None, doc_ids, self.owners, self.scope, self.country)
+        filters = self._filters(None, doc_ids)
         filters.append(heading)
         query_body = {"bool": {"should": should, "minimum_should_match": 1, "filter": filters}}
         body = {"size": size, "_source": SOURCE, "query": query_body}
         return _hits(self.client.search(index=self.index, body=body))
 
 
+def _multi_match(query: str) -> dict:
+    """The BM25 clause for one query: both analyzers (Korean nori and English), most_fields."""
+    match = {"query": query, "fields": ["search_text", "search_text.en"], "type": "most_fields"}
+    return {"multi_match": match}
+
+
 def _bm25_clauses(queries: list[str]) -> list[dict]:
-    """One BM25 clause (both analyzers, most_fields) for each query that is not blank."""
+    """One BM25 clause (`_multi_match`) for each query that is not blank."""
     clauses = []
     for q in queries:
         if q.strip():
-            match = {"query": q, "fields": ["search_text", "search_text.en"], "type": "most_fields"}
-            clauses.append({"multi_match": match})
+            clauses.append(_multi_match(q))
     return clauses
 
 

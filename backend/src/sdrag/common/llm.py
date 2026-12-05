@@ -31,6 +31,13 @@ class Completion:
     stop_reason: str
 
 
+def _system_blocks(system: str) -> list[dict]:
+    """The Converse `system` argument: the system prompt as one block, or none."""
+    if system:
+        return [{"text": system}]
+    return []
+
+
 class BedrockChat:
     """Calls a Bedrock model, and counts the tokens of all its calls."""
 
@@ -76,32 +83,22 @@ class BedrockChat:
         writes it (Converse streaming). The full Completion is returned either way."""
         if on_delta is not None:
             return self._stream(system, user, max_tokens, temperature, on_delta)
-        if system:
-            system_blocks = [{"text": system}]
-        else:
-            system_blocks = []
         r = self.client.converse(
             modelId=self.model_id,
-            system=system_blocks,
+            system=_system_blocks(system),
             messages=[{"role": "user", "content": [{"text": user}]}],
             inferenceConfig={"maxTokens": max_tokens, "temperature": temperature},
         )
         text = "".join(c.get("text", "") for c in r["output"]["message"]["content"])
         u = r["usage"]
-        with self._lock:
-            self.input_tokens += u["inputTokens"]
-            self.output_tokens += u["outputTokens"]
+        self._count(u)
         return Completion(text, u["inputTokens"], u["outputTokens"], r["stopReason"])
 
     def _stream(self, system, user, max_tokens, temperature, on_delta) -> Completion:
         """The streaming version of complete()."""
-        if system:
-            system_blocks = [{"text": system}]
-        else:
-            system_blocks = []
         r = self.client.converse_stream(
             modelId=self.model_id,
-            system=system_blocks,
+            system=_system_blocks(system),
             messages=[{"role": "user", "content": [{"text": user}]}],
             inferenceConfig={"maxTokens": max_tokens, "temperature": temperature},
         )
@@ -118,10 +115,14 @@ class BedrockChat:
                 stop = event["messageStop"].get("stopReason", "")
             elif "metadata" in event:
                 u = event["metadata"].get("usage", u)
-        with self._lock:
-            self.input_tokens += u["inputTokens"]
-            self.output_tokens += u["outputTokens"]
+        self._count(u)
         return Completion("".join(parts), u["inputTokens"], u["outputTokens"], stop)
+
+    def _count(self, usage: dict) -> None:
+        """Add one call's tokens to the totals. (Calls may run in parallel threads.)"""
+        with self._lock:
+            self.input_tokens += usage["inputTokens"]
+            self.output_tokens += usage["outputTokens"]
 
 
 class CachedChat:

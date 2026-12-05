@@ -115,7 +115,8 @@ class SearchAgent:
 
     def _search(self, args: dict, found: dict[str, Hit]) -> list[dict]:
         """Run one "search" tool call. New chunks are added to `found`."""
-        if not str(args.get("query", "")).strip():
+        query = str(args.get("query", ""))
+        if not query.strip():
             raise ValueError("query is empty")
         method = METHODS.get(args.get("method"), "hybrid")
         lang = args.get("language")
@@ -128,7 +129,6 @@ class SearchAgent:
                 doc_ids.append(d)
         if not doc_ids:
             doc_ids = None
-        query = str(args.get("query", ""))
         search = getattr(self.searcher, method)
         hits = search(query, RESULTS_PER_SEARCH, langs=langs, doc_ids=doc_ids)
         # The reranker uses these queries to pick the part of a long passage it shows

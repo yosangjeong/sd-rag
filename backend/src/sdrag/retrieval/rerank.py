@@ -56,7 +56,6 @@ class LlmReranker:
     def __init__(self, chat, max_tokens: int = 400) -> None:
         self.chat = chat
         self.max_tokens = max_tokens
-        self.name = f"llm:{chat.name}"
 
     def rerank(self, question: str, hits: list[Hit], queries: list[str] | None = None) -> list[Hit]:
         """Put the candidates in a new order, best first.
@@ -96,8 +95,6 @@ class LlmReranker:
             m = re.search(r'"ranking"\s*:\s*\[([^\]]*)', reply.text)
             if m:
                 order = re.findall(r"\d+", m.group(1))
-            else:
-                order = []
         # Keep the valid passage numbers, each only once, in the model's order. They are
         # stored as positions counted from 0 (passage 1 is position 0).
         ranked: list[int] = []
@@ -181,20 +178,17 @@ def passage_window(
 class LlmTranslator:
     def __init__(self, chat) -> None:
         self.chat = chat
-        self.name = f"llm:{chat.name}"
 
-    def to_other_language(self, query: str) -> tuple[str, str]:
-        """Translate the query into the other corpus language.
-
-        Returns (the translation, its language code)."""
+    def to_other_language(self, query: str) -> str:
+        """Translate the query into the other corpus language."""
         if is_korean(query):
-            target, law, lang = "English", "US federal law", "en"
+            target, law = "English", "US federal law"
         else:
-            target, law, lang = "Korean", "Korean law (법령 용어)", "ko"
+            target, law = "Korean", "Korean law (법령 용어)"
         system = TRANSLATE_SYSTEM.format(target=target, target_law=law)
         c = self.chat.complete(system, query, max_tokens=400)
         text = strip_think(c.text)
-        return text.strip('"'), lang
+        return text.strip('"')
 
     def to_statute_terms(self, query: str) -> str:
         """Rewrite the question in the words of the provision that answers it.
