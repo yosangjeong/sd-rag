@@ -5,8 +5,8 @@ so the chat screen can show the source of an answer:
 
 - PDF: the page number. Pages are fixed in a PDF.
 - HWPX and DOCX: these files have no fixed pages (the page breaks depend on the
-  program that shows the file). So the location is the block's position in the
-  document plus the nearest heading.
+  program that shows the file). So the location is the nearest heading and the
+  chunk's character range in the text.
 - All formats: ``heading`` is the statute article (제N조) or the annex ([별표 N])
   that the block belongs to. This way a citation reads the same in every format.
 
@@ -839,7 +839,7 @@ def _widen_unruled(page, t):
 
     We spot this when every filled cell of a row holds the same number of lines
     (3 or more). Then the table's strip of its page column is read again by text
-    alignment. The new table is kept if it has more columns. Korean pages are left
+    alignment. The new table is kept if it has more columns and rows. Korean pages are left
     as they are, because law.go.kr tables have lines."""
     rows = t.extract()
     # a row is "piled up" when every filled cell holds the same number (3 or more) of lines

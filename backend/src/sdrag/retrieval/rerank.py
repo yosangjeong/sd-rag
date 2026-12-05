@@ -1,5 +1,5 @@
-"""The second ranking step (reranking) and query translation. A text LLM on Bedrock
-does both.
+"""The second ranking step (reranking), query translation and the follow-up rewrite
+(condense). A text LLM on Bedrock does all three.
 
 Reranker: the first search step (Searcher.wide, which searches with the question,
 its translation and the statute terms) returns about 70 candidates, and 78 at most.
@@ -154,7 +154,7 @@ def passage_window(
     gold chunks, the answer started later than that, and 3 of those (an exception at the
     end of a long section) fell out of the top 10. We also tried sending only the
     best-matching part instead of the start, but that lost as many answers as it found
-    (docs/decisions.md, "Reranker window")."""
+    (docs/decisions.md, "Reranker windows")."""
     head = text[:size]
     if len(text) <= size or not terms:
         return head

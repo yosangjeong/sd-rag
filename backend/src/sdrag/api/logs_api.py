@@ -3,8 +3,8 @@ users cannot write their own queries.
 
 The brief asks that evaluators can check the logs. They have no access to our AWS
 project, so the app runs the queries for members of the "evaluators" group. Only the
-preset queries below can run. The only parameter is a request id, and it must be hex.
-A query covers the last `minutes` of the API and worker log groups. The records are
+preset queries below can run. The parameters are a request id (hex only) and `minutes`:
+a query covers that many last minutes of the API and worker log groups. The records are
 already masked when they are written (common/logs.py), and users appear as hashes.
 
 Locally, no log groups are configured. The same presets then run over the JSON lines

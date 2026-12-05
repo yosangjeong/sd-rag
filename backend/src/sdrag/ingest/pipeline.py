@@ -1,7 +1,7 @@
 """Ingestion of the public corpus into the search index.
 
-Each corpus document goes through these steps in order: parse it (with OCR for
-scanned pages), cut it into chunks, embed the chunks, and add them to the index.
+Every corpus document is parsed (with OCR for scanned pages), cut into chunks and
+embedded; then all of them are added to the index.
 
 Run it locally against infra/local/opensearch. The caches keep OCR and embedding
 results, so they are not paid for twice:

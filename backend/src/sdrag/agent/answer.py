@@ -319,7 +319,7 @@ def renumber(text: str, citations: list[Citation]) -> tuple[str, list[Citation]]
     """Number the cited sources 1, 2, 3, in the order the text first cites them.
 
     The model cites a source by its position among all the sources it was given (up to
-    ANSWER_SOURCES). So an answer that cited only the second, third and fifth sources
+    service.ANSWER_SOURCES). So an answer that cited only the second, third and fifth sources
     showed [2][3][5]. The reader sees only the cited sources, and expects them to be
     numbered from 1."""
     # the cited numbers in the order they first appear, each once

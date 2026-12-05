@@ -3,9 +3,9 @@ cut it into chunks, embed the chunks, and add them to the search index.
 
 These are the same steps as the corpus pipeline (ingest/pipeline.py), but for one
 user's file. Its chunks are indexed with owner = the user, so only that user can
-search them. The document's status moves from queued to processing, and then to done
-or failed. The time of each stage is recorded, because the brief asks for ingestion
-throughput and duration.
+search them. The document's status moves from queued to processing, and then to done,
+failed or retrying (tried again later). The time of each stage is recorded, because the
+brief asks for ingestion throughput and duration.
 
 Queues: in AWS, the API sends one SQS message per file, and the worker service
 (worker/main.py) waits for messages on the queue. Locally there is no queue URL, so

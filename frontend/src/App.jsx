@@ -32,9 +32,9 @@ const STAGE = {
 const UPLOAD_STATUS_KO = { queued: "대기", processing: "처리 중", retrying: "재시도 대기", done: "완료", failed: "실패" };
 const ACTIVE_STATUSES = ["queued", "processing", "retrying"];
 
+const MAX_FILES = 100;
 // the API's reasons for refusing a file (backend/src/sdrag/api/main.py upload()), in
 // Korean; an unknown reason is shown as sent
-const MAX_FILES = 100;
 function uploadRejectionKo(reason) {
   const r = String(reason || "");
   let m;

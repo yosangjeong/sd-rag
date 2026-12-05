@@ -1,6 +1,6 @@
 """Search over the chunk index: BM25 (keywords), dense (vectors), and the two merged.
 
-The search methods of `Searcher`:
+The search methods of `Searcher` (the class also has ablation variants, e.g. bilingual_union):
 
 - ``bm25``: keyword search of the query over search_text, with both analyzers
   (Korean nori and English).
@@ -8,10 +8,10 @@ The search methods of `Searcher`:
 - ``hybrid``: both of the above, merged by Reciprocal Rank Fusion (RRF).
 - ``bilingual``: the hybrid search run twice, with the question and with its
   translation into the other corpus language (rerank.LlmTranslator), then merged.
-- ``wide`` (the one the service uses): bilingual_union, plus each first-stage list on
-  its own, plus the decree and rule articles that cite the law articles found. This
-  gives about 70 candidates for the reranker (docs/decisions.md, "Wider candidate
-  pool").
+- ``wide`` (the one the service uses): hybrid search for the question, its translation
+  and the statute-terms query, each first-stage list on its own, the decree and rule
+  articles that cite the law articles found, and the definition articles: about 70
+  candidates for the reranker (docs/decisions.md, "Wider candidate pool").
 - ``per_language``: the hybrid search run once per corpus language, then merged. Both
   embedding models we measured prefer chunks in the query's language: for a Korean
   query, 74% of Titan's top 10 were Korean chunks. The corpus also holds 4.5 times
@@ -62,8 +62,8 @@ class Hit:
 
     It holds the chunk id, its score in the list it came from, and `source`. `source` is
     the stored OpenSearch document (`_source`: text, heading, doc_id, owner, offsets).
-    Do not confuse it with the answer's sources (agent/answer.py): those are Hits that
-    were passed on to the answer step."""
+    Do not confuse it with the answer's sources (agent/answer.py): those are Citations
+    made from the Hits passed on to the answer step."""
 
     chunk_id: str
     score: float
@@ -147,7 +147,7 @@ class Searcher:
         self.owners = owners
         self.scope = scope
         self.country = country
-        self.last_queries: list[str] = []  # the texts the last call of wide() searched with
+        self.last_queries: list[str] = []  # wide()'s queries, then the agent's (agent/search.py)
 
     def bm25(self, query: str, size: int = 10, langs=None, doc_ids=None) -> list[Hit]:
         body = {
@@ -334,7 +334,7 @@ class Searcher:
         texts = list(queries)
         if terms_query:
             texts.append(terms_query)
-        # Every search here is independent of the others, so they are all sent at once.
+        # All but the cross-references (they need this pool) are independent: sent at once.
         # Sent one after another (the BM25 and vector searches of each query, their
         # embeddings, the definitions search, then the cross-reference searches), wide
         # took 0.78 s at the median on 40 dev questions; sent at once, 0.27 s with the

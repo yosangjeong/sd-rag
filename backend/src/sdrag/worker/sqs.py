@@ -24,7 +24,7 @@ from pathlib import Path
 
 import boto3
 
-# MAX_WORKERS is the service's maximum (infra app.py). It is two, because in the
+# MAX_WORKERS is the service's maximum (infra/stacks/app.py). It is two, because in the
 # rehearsal a t3.small search node refused bulk requests (429) from four workers at once.
 FILES_PER_WORKER = 10
 MAX_WORKERS = 2

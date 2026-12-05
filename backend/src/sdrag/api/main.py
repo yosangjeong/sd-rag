@@ -21,7 +21,7 @@ How users are kept apart:
 - /api/source refuses to return chunks that belong to other users.
 
 Every request gets a request id. Each step of the request is logged with that id
-(common/logs.py). Each search and each source view also writes an audit record.
+(common/logs.py). Each search, source view and log query also writes an audit record.
 """
 
 import hashlib

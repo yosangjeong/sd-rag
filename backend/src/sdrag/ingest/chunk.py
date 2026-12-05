@@ -101,7 +101,7 @@ class Chunk:
     start: int
     end: int
     kind: Literal["text", "table"]
-    # the heading of the chunk's first block: 제N조(...), [별표 N], § 541.100 ...
+    # its first block's heading (제N조(...), [별표 N], § 541.100; see _merge_neighbours)
     heading: str | None
     page_start: int | None = None  # for PDFs only
     page_end: int | None = None

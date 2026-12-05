@@ -8,12 +8,12 @@ tests, a dict in memory is used instead. Both classes follow the Store interface
 Each item has pk = "USER#<user id>" and one of these sort keys (sk):
 - sk = "CONV#<id>": a conversation. It holds the title, ts (when it started) and
   updated (when it last changed).
-- sk = "MSG#<conversation id>#<time>#<random>": one message, {role, text, citations,
-  mode, ts}. Each message is its own item, so a long conversation never reaches
-  DynamoDB's limit of 400 KB per item. (Keeping all messages in one growing list did
-  reach it.) A query by the prefix "MSG#<conversation id>#" reads them in order.
+- sk = "MSG#<conversation id>#<time>#<random>": one message, {role, text, ts}, and for
+  an answer its citations, mode and the page's chips. Each message is its own item, so
+  a long conversation stays under DynamoDB's 400 KB item limit (one growing list did
+  not). A query by the prefix "MSG#<conversation id>#" reads them in order.
 - sk = "DOC#<id>": an uploaded document. It holds the file name, the status (queued,
-  processing, done or failed), the chunk count, timings and any error.
+  processing, retrying, done or failed), the chunk count, timings and any error.
 """
 
 import json

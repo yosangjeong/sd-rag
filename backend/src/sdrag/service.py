@@ -13,9 +13,9 @@ There are two modes. The evaluation compares them (eval/run_retrieval.py).
 - ``agent``: the tool-use agent (agent/search.py) decides what to search. Then the
   same reranker orders what it found.
 
-Some steps are optional: the country label, the translation, the statute terms and
-the reranking. If one of them fails, it is skipped and logged as ``degraded``, and the
-request goes on without it.
+Some steps are optional: the follow-up rewrite, the country label, the translation,
+the statute terms, the agent's searches and the reranking. If one fails, it is skipped,
+logged as ``degraded``, and the request goes on without it.
 
 Before either mode runs, a legal question is labelled with its country
 (retrieval/jurisdiction.py), and the other country's public statutes are left out of

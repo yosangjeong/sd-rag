@@ -381,8 +381,8 @@ class AppStack(Stack):
             removal_policy=RemovalPolicy.DESTROY,
         )
         dist_files = s3deploy.Source.asset(str(ROOT / "frontend" / "dist"))
-        # The asset files with a hash in their name (default caching). A deploy deletes
-        # the old ones.
+        # The asset files with a hash in their name (default caching). Old ones are kept
+        # (prune=False below).
         site_files = s3deploy.BucketDeployment(
             self,
             "SiteFiles",
@@ -399,8 +399,8 @@ class AppStack(Stack):
             log_group=deploy_logs,
         )
         # index.html and config.json name the current asset files and the Cognito client.
-        # A browser must not cache them. Otherwise, after a deploy it asks for asset files
-        # that were already deleted (404). They are written after the assets, and then the
+        # A browser must not cache them. Otherwise, after a deploy it keeps the
+        # previous build and its config.json. They are written after the assets, and then the
         # CloudFront cache is cleared.
         site_entry = s3deploy.BucketDeployment(
             self,
