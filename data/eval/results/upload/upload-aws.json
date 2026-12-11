@@ -1,0 +1,40 @@
+{
+ "files": 70,
+ "accounts": 1,
+ "rejected": 0,
+ "megabytes": 66.3,
+ "done": 70,
+ "failed": [],
+ "chunks": 8048,
+ "wall_s": 733,
+ "upload_s": 8.2,
+ "files_per_min": 5.7,
+ "chunks_per_min": 659,
+ "median_parse_s": 0.545,
+ "median_embed_s": 0.645,
+ "slowest": [
+  [
+   "us-cfr24-100.pdf",
+   157.19
+  ],
+  [
+   "kr-equal-employment-dec.pdf",
+   139.07
+  ],
+  [
+   "kr-wage-claim-rul.pdf",
+   103.21
+  ],
+  [
+   "kr-real-estate-transaction-rul.pdf",
+   97.49000000000001
+  ],
+  [
+   "kr-commercial-lease-dec.pdf",
+   79.63999999999999
+  ]
+ ],
+ "ocr_pages": 78,
+ "not_finished": [],
+ "timed_out": false
+}

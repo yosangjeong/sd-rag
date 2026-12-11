@@ -1,0 +1,56 @@
+{
+ "note": "eval/latency_bench.py --mode agent --n 3 on the final deployment, 2026-12-04 11:44 KST; run without --out, so this file was written on 2026-12-05 from that run's console output (the summary as printed; per-question rows without q_lang and citations, which it does not print)",
+ "summary": {
+  "set": "mixed_real_dev2",
+  "mode": "agent",
+  "questions": 3,
+  "errors": 0,
+  "median_s": {
+   "searching": 0.18,
+   "ranking": 10.5,
+   "writing": 14.16,
+   "first_text": 14.65,
+   "done": 15.8
+  },
+  "max_done_s": 32.21,
+  "median_server_s": 15.62
+ },
+ "rows": [
+  {
+   "qid": "enh-003",
+   "at": {
+    "searching": 0.28,
+    "ranking": 4.22,
+    "writing": 6.39,
+    "first_text": 6.88,
+    "done": 8.11
+   },
+   "server_s": 7.8,
+   "mode": "agent"
+  },
+  {
+   "qid": "elh-001",
+   "at": {
+    "searching": 0.18,
+    "ranking": 10.5,
+    "writing": 14.16,
+    "first_text": 14.65,
+    "done": 15.8
+   },
+   "server_s": 15.62,
+   "mode": "agent"
+  },
+  {
+   "qid": "elh-073",
+   "at": {
+    "searching": 0.17,
+    "ranking": 28.76,
+    "writing": 30.8,
+    "first_text": 31.3,
+    "done": 32.21
+   },
+   "server_s": 32.04,
+   "mode": "agent"
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+
+# CDK
+infra/cdk.out/
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+
+# Data: raw documents are downloaded by scripts, not committed
+data/raw/
+data/processed/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# HWP->HWPX converter build output (data/scripts/hwp2hwpx/build.sh)
+data/scripts/hwp2hwpx/build/
+
+# nori plugin for the local OpenSearch image (infra/local/opensearch/get-nori.sh)
+infra/local/opensearch/*.zip
+
+# CDK context lookups cache the account id: never commit
+infra/cdk.context.json

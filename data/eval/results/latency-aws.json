@@ -1,0 +1,159 @@
+{
+ "summary": {
+  "set": "mixed_real_dev2",
+  "mode": "basic",
+  "questions": 10,
+  "errors": 0,
+  "median_s": {
+   "searching": 0.22999999999999998,
+   "ranking": 2.65,
+   "writing": 5.574999999999999,
+   "first_text": 6.1899999999999995,
+   "done": 10.23
+  },
+  "max_done_s": 20.5,
+  "median_server_s": 9.91
+ },
+ "rows": [
+  {
+   "qid": "enh-003",
+   "q_lang": "en",
+   "at": {
+    "searching": 0.37,
+    "ranking": 2.73,
+    "writing": 5.43,
+    "first_text": 6.2,
+    "done": 9.07
+   },
+   "server_s": 8.69,
+   "mode": "basic",
+   "citations": 1
+  },
+  {
+   "qid": "elh-001",
+   "q_lang": "ko",
+   "at": {
+    "searching": 0.17,
+    "ranking": 3.65,
+    "writing": 6.13,
+    "first_text": 6.61,
+    "done": 8.19
+   },
+   "server_s": 7.94,
+   "mode": "basic",
+   "citations": 2
+  },
+  {
+   "qid": "elh-042",
+   "q_lang": "ko",
+   "at": {
+    "searching": 0.16,
+    "ranking": 7.59,
+    "writing": 12.52,
+    "first_text": 13.11,
+    "done": 20.5
+   },
+   "server_s": 20.3,
+   "mode": "basic",
+   "citations": 3
+  },
+  {
+   "qid": "elh-013",
+   "q_lang": "ko",
+   "at": {
+    "searching": 0.16,
+    "ranking": 2.52,
+    "writing": 5.17,
+    "first_text": 5.65,
+    "done": 11.29
+   },
+   "server_s": 11.1,
+   "mode": "basic",
+   "citations": 5
+  },
+  {
+   "qid": "elh-029",
+   "q_lang": "ko",
+   "at": {
+    "searching": 0.36,
+    "ranking": 6.11,
+    "writing": 9.38,
+    "first_text": 9.94,
+    "done": 11.15
+   },
+   "server_s": 10.78,
+   "mode": "basic",
+   "citations": 1
+  },
+  {
+   "qid": "elh-075",
+   "q_lang": "ko",
+   "at": {
+    "searching": 0.31,
+    "ranking": 2.33,
+    "writing": 4.82,
+    "first_text": 5.42,
+    "done": 6.94
+   },
+   "server_s": 6.57,
+   "mode": "basic",
+   "citations": 2
+  },
+  {
+   "qid": "elh-024",
+   "q_lang": "ko",
+   "at": {
+    "searching": 0.17,
+    "ranking": 2.57,
+    "writing": 5.72,
+    "first_text": 6.18,
+    "done": 11.91
+   },
+   "server_s": 11.65,
+   "mode": "basic",
+   "citations": 3
+  },
+  {
+   "qid": "elh-016",
+   "q_lang": "ko",
+   "at": {
+    "searching": 0.21,
+    "ranking": 2.99,
+    "writing": 6.62,
+    "first_text": 7.71,
+    "done": 14.98
+   },
+   "server_s": 14.78,
+   "mode": "basic",
+   "citations": 4
+  },
+  {
+   "qid": "elh-067",
+   "q_lang": "ko",
+   "at": {
+    "searching": 0.28,
+    "ranking": 2.13,
+    "writing": 5.4,
+    "first_text": 5.92,
+    "done": 9.31
+   },
+   "server_s": 9.04,
+   "mode": "basic",
+   "citations": 4
+  },
+  {
+   "qid": "elh-068",
+   "q_lang": "ko",
+   "at": {
+    "searching": 0.25,
+    "ranking": 1.38,
+    "writing": 4.05,
+    "first_text": 5.59,
+    "done": 7.17
+   },
+   "server_s": 6.86,
+   "mode": "basic",
+   "citations": 2
+  }
+ ]
+}
